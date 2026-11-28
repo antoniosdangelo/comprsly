@@ -31,7 +31,8 @@ sys.path.insert(0, HERE)
 import review_card
 from engine.geometry import card_corner, fit_on_one_screen, fit_within_window_and_screen
 
-SOURCE = io.open(os.path.join(HERE, "review_card.py"), encoding="utf-8").read()
+with io.open(os.path.join(HERE, "review_card.py"), encoding="utf-8") as handle:
+    SOURCE = handle.read()
 TREE = ast.parse(SOURCE)
 CARD = [n for n in TREE.body
         if isinstance(n, ast.ClassDef) and n.name == "SuggestionPopup"][0]

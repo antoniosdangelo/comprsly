@@ -387,6 +387,123 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
         self.assertNotIn("teh", fixed)
 
 
+class TheCardVerdictIsAMeasurementToo(unittest.TestCase):
+    """Same discipline as the badge, for the same reason: the badge reported
+    itself mapped, viewable and at exactly the right rectangle on a run where
+    it drew nothing at all. What the app says about its own window is evidence,
+    never the verdict."""
+
+    def test_a_card_that_drew_passes(self):
+        verdict, why = mac_smoke.classify_card((100, 100, 660, 700), 84.2)
+        self.assertEqual(PASS, verdict)
+        self.assertIn("84.2", why)
+
+    def test_a_rectangle_that_never_changed_is_a_failure(self):
+        verdict, why = mac_smoke.classify_card((100, 100, 660, 700), 1.4)
+        self.assertEqual(FAILED, verdict)
+        self.assertIn("unchanged", why)
+
+    def test_an_app_that_never_said_where_the_card_is_is_a_failure(self):
+        self.assertEqual(FAILED, state(mac_smoke.classify_card(None, 84.2)))
+
+    def test_no_screenshot_is_blocked_rather_than_failed(self):
+        """A refused screen recording permission is not a broken card."""
+        self.assertEqual(BLOCKED,
+                         state(mac_smoke.classify_card((0, 0, 10, 10), None)))
+
+    def test_noise_alone_does_not_count_as_a_card(self):
+        self.assertEqual(
+            FAILED, state(mac_smoke.classify_card((0, 0, 10, 10),
+                                                  mac_smoke.PIXEL_NOISE)))
+
+
+class TheClickHasToReachTheButton(unittest.TestCase):
+
+    def test_an_apply_that_ran_passes_and_says_how(self):
+        verdict, why = mac_smoke.classify_click("accessibility", 0)
+        self.assertEqual(PASS, verdict)
+        self.assertIn("accessibility", why)
+
+    def test_a_card_nobody_managed_to_click_is_a_failure(self):
+        """Exit code 5 is --card-once's own word for "shown, never clicked".
+        It is the interesting failure: the card drew and the click missed."""
+        verdict, why = mac_smoke.classify_click(None, 5)
+        self.assertEqual(FAILED, verdict)
+        self.assertIn("never reached", why)
+
+    def test_any_other_exit_is_also_a_failure(self):
+        self.assertEqual(FAILED, state(mac_smoke.classify_click(None, 4)))
+        self.assertEqual(FAILED, state(mac_smoke.classify_click(None, None)))
+
+
+class TheButtonPositionIsCheckedBeforeItIsClicked(unittest.TestCase):
+    """Found on Windows before this reached a Mac: Tk answers 1x1 at +0+0 for
+    a button inside a fixed width holder until a full update(), so a position
+    printed too early would have sent a real mouse click to the corner of the
+    screen."""
+
+    CARD = (120, 40, 680, 635)
+
+    def test_a_button_on_the_card_passes(self):
+        self.assertEqual(PASS, state(
+            mac_smoke.classify_button(self.CARD, (200, 560))))
+
+    def test_the_tk_not_laid_out_yet_answer_is_caught(self):
+        verdict, why = mac_smoke.classify_button(self.CARD, (0, 0))
+        self.assertEqual(FAILED, verdict)
+        self.assertIn("not inside the card", why)
+
+    def test_a_button_nobody_reported_is_a_failure(self):
+        self.assertEqual(FAILED, state(
+            mac_smoke.classify_button(self.CARD, None)))
+
+    def test_no_card_means_nothing_to_check_against(self):
+        self.assertEqual(FAILED, state(
+            mac_smoke.classify_button(None, (200, 560))))
+
+    def test_the_very_edge_of_the_card_still_counts(self):
+        self.assertEqual(PASS, state(
+            mac_smoke.classify_button(self.CARD, (680, 635))))
+
+
+class FocusComesBackAfterApply(unittest.TestCase):
+    """macOS activates an application when its window is clicked, so the card
+    cannot keep focus through its own Apply. It can give it back, and that is
+    what gets measured rather than claimed."""
+
+    def test_the_app_the_user_was_typing_in_is_in_front_again(self):
+        self.assertEqual(PASS, state(
+            mac_smoke.classify_focus_returned("TextEdit", "TextEdit")))
+
+    def test_being_left_in_front_ourselves_is_a_failure(self):
+        verdict, why = mac_smoke.classify_focus_returned("TextEdit", "Comprsly")
+        self.assertEqual(FAILED, verdict)
+        self.assertIn("Comprsly", why)
+
+    def test_an_unreadable_frontmost_app_is_a_failure(self):
+        self.assertEqual(FAILED, state(
+            mac_smoke.classify_focus_returned("TextEdit", None)))
+
+
+class ReadingTkBackItsOwnGeometry(unittest.TestCase):
+    """The card is sized by its content, so where it is comes from Tk's own
+    geometry string rather than from anything this script computed."""
+
+    def test_a_plain_geometry(self):
+        self.assertEqual((120, 40, 680, 635),
+                         mac_smoke.parse_geometry("560x595+120+40"))
+
+    def test_a_window_placed_off_the_left_edge(self):
+        """Negative offsets are how Tk reports a second display to the left,
+        which is the case the shared geometry is least sure about."""
+        self.assertEqual((-800, 100, -240, 695),
+                         mac_smoke.parse_geometry("560x595-800+100"))
+
+    def test_anything_else_is_no_answer_rather_than_a_crash(self):
+        for line in ("", "not a geometry", "560x595", "x+1+1"):
+            self.assertIsNone(mac_smoke.parse_geometry(line), line)
+
+
 class TheScriptItselfIsSound(unittest.TestCase):
     def test_it_imports_on_windows_so_this_suite_can_run_anywhere(self):
         """Nothing at module level may touch pyobjc, tkinter or a Mac binary."""

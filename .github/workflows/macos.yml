@@ -138,7 +138,13 @@ jobs:
   # drives the built .app on the only Mac available: it opens TextEdit, types
   # a sentence with three mistakes in it through the product's own input path,
   # lets the app draw the REAL badge on that text box, measures the badge in a
-  # screenshot, and then has the app correct the sentence in place.
+  # screenshot, has the app correct the sentence in place, and then opens the
+  # REAL review card on it and clicks the card's own Apply button with a
+  # posted mouse event.
+  #
+  # Both the badge and the card are the product's own code, not a stand in
+  # written to look like them. That distinction cost six CI rounds on the
+  # badge and it is the whole reason the screenshots are worth looking at.
   #
   # The verdicts are in product/tools/mac_smoke.py, and every one of them is a
   # measurement rather than something the app said about itself. A BLOCKED or

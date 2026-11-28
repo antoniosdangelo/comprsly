@@ -6,18 +6,21 @@ it**. The badge is the product's own: the same PIL artwork Windows draws, at
 the place the shared geometry puts it, through the transparency ladder in
 platform_mac/window.py. See mac_badge.py.
 
-    python main_mac.py                watch, and draw the badge
+    python main_mac.py                watch, draw the badge, open the card
     python main_mac.py --seconds 20   the same, then stop (for CI)
     python main_mac.py --check        print a one shot diagnosis and exit
     python main_mac.py --fix-once     correct the focused text box and exit
+    python main_mac.py --card-once    open the real review card and wait
 
-What is still NOT here is the review card: the panel that lists what would be
-changed and lets you accept it. That is SuggestionPopup in main.py, 1,450
-lines wound through Win32 focus restore and per-site window measurement, and
-porting it is its own piece of work. `--fix-once` is the half of it that does
-not need a window: read the box, run the rules, write the result back. It is
-what the card's Apply button will call when the card lands, and it is also the
-only way to watch the end to end loop work on a Mac today.
+The review card is here now, and it is the product's own: `review_card.py`,
+the same class Windows has shown since July, with macOS answering the four
+questions it asks about a platform. See mac_card.py.
+
+`--card-once` opens it on whatever text box has the caret and then waits for
+a click on Apply, printing where the card and the button landed. That is what
+the CI smoke run clicks, so the thing being proved is the real button on the
+real card rather than the apply path called directly. `--fix-once` is still
+the apply path on its own, with no window at all.
 
 The exit code of --check says which of three different things happened, so
 that a machine reading it cannot mistake one for another:
@@ -28,12 +31,12 @@ that a machine reading it cannot mistake one for another:
     1   something unexpected
 
 --fix-once uses 0 for "the text was corrected" and 4 for "there was nothing
-to correct", plus the same 2 and 3 above.
+to correct", plus the same 2 and 3 above. --card-once adds 5, "the card was
+shown and nobody clicked Apply".
 """
 
 import argparse
 import sys
-import time
 
 import engine.storage as storage
 import platform_mac
@@ -138,14 +141,9 @@ def diagnose():
 def apply_to_focused():
     """Read the focused text box, run the rules, write the result back.
 
-    The apply half of the review card, without the card. Two routes, the same
-    two the Windows layer uses and in the same order: set the Accessibility
-    value directly, and when the application refuses that, put the text on the
-    pasteboard and send Command+A, Command+V.
-
-    The user's own clipboard goes back either way. The short wait before
-    restoring is not politeness: CGEventPost returns before the target app has
-    read the pasteboard, and restoring straight away pastes the old contents.
+    The apply half of the review card, without the card. Both routes live in
+    platform_mac/input.py, because the card needs the same two in the same
+    order and had no business having its own copy.
     """
     element = accessibility.focused_element()
     role = accessibility.element_role(element) if element else None
@@ -168,24 +166,123 @@ def apply_to_focused():
     print("  %d suggestion(s): %s"
           % (len(found), ", ".join(sorted({s["label"] for s in found}))))
 
-    if accessibility.write_text(element, fixed):
-        print("  written back through the Accessibility API")
-        return 0
-
-    print("  the app refused a direct write, pasting instead")
-    snapshot = input.snapshot_clipboard()
-    try:
-        if not input.set_clipboard_text(fixed):
-            print("  could not put the text on the pasteboard")
-            return 1
-        if not input.send_select_all_and_paste():
-            print("  could not send Command+A, Command+V")
-            return 1
-        time.sleep(0.4)
-    finally:
-        input.restore_clipboard(snapshot)
-    print("  pasted")
+    how = input.write_into(element, fixed)
+    if how is None:
+        print("  the text could not be written back, by either route")
+        return 1
+    print("  written back: %s" % how)
     return 0
+
+
+def card_app(seconds=None):
+    """Open the real review card on the focused text box, and wait for Apply.
+
+    The CI smoke run drives this: it prints where the card and its Apply
+    button are, posts a click there, and checks the text box afterwards. What
+    gets clicked is therefore the product's own button on the product's own
+    card, which is the only version of this worth a screenshot.
+    """
+    if not accessibility.permission_granted():
+        print("Accessibility permission is off; run with --check for how to fix it.")
+        return 2
+
+    element = accessibility.focused_element()
+    role = accessibility.element_role(element) if element else None
+    rect = accessibility.element_rect(element) if role in TEXT_ROLES else None
+    if rect is None:
+        print("No text box has the caret. Click into one and try again.")
+        return 4
+    text = accessibility.read_text(element) or ""
+    analysis = suggestion_engine.analyze(text)
+    if not analysis["suggestions"]:
+        print("Nothing to fix in %d characters, so there is no card to show."
+              % len(text))
+        return 4
+
+    import tkinter as tk
+    import mac_card
+    from platform_mac import window
+
+    root = tk.Tk()
+    root.withdraw()
+    accessory = window.become_accessory_app()
+    print("accessory app (no Dock icon, never activates): %s" % accessory,
+          flush=True)
+    mac_card.configure(root)
+
+    done = {"applied": None, "text": None}
+
+    def applied(new_text, how):
+        done["applied"] = how
+        done["text"] = new_text
+        print("applied: %s" % how, flush=True)
+        print("the text is now: %s" % new_text, flush=True)
+        front = accessibility.frontmost()
+        print("frontmost after apply: %s"
+              % (front[2] if front else "could not read it"), flush=True)
+        # Done, so stop rather than sitting out the remaining timeout. Not
+        # immediately: the card is mid teardown inside this very callback.
+        root.after(300, stop)
+
+    def stop():
+        card.dismiss()
+        root.destroy()
+
+    card = mac_card.MacCard(root, on_applied=applied)
+    card.open_on(element, rect, text, analysis)
+    report_card(card, text, analysis)
+
+    if seconds:
+        root.after(int(seconds * 1000), stop)
+    try:
+        root.mainloop()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    if done["applied"] is None:
+        print("nobody clicked Apply, so nothing was written", flush=True)
+        return 5
+    return 0
+
+
+def report_card(card, text, analysis):
+    """Say where the card and its Apply button really are.
+
+    Printed rather than inferred, for the same reason the badge prints what
+    the transparency ladder managed: the smoke run has to click a real button,
+    and five CI rounds on the badge went to things that looked right from the
+    inside.
+    """
+    popup, win = card.popup, card.popup.window
+    print("the card is reviewing %d character(s), %d suggestion(s): %s"
+          % (len(text), len(analysis["suggestions"]),
+             ", ".join(s["label"] for s in analysis["suggestions"])), flush=True)
+    try:
+        # A full update, not update_idletasks. Measured on Windows before this
+        # ever reached a Mac: with idle tasks alone the Apply button inside its
+        # fixed width holder still answers 1x1 at +0+0, so the position printed
+        # below would have sent the smoke run's click to the corner of the
+        # screen. update() flushes the geometry pass as well.
+        win.update()
+        print("tk says the card is at: %s mapped=%s"
+              % (win.winfo_geometry(), win.winfo_ismapped()), flush=True)
+    except Exception as exc:
+        print("tk could not place the card: %s" % exc, flush=True)
+    from platform_mac import window
+    print("appkit says the card is: %s"
+          % window.describe_native(win, window.tk_rect(win)), flush=True)
+    button = getattr(popup, "_apply_btn", None)
+    if button is None:
+        print("there is no Apply button on this card", flush=True)
+        return
+    try:
+        x = button.winfo_rootx() + button.winfo_width() // 2
+        y = button.winfo_rooty() + button.winfo_height() // 2
+        print("apply button says: %s" % button.cget("text"), flush=True)
+        print("apply button is %dx%d" % (button.winfo_width(),
+                                         button.winfo_height()), flush=True)
+        print("apply button centre: %d,%d" % (x, y), flush=True)
+    except Exception as exc:
+        print("the Apply button could not be measured: %s" % exc, flush=True)
 
 
 def watch(seconds=None):
@@ -202,6 +299,8 @@ def watch(seconds=None):
     import mac_badge
     from platform_mac import window
 
+    import mac_card
+
     mac_badge.configure_art()
     root = tk.Tk()
     root.withdraw()                      # the app has no window of its own
@@ -211,7 +310,22 @@ def watch(seconds=None):
     accessory = window.become_accessory_app()
     print("accessory app (no Dock icon, never activates): %s" % accessory,
           flush=True)
-    badge = mac_badge.MacBadge(root)
+    mac_card.configure(root)
+    card = mac_card.MacCard(root, on_applied=lambda new_text, how: print(
+        "  applied (%s): %s" % (how, new_text), flush=True))
+    # What the badge is for. On Windows this is PersistentBadge's own click
+    # handler reaching open_suggestions; here the badge hands over whatever
+    # text box it is currently drawn on.
+    focused = {"element": None, "rect": None, "text": ""}
+
+    def open_card():
+        if focused["rect"] is None:
+            return
+        card.open_on(focused["element"], focused["rect"], focused["text"])
+        print("  card opened on the %s" % accessibility.element_role(
+            focused["element"]), flush=True)
+
+    badge = mac_badge.MacBadge(root, on_click=open_card)
     last = [None]
     announced = [False]
     stopping = [False]
@@ -224,6 +338,7 @@ def watch(seconds=None):
         rect = accessibility.element_rect(element) if role in TEXT_ROLES else None
         if rect:
             text = accessibility.read_text(element) or ""
+            focused.update(element=element, rect=rect, text=text)
             count, checked = suggestion_count(text)
             where = badge.show(rect, count, checked)
             if not announced[0]:
@@ -242,8 +357,16 @@ def watch(seconds=None):
                          where.right - where.left, where.bottom - where.top),
                       flush=True)
                 last[0] = now
+        elif card.window is not None:
+            # The caret is ours, because clicking the badge activated us.
+            # Hiding the badge and forgetting the text box here would take
+            # the badge off screen the instant the card opened, and leave the
+            # card applying to a box nobody remembers. Both stay until the
+            # card is gone; see mac_card.py on why the click activates us.
+            pass
         else:
             badge.hide()
+            focused.update(element=None, rect=None, text="")
             if last[0] is not None:
                 print("  (left the text box)", flush=True)
                 last[0] = None
@@ -273,6 +396,8 @@ def main(argv=None):
                         help="print a one shot diagnosis and exit")
     parser.add_argument("--fix-once", action="store_true",
                         help="correct the focused text box and exit")
+    parser.add_argument("--card-once", action="store_true",
+                        help="open the review card and wait for Apply")
     parser.add_argument("--seconds", type=float, default=None,
                         help="watch for this long, then stop")
     args = parser.parse_args(argv)
@@ -280,7 +405,7 @@ def main(argv=None):
     configure_storage()
     if args.check:
         return diagnose()
-    if args.fix_once:
+    if args.fix_once or args.card_once:
         if not platform_mac.available():
             print("pyobjc is not installed.")
             return 3
@@ -288,6 +413,8 @@ def main(argv=None):
             print("Accessibility permission is off; run with --check for how "
                   "to fix it.")
             return 2
+        if args.card_once:
+            return card_app(args.seconds or 30)
         return apply_to_focused()
     return watch(args.seconds)
 

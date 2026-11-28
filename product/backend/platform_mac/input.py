@@ -168,3 +168,36 @@ def install_key_tap(on_key, on_flags_changed=None):
         return stop
     except Exception:
         return None
+
+
+def write_into(element, new_text, settle=0.4):
+    """Replace an element's text. Returns how it was done, or None if it failed.
+
+    "accessibility"   the application accepted a direct value set
+    "paste"           it refused, so the text went through the pasteboard
+
+    Both routes, in that order, are what the Windows layer does too. This is
+    here rather than in main_mac.py because two callers need it: --fix-once,
+    which applies to whatever has the caret, and the review card, which
+    applies to the text box it was opened on however focus has moved since.
+
+    The user's own clipboard goes back either way. The wait before restoring is
+    not politeness: CGEventPost returns before the target application has read
+    the pasteboard, and restoring straight away pastes the old contents back.
+    """
+    import time
+
+    from . import accessibility
+
+    if accessibility.write_text(element, new_text):
+        return "accessibility"
+    snapshot = snapshot_clipboard()
+    try:
+        if not set_clipboard_text(new_text):
+            return None
+        if not send_select_all_and_paste():
+            return None
+        time.sleep(settle)
+    finally:
+        restore_clipboard(snapshot)
+    return "paste"
