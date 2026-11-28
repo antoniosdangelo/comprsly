@@ -49,6 +49,25 @@ does, and also fails on a bare `C:\`, `windll`, `HKEY_` or `.exe` in the text.
 That test is the point. A boundary nobody checks is a boundary that lasts until
 the first time somebody needs a window handle "just here".
 
+## What has moved out of `main.py`, and why each one had to
+
+Only when a Mac genuinely could not reach it, one piece at a time, with the
+Windows behaviour proved unchanged rather than assumed:
+
+| Moved to | What | Proof Windows did not change |
+|---|---|---|
+| `badge_art.py` | the badge's artwork | 50 images byte compared across every size and count |
+| `engine/geometry.py` | where a card fits on screen, and which corner the badge nests at | the card renders identically, below |
+| `review_card.py` | `SuggestionPopup`, the review card itself | every widget of all nine card states dumped before and after, identical |
+
+The card was the big one. It reads 36 names from its module and only four of
+them name something a platform owns, so it moved as it was rather than being
+rewritten: the window that takes clicks without focus, the moment the native
+window exists, the colour key behind the see-through ring, and the font family.
+`test_review_card.py` walks the class for those names and fails if one is added
+without a platform answering it, which is the same kind of guard as
+`test_engine_is_portable.py`.
+
 ## What has NOT moved, deliberately
 
 The 4,900 lines of Windows-bound code are still in `main.py`. Moving them while
