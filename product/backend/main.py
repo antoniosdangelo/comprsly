@@ -83,6 +83,7 @@ def _heat_color(count):
     """Same arrangement as _badge_inset_for above."""
     return _geometry._heat_color(count, BADGE_HEAT_MAX)
 
+import language
 import local_model
 import suggestion_engine
 import review_card
@@ -8316,7 +8317,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # spell-check, 12ms on a clean prompt, so running it on short
             # text costs nothing worth protecting.
             is_long_enough = len(text.strip()) >= MIN_TEXT_LENGTH_TO_ANALYZE
-            analysis = suggestion_engine.analyze(text)
+            analysis = suggestion_engine.analyze_in_its_own_language(text)
             suggestion_count = len(analysis["suggestions"]) if analysis else 0
 
             # Real bug found 2026-07-21: locked_badge_rect used to be
@@ -9230,7 +9231,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     real_text = read_text_via_clipboard(hwnd, expected_fragment=get_typed_buffer())
                     if real_text and real_text.strip():
                         base_text = real_text
-                        base_analysis = suggestion_engine.analyze(real_text)
+                        base_analysis = suggestion_engine.analyze_in_its_own_language(real_text)
                         set_typed_buffer(real_text)
                         _buffer_untrusted[0] = False  # we have ground truth now
                         source = "clipboard"
@@ -9247,6 +9248,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 log(
                     f"open_suggestions: source={source} text_len={len(base_text)} "
                     f"suggestions={len(kinds)} kinds={kinds} "
+                    f"language={language.detect(base_text)} "
                     f"spell_ok={winspell_available()}"
                 )
 
