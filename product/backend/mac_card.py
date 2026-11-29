@@ -115,6 +115,11 @@ def configure(root, log=None):
         # card gets the plain corner that Windows already shows whenever the
         # badge ends up flipped or clamped.
         gap_punch=False,
+        # Aqua draws a tk.Button itself and throws away the background it is
+        # given, while honouring the foreground: measured on the runner
+        # 2026-11-28, Apply arrived as a grey system button with white text on
+        # it. The card draws its own buttons here instead.
+        flat_buttons=True,
         # Nothing can be done to the native window before it maps, so the
         # work is in window_shown below instead.
         non_activating=lambda win, owner=None: None,

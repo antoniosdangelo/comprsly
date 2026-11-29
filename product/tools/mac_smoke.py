@@ -101,6 +101,24 @@ PASS, BLOCKED, FAILED, UNKNOWN = "PASS", "BLOCKED", "FAILED", "UNKNOWN"
 # badge drawn over the area moves it by tens.
 PIXEL_NOISE = 6
 
+# A badge is 38 points of solid colour, so an average over it says plenty. A
+# card is 373x311 of near white over a near white text box, and averaging that
+# buries the card in its own background: measured on the run of 2026-11-28,
+# a card that was fully drawn and whose Apply button then worked moved the
+# average only 5.5, under the line above, and the run called it undrawn.
+#
+# So the card is measured by how MUCH of its rectangle changed rather than by
+# how much it changed on average. From the same three runs, over the same
+# rectangle:
+#
+#     the card opening           3.2%   every run, to one decimal
+#     nothing happening          0.0%   every run, two quiet shots apart
+#
+# A pixel counts as changed at 24 of 255 on any channel, which is well past
+# JPEG-style mush and well under text on a background.
+CARD_PIXEL_CHANGE = 24
+CARD_DRAWN_SHARE = 0.5         # per cent of the rectangle, against 3.2 and 0.0
+
 # And how much the pixels that are SUPPOSED to be invisible may move before
 # the square is really being drawn. Measured on the three rungs of one CI run,
 # over the pixels the badge's own artwork leaves fully transparent:
@@ -248,22 +266,25 @@ def classify_focus(frontmost_before, frontmost_after):
         frontmost_before, frontmost_after)
 
 
-def classify_card(rect, delta, noise=PIXEL_NOISE):
+def classify_card(rect, share, floor=CARD_DRAWN_SHARE):
     """Is the card really on screen, or did only the app think so.
 
-    The badge taught this: a window can report itself mapped, viewable and at
-    exactly the right rectangle while drawing nothing at all. `rect` is what
-    the app said, `delta` is how much that rectangle actually changed.
+    The badge taught the question: a window can report itself mapped, viewable
+    and at exactly the right rectangle while drawing nothing at all. The card
+    taught that the badge's own answer does not carry over, because averaging
+    a mostly white card over a mostly white text box hid a card that was
+    plainly there. `rect` is what the app said, `share` is the percentage of
+    that rectangle that really changed.
     """
     if rect is None:
         return FAILED, "the app never said where it put the card"
-    if delta is None:
+    if share is None:
         return BLOCKED, "no screenshot to measure the card in"
-    if delta <= noise:
-        return FAILED, ("the card's own rectangle %s is unchanged, so nothing "
-                        "was drawn there" % (rect,))
-    return PASS, ("the card is on screen: its rectangle %s moved %.1f"
-                  % (rect, delta))
+    if share < floor:
+        return FAILED, ("only %.1f%% of the card's own rectangle %s changed, "
+                        "so nothing was drawn there" % (share, rect))
+    return PASS, ("the card is on screen: %.1f%% of its rectangle %s changed"
+                  % (share, rect))
 
 
 def classify_badge_click(said):
@@ -338,21 +359,23 @@ def classify_correction(before, after, expected):
 
 # ---------------------------------------------------------------- measuring
 
-def mean_delta(before_png, after_png, box):
-    """How much one rectangle changed between two screenshots, 0..255.
+def changed_share(before_png, after_png, box, threshold=CARD_PIXEL_CHANGE):
+    """What share of one rectangle really changed, 0..100.
 
-    Takes paths, like badge_deltas and changed_box, because a screenshot is a
-    file here and opening it in the caller was how one of them got handed an
-    image and the other a filename.
+    Not a mean: see CARD_DRAWN_SHARE. A card drawn over a text box changes a
+    few per cent of its own area hard (its border, its text, its buttons) and
+    leaves the rest near white on near white, which is the opposite of what an
+    average rewards.
     """
     with Image.open(before_png) as before, Image.open(after_png) as after:
         pa = before.crop(box).convert("RGB")
         pb = after.crop(box).convert("RGB")
-        diff = ImageChops.difference(pa, pb)
-        if not diff.width or not diff.height:
+        if not pa.width or not pa.height:
             return 0.0
-        bands = ImageStat.Stat(diff).mean
-        return sum(bands) / float(len(bands))
+        gap = ImageChops.difference(pa, pb).convert("L")
+        hit = gap.point(lambda v: 255 if v > threshold else 0)
+        changed = sum(hit.histogram()[255:])
+        return 100.0 * changed / float(pa.width * pa.height)
 
 
 def badge_masks(art, scale):
@@ -1011,9 +1034,9 @@ def main():
         if geometry and before_png:
             with Image.open(path) as img:
                 scale = img.width / points if points else 1.0
-            delta = mean_delta(before_png, path,
-                              tuple(int(v * scale) for v in geometry))
-            if delta > PIXEL_NOISE:
+            delta = changed_share(before_png, path,
+                                  tuple(int(v * scale) for v in geometry))
+            if delta >= CARD_DRAWN_SHARE:
                 break
         else:
             break

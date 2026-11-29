@@ -145,6 +145,16 @@ undoing.
 
 ## Two smaller differences, handled
 
+**Buttons keep their text colour and lose their fill.** Aqua draws a
+`tk.Button` itself, so `-background` is thrown away while `-foreground` is
+honoured. The card's Apply button is white on violet, which on the runner came
+out as white text on the grey system button: the one control that changes your
+text, invisible. Measured 2026-11-28, in the first screenshot of the real card.
+The card now draws its own button where the platform says so, a Label it paints
+and binds, and keeps the real `tk.Button` on Windows where the fill arrives.
+This is not a macOS bug to work around later; it is how Aqua has always drawn
+buttons, and ttk is no different because it uses the same native theme.
+
 **Focus.** A window that is both topmost and `overrideredirect` can take key
 focus on macOS. For this product that is fatal: the badge appearing must never
 interrupt typing. It is marked a non-activating utility panel, which is the

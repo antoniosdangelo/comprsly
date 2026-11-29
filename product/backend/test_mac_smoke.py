@@ -387,21 +387,79 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
         self.assertNotIn("teh", fixed)
 
 
+class HowMuchOfARectangleChanged(unittest.TestCase):
+    """The measurement under the card's verdict, on pictures small enough to
+    count by hand."""
+
+    def shot(self, name, pixels):
+        from PIL import Image
+        path = os.path.join(self.dir, name)
+        img = Image.new("RGB", (10, 10), (255, 255, 255))
+        for xy, colour in pixels.items():
+            img.putpixel(xy, colour)
+        img.save(path)
+        return path
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.blank = self.shot("blank.png", {})
+
+    def test_an_identical_pair_changed_nothing(self):
+        self.assertEqual(0.0, mac_smoke.changed_share(
+            self.blank, self.shot("same.png", {}), (0, 0, 10, 10)))
+
+    def test_ten_pixels_of_a_hundred_is_ten_per_cent(self):
+        drawn = self.shot("drawn.png",
+                          dict(((x, 0), (0, 0, 0)) for x in range(10)))
+        self.assertEqual(10.0, mac_smoke.changed_share(self.blank, drawn,
+                                                       (0, 0, 10, 10)))
+
+    def test_a_shade_too_faint_to_see_does_not_count(self):
+        """What the threshold is for: a window server that redraws the same
+        pixels a shade apart must not read as a card."""
+        faint = 255 - mac_smoke.CARD_PIXEL_CHANGE
+        soft = self.shot("soft.png",
+                         dict(((x, 0), (faint,) * 3) for x in range(10)))
+        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, soft,
+                                                      (0, 0, 10, 10)))
+
+    def test_only_the_rectangle_asked_about_is_counted(self):
+        drawn = self.shot("corner.png",
+                          dict(((x, 9), (0, 0, 0)) for x in range(10)))
+        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, drawn,
+                                                      (0, 0, 10, 5)))
+        self.assertEqual(20.0, mac_smoke.changed_share(self.blank, drawn,
+                                                       (0, 5, 10, 10)))
+
+
 class TheCardVerdictIsAMeasurementToo(unittest.TestCase):
     """Same discipline as the badge, for the same reason: the badge reported
     itself mapped, viewable and at exactly the right rectangle on a run where
     it drew nothing at all. What the app says about its own window is evidence,
     never the verdict."""
 
-    def test_a_card_that_drew_passes(self):
-        verdict, why = mac_smoke.classify_card((100, 100, 660, 700), 84.2)
+    def test_the_card_the_runner_really_drew_passes(self):
+        """3.2 is not a number picked to pass: it is what the runner
+        measured on 2026-11-28, three runs out of three, over the rectangle
+        the app reported, between the shot before the card and the shot of
+        it. The same card was photographed, and its Apply button worked."""
+        verdict, why = mac_smoke.classify_card((332, 142, 705, 453), 3.22)
         self.assertEqual(PASS, verdict)
-        self.assertIn("84.2", why)
+        self.assertIn("3.2", why)
 
     def test_a_rectangle_that_never_changed_is_a_failure(self):
-        verdict, why = mac_smoke.classify_card((100, 100, 660, 700), 1.4)
+        """0.0 is measured too, from two quiet shots of the same screen."""
+        verdict, why = mac_smoke.classify_card((100, 100, 660, 700), 0.0)
         self.assertEqual(FAILED, verdict)
-        self.assertIn("unchanged", why)
+        self.assertIn("nothing was drawn", why)
+
+    def test_an_average_would_have_called_that_card_undrawn(self):
+        """Why this is a share and not a mean. The same drawn card moved the
+        average of its rectangle 5.5, under the badge's noise line of 6, so
+        the run failed a card that was on screen and working. A card is
+        mostly its own background; a badge is 38 points of solid colour."""
+        self.assertLess(5.5, mac_smoke.PIXEL_NOISE)
+        self.assertGreater(3.22, mac_smoke.CARD_DRAWN_SHARE)
 
     def test_an_app_that_never_said_where_the_card_is_is_a_failure(self):
         self.assertEqual(FAILED, state(mac_smoke.classify_card(None, 84.2)))
@@ -411,10 +469,10 @@ class TheCardVerdictIsAMeasurementToo(unittest.TestCase):
         self.assertEqual(BLOCKED,
                          state(mac_smoke.classify_card((0, 0, 10, 10), None)))
 
-    def test_noise_alone_does_not_count_as_a_card(self):
+    def test_a_few_stray_pixels_do_not_count_as_a_card(self):
         self.assertEqual(
-            FAILED, state(mac_smoke.classify_card((0, 0, 10, 10),
-                                                  mac_smoke.PIXEL_NOISE)))
+            FAILED, state(mac_smoke.classify_card(
+                (0, 0, 10, 10), mac_smoke.CARD_DRAWN_SHARE / 2)))
 
 
 class TheClickHasToReachTheButton(unittest.TestCase):

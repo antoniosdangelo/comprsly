@@ -124,6 +124,15 @@ class WhatMacOSTellsTheSharedCard(unittest.TestCase):
         disc into the corner of the card."""
         self.assertFalse(review_card.GAP_PUNCH)
 
+    def test_the_card_draws_its_own_buttons(self):
+        """Measured on the runner 2026-11-28: Aqua drew the Apply button
+        itself, kept the white text it was given and threw away the violet
+        behind it, so the one control that changes the user's text was white
+        on white. The screenshot in the smoke run is what proves the look;
+        this pins the answer that gets the card there."""
+        self.assertTrue(review_card.FLAT_BUTTONS)
+        self.assertIs(review_card._FlatButton, review_card.button_class())
+
     def test_the_font_choice_is_printed(self):
         self.assertTrue(any("card fonts:" in line for line in self.said),
                         self.said)
