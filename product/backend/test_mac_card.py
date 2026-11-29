@@ -142,6 +142,39 @@ class WhatMacOSTellsTheSharedCard(unittest.TestCase):
                          review_card.POPUP_BG)
 
 
+class TheMacAsksAboutTheLanguageToo(unittest.TestCase):
+    """The rules are English and used to run on everything, which is how an
+    Italian prompt was offered "cosa non" -> "cos anon". The engine will only
+    skip those rules if it is told what language the text is in, so every
+    place the Mac analyses text has to ask.
+
+    Read from the files rather than imported, because main_mac.py starts an
+    AppKit application when it runs.
+    """
+
+    def source(self, name):
+        with open(os.path.join(HERE, name), encoding="utf-8") as handle:
+            return handle.read()
+
+    def test_no_mac_call_site_takes_the_english_default(self):
+        import re
+        for name in ("main_mac.py", "mac_card.py"):
+            bare = re.findall(r"suggestion_engine\.analyze\([^,)]*\)",
+                              self.source(name))
+            self.assertEqual([], bare, name)
+
+    def test_they_all_go_through_the_shared_helper(self):
+        for name in ("main_mac.py", "mac_card.py"):
+            self.assertIn("analyze_in_its_own_language", self.source(name), name)
+
+    def test_the_bundle_carries_the_detector(self):
+        """A module PyInstaller does not pack is an app that crashes on the
+        first keystroke in the real world and never in CI."""
+        spec = os.path.join(HERE, "..", "build", "Comprsly-mac.spec")
+        with open(spec, encoding="utf-8") as handle:
+            self.assertIn("'language'", handle.read())
+
+
 class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
     """The macOS fact the card is built around: clicking a background
     application's window activates that application, so by the time Apply

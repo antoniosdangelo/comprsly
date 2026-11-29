@@ -75,7 +75,8 @@ def suggestion_count(text):
     """
     if len(text.strip()) < MIN_TEXT_LENGTH_TO_ANALYZE:
         return 0, False
-    return len(suggestion_engine.analyze(text)["suggestions"]), True
+    return len(suggestion_engine.analyze_in_its_own_language(
+        text)["suggestions"]), True
 
 
 def diagnose():
@@ -155,7 +156,8 @@ def apply_to_focused():
         print("The focused %s has no readable text." % role)
         return 4
 
-    found = suggestion_engine.analyze(text)["suggestions"]
+    found = suggestion_engine.analyze_in_its_own_language(
+        text)["suggestions"]
     fixed = suggestion_engine.apply_suggestions(text, found) if found else text
     if fixed == text:
         print("Nothing to correct in %d characters." % len(text))
@@ -193,7 +195,7 @@ def card_app(seconds=None):
         print("No text box has the caret. Click into one and try again.")
         return 4
     text = accessibility.read_text(element) or ""
-    analysis = suggestion_engine.analyze(text)
+    analysis = suggestion_engine.analyze_in_its_own_language(text)
     if not analysis["suggestions"]:
         print("Nothing to fix in %d characters, so there is no card to show."
               % len(text))

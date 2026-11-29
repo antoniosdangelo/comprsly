@@ -769,7 +769,10 @@ def main():
 
     # ---- 5. what the rules make of it
     r.section("5. What the rules engine finds in it")
-    found = suggestion_engine.analyze(TYPED_TEXT)["suggestions"]
+    # The same call the app makes, so the run cannot pass by asking an
+    # easier question than the thing it is measuring.
+    found = suggestion_engine.analyze_in_its_own_language(
+        TYPED_TEXT)["suggestions"]
     corrected = suggestion_engine.apply_suggestions(TYPED_TEXT, found)
     r.note()
     for s in found:
