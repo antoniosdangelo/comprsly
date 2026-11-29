@@ -197,19 +197,28 @@ class TheCardDrawsItsOwnButtonsWhereTheSystemEatsTheColour(unittest.TestCase):
         self.assertIs(review_card._FlatButton, review_card.button_class())
 
 
+@unittest.skipIf(sys.platform == "darwin",
+                 "a Tk root aborts the process on the macOS runner")
 class AFlatButtonBehavesLikeAButton(unittest.TestCase):
     """The card calls four things on its buttons and the fifth is the click
     itself. A Label answers none of them on its own, so each one is pinned.
 
-    Needs a display, because the only honest way to ask what colour a widget
-    kept is to build it. Skipped where there is none, which is the Linux
-    checks job; the Windows job and the macOS runner both have one.
+    Needs a real widget, because the only honest way to ask what colour one
+    kept is to build it. That is why this is the one test file that opens a
+    Tk root, and why it does not open one on a Mac: Tk's Aqua startup sends
+    a selector NSApplication does not answer in a bare test process, and
+    AppKit kills the process rather than raising. Measured on the runner
+    2026-11-29: the whole suite died with exit 134 and took the build and the
+    smoke down with it, so there is nothing here to catch and skip on. The
+    Windows job runs every test below, and what the card looks like on a Mac
+    is the smoke run's job, where the app is launched the way a user launches
+    it.
     """
 
     def setUp(self):
         try:
             self.root = review_card.tk.Tk()
-        except Exception as exc:              # no display
+        except Exception as exc:              # a machine with no display
             self.skipTest("no display: %s" % exc)
         self.addCleanup(self.root.destroy)
         self.fired = []
