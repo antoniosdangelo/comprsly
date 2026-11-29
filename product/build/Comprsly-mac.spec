@@ -35,6 +35,8 @@ a = Analysis(
         'AppKit', 'Quartz', 'ApplicationServices', 'objc',
         # The badge: shared artwork, drawn with PIL, shown through Tk.
         'badge_art', 'suggestion_engine',
+        # Which language a text box is written in, see language.py.
+        'language',
         # The review card: the shared class, and the macOS answers it asks
         # for. Both are reached through a function level import in
         # main_mac.py, which PyInstaller does follow, but naming them is

@@ -201,7 +201,7 @@ class MacCard:
             left, top, right, bottom)
 
         if analysis is None:
-            analysis = suggestion_engine.analyze(text)
+            analysis = suggestion_engine.analyze_in_its_own_language(text)
         self.popup.show_suggestions(
             badge.left, badge.top, analysis,
             # The local model is not on macOS yet, so step two has nothing to
