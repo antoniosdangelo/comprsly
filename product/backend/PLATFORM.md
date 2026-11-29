@@ -60,13 +60,21 @@ Windows behaviour proved unchanged rather than assumed:
 | `engine/geometry.py` | where a card fits on screen, and which corner the badge nests at | the card renders identically, below |
 | `review_card.py` | `SuggestionPopup`, the review card itself | every widget of all nine card states dumped before and after, identical |
 
-The card was the big one. It reads 36 names from its module and only four of
+The card was the big one. It reads 37 names from its module and only five of
 them name something a platform owns, so it moved as it was rather than being
 rewritten: the window that takes clicks without focus, the moment the native
-window exists, the colour key behind the see-through ring, and the font family.
-`test_review_card.py` walks the class for those names and fails if one is added
-without a platform answering it, which is the same kind of guard as
-`test_engine_is_portable.py`.
+window exists, the colour key behind the see-through ring, the font family, and
+whether a button keeps the colour it is given. `test_review_card.py` walks the
+class for those names and fails if one is added without a platform answering
+it, which is the same kind of guard as `test_engine_is_portable.py`.
+
+The fifth one was found by a screenshot, not by reading the code. macOS draws a
+`tk.Button` itself and throws away `-background` while honouring `-foreground`,
+so the Apply button arrived as a grey system button with white text on it: the
+one control that changes the user's text, invisible. The card now draws its own
+button where the platform says so (`_FlatButton`, a Label it paints and binds),
+and keeps the real `tk.Button` on Windows, where the colour arrives and the
+look is the one Antonio approved.
 
 ## What has NOT moved, deliberately
 

@@ -14,7 +14,7 @@ written for macOS would be a second thing to keep in step with Antonio's
 design, and the badge already taught what a stand in is worth: a screenshot of
 one tells you nothing about the real thing.
 
-The four touch points, and what each platform answers with:
+The five touch points, and what each platform answers with:
 
     make_window_non_activating   a window that takes clicks but never focus.
                                  Win32 WS_EX_NOACTIVATE; on macOS an accessory
@@ -29,6 +29,11 @@ The four touch points, and what each platform answers with:
                                  plain corner that the flipped and clamped
                                  cases on Windows already show.
     UI_FONT, UI_FONT_SEMIBOLD    Segoe UI exists on one of the two.
+    FLAT_BUTTONS                 whether a tk.Button keeps the colours it is
+                                 given. Windows: yes. macOS draws the button
+                                 natively and throws the fill away, which put
+                                 white text on a white button, so the card
+                                 draws its own there (_FlatButton).
 
 Everything else arrives through configure() because it is something the
 platform owns: the scale, the card's live width, where the host window is, and
@@ -63,6 +68,7 @@ BRAND_PRIMARY = None
 UI_FONT = None
 UI_FONT_SEMIBOLD = None
 GAP_PUNCH = None
+FLAT_BUTTONS = None
 make_window_non_activating = None
 window_shown = None
 fit_on_one_monitor = None
@@ -77,12 +83,13 @@ log_exception = None
 
 def configure(scale, popup_width, design_width, min_text_length, brand_name,
               brand_primary, ui_font, ui_font_semibold, gap_punch,
-              non_activating, on_shown, fit_monitor, fit_window_and_monitor,
+              flat_buttons, non_activating, on_shown, fit_monitor, fit_window_and_monitor,
               card_corner, host_window_rect, mark_image, app_icon_image,
               log_line, log_error):
     """Called once by the platform layer, before any card is built."""
     global S, POPUP_WIDTH, DESIGN_POPUP_WIDTH, MIN_TEXT_LENGTH_TO_ANALYZE
     global BRAND_NAME, BRAND_PRIMARY, UI_FONT, UI_FONT_SEMIBOLD, GAP_PUNCH
+    global FLAT_BUTTONS
     global make_window_non_activating, window_shown
     global fit_on_one_monitor, fit_within_window_and_monitor, _card_corner
     global _host_window_rect, _load_mark_dark_image, _load_app_icon_image
@@ -96,6 +103,7 @@ def configure(scale, popup_width, design_width, min_text_length, brand_name,
     UI_FONT = ui_font
     UI_FONT_SEMIBOLD = ui_font_semibold
     GAP_PUNCH = gap_punch
+    FLAT_BUTTONS = flat_buttons
     make_window_non_activating = non_activating
     window_shown = on_shown
     fit_on_one_monitor = fit_monitor
@@ -238,6 +246,70 @@ SUGGESTION_CATEGORY = {
     "verbose": ("Wordiness", CORRECTNESS_ACCENT),
     "redundant": ("Redundancy", CORRECTNESS_ACCENT),
 }
+
+
+class _FlatButton(tk.Label):
+    """A button that keeps the colours it was given.
+
+    Measured on the macOS runner 2026-11-28: the Apply button came out as a
+    plain grey system button with white text on it, which is to say an
+    invisible label on the one control that changes the user's text. Aqua
+    draws a tk.Button itself and ignores -background, so the violet never
+    arrived, while -foreground was honoured. A Label is drawn by Tk on every
+    platform, so it keeps the fill.
+
+    Only the options the card's three button builders actually pass are
+    supported, and only the calls it actually makes: config(command=...) from
+    _busy_button, and config(state=, text=) when Apply goes busy. invoke()
+    is here because the card's own tooling clicks the button that way.
+
+    Windows keeps the real tk.Button: that is what Antonio approved, and
+    test_review_card.py pins the widget class per platform so this cannot
+    silently become the look on both.
+    """
+
+    def __init__(self, parent, command=None, activebackground=None,
+                 activeforeground=None, **options):
+        tk.Label.__init__(self, parent, **options)
+        self._command = command
+        self._rest = (options.get("bg"), options.get("fg"))
+        self._active = (activebackground or self._rest[0],
+                        activeforeground or self._rest[1])
+        self._live = True
+        self.bind("<Button-1>", self._clicked)
+        self.bind("<Enter>", lambda _e: self._paint(self._active))
+        self.bind("<Leave>", lambda _e: self._paint(self._rest))
+
+    def _paint(self, pair):
+        if self._live and pair[0] and pair[1]:
+            tk.Label.configure(self, bg=pair[0], fg=pair[1])
+
+    def _clicked(self, _event=None):
+        if self._live and self._command:
+            self._command()
+
+    def invoke(self):
+        self._clicked()
+
+    def configure(self, cnf=None, **options):
+        options = dict(cnf or {}, **options)
+        if "command" in options:
+            self._command = options.pop("command")
+        if options.get("state") == "disabled":
+            # A disabled Label still looks like the live one, and this is the
+            # repaint that tells the user Apply was heard. Same colours the
+            # card uses for a muted control.
+            self._live = False
+            options["bg"] = POPUP_MUTED_BTN
+            options["fg"] = POPUP_SUBTEXT
+        return tk.Label.configure(self, **options)
+
+    config = configure
+
+
+def button_class():
+    """tk.Button, or the card's own when the system eats the colours."""
+    return _FlatButton if FLAT_BUTTONS else tk.Button
 
 
 class SuggestionPopup:
@@ -730,7 +802,7 @@ class SuggestionPopup:
             log_exception("_punch_gap")
 
     def _primary_button(self, parent, text, command):
-        return tk.Button(
+        return button_class()(
             parent, text=text, font=(UI_FONT_SEMIBOLD, self._fs(9)), fg="white", bg=ACCENT_VIOLET,
             activebackground=ACCENT_VIOLET, activeforeground="white", relief="flat",
             padx=S(18), pady=S(7), command=command, takefocus=0, cursor="hand2",
@@ -796,7 +868,7 @@ class SuggestionPopup:
         return holder
 
     def _muted_button(self, parent, text, command):
-        return tk.Button(
+        return button_class()(
             parent, text=text, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT, bg=POPUP_MUTED_BTN,
             activebackground=POPUP_MUTED_BTN, activeforeground=POPUP_TEXT, relief="flat",
             padx=S(16), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,
@@ -805,7 +877,7 @@ class SuggestionPopup:
     def _ghost_button(self, parent, text, command):
         """Transparent text button (the mockup's 'Dismiss'): no fill, muted
         text, so it reads as secondary next to the filled primary."""
-        return tk.Button(
+        return button_class()(
             parent, text=text, font=(UI_FONT, self._fs(9)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
             activebackground=POPUP_BG, activeforeground=POPUP_TEXT, relief="flat",
             padx=S(14), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,

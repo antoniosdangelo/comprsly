@@ -84,6 +84,7 @@ def a_full_configure():
         ui_font="Helvetica",
         ui_font_semibold="Helvetica",
         gap_punch=False,
+        flat_buttons=False,
         non_activating=lambda win, owner=None: None,
         on_shown=lambda win: None,
         fit_monitor=lambda x, y, w, h: (x, y),
@@ -130,7 +131,8 @@ class EveryNameTheCardReadsIsOneThePlatformFillsIn(unittest.TestCase):
             "MIN_TEXT_LENGTH_TO_ANALYZE", "POPUP_BG", "POPUP_BORDER",
             "POPUP_CARD_BG", "POPUP_MUTED_BTN", "POPUP_SUBTEXT", "POPUP_TEXT",
             "POPUP_WIDTH", "S", "STEP2_TITLE", "SUGGESTION_CATEGORY",
-            "UI_FONT", "UI_FONT_SEMIBOLD", "_blend", "_card_corner",
+            "UI_FONT", "UI_FONT_SEMIBOLD", "_blend", "button_class",
+            "_card_corner",
             "_draw_header_settings_icon", "_host_window_rect",
             "_load_app_icon_image", "_load_mark_dark_image",
             "estimate_tokens", "fit_on_one_monitor",
@@ -175,6 +177,115 @@ class TheGapRingIsSkippedWhereThereIsNoColourKey(unittest.TestCase):
                     if isinstance(n, ast.FunctionDef) and n.name == "_finalize"][0]
         reads = {n.id for n in ast.walk(finalize) if isinstance(n, ast.Name)}
         self.assertIn("GAP_PUNCH", reads)
+
+
+class TheCardDrawsItsOwnButtonsWhereTheSystemEatsTheColour(unittest.TestCase):
+    """Measured on the macOS runner 2026-11-28: Apply was a grey system
+    button with white text on it, because Aqua draws tk.Button itself and
+    ignores -background while honouring -foreground. The primary action on
+    the card was invisible. Windows keeps the real Button, so the widget the
+    card builds is pinned per platform here.
+    """
+
+    def test_windows_keeps_the_real_button(self):
+        review_card.FLAT_BUTTONS = False
+        self.assertIs(review_card.tk.Button, review_card.button_class())
+
+    def test_a_platform_that_eats_the_colour_gets_the_card_s_own(self):
+        review_card.FLAT_BUTTONS = True
+        self.addCleanup(setattr, review_card, "FLAT_BUTTONS", False)
+        self.assertIs(review_card._FlatButton, review_card.button_class())
+
+
+class AFlatButtonBehavesLikeAButton(unittest.TestCase):
+    """The card calls four things on its buttons and the fifth is the click
+    itself. A Label answers none of them on its own, so each one is pinned.
+
+    Needs a display, because the only honest way to ask what colour a widget
+    kept is to build it. Skipped where there is none, which is the Linux
+    checks job; the Windows job and the macOS runner both have one.
+    """
+
+    def setUp(self):
+        try:
+            self.root = review_card.tk.Tk()
+        except Exception as exc:              # no display
+            self.skipTest("no display: %s" % exc)
+        self.addCleanup(self.root.destroy)
+        self.fired = []
+        self.button = review_card._FlatButton(
+            self.root, text="Apply 3 fixes", command=lambda: self.fired.append(1),
+            fg="white", bg="#6471db", activebackground="#7b86e4",
+            activeforeground="white", padx=18, pady=7)
+        # A real click only reaches a widget that is really on a screen, and
+        # a real click is the whole mechanism here: a Label has no command.
+        self.button.pack()
+        self.root.geometry("+0+0")
+        self.root.update()
+
+    def test_it_keeps_the_fill_it_was_given(self):
+        """The whole point. A tk.Button on Aqua answers this with the colour
+        it was given too; it just does not paint it. A Label paints it."""
+        self.assertEqual("#6471db", str(self.button.cget("bg")))
+        self.assertEqual("white", str(self.button.cget("fg")))
+
+    def test_a_click_runs_the_command(self):
+        self.button.event_generate("<Button-1>")
+        self.assertEqual([1], self.fired)
+
+    def test_the_command_can_be_replaced_afterwards(self):
+        """_busy_button builds the button with no command and sets it after,
+        so a flat button that ignored this would never apply anything."""
+        later = []
+        self.button.config(command=lambda: later.append(1))
+        self.button.invoke()
+        self.assertEqual([], self.fired)
+        self.assertEqual([1], later)
+
+    def test_going_busy_relabels_it_and_stops_it_firing_twice(self):
+        """What _busy_button does the moment Apply is pressed: disable and
+        relabel, then do up to a second of real work on this same thread."""
+        self.button.config(state="disabled", text="Fixing...")
+        self.assertEqual("Fixing...", str(self.button.cget("text")))
+        self.button.invoke()
+        self.button.event_generate("<Button-1>")
+        self.assertEqual([], self.fired)
+        self.assertNotEqual("#6471db", str(self.button.cget("bg")))
+
+
+class EveryButtonTheCardBuildsGoesThroughThatChoice(unittest.TestCase):
+    """The bug this guards is one builder left behind. Asked of the source
+    rather than of a rendered card, because the card renders only where there
+    is a display and this has to fail on the Linux job too.
+
+    What a rendered card looks like is the macOS smoke run's job: it opens the
+    real card on the runner and photographs it.
+    """
+
+    def test_the_card_names_tk_button_nowhere(self):
+        for node in ast.walk(CARD):
+            if not isinstance(node, ast.Call):
+                continue
+            called = node.func
+            if (isinstance(called, ast.Attribute) and called.attr == "Button"
+                    and isinstance(called.value, ast.Name)
+                    and called.value.id == "tk"):
+                self.fail("a button builder still calls tk.Button directly, "
+                          "so it keeps the system look on every platform")
+
+    def test_all_three_builders_ask_for_the_platform_s_button(self):
+        built = set()
+        for node in ast.walk(CARD):
+            if (isinstance(node, ast.FunctionDef)
+                    and node.name.endswith("_button")):
+                calls = {n.func.func.id for n in ast.walk(node)
+                         if isinstance(n, ast.Call)
+                         and isinstance(n.func, ast.Call)
+                         and isinstance(n.func.func, ast.Name)}
+                if "button_class" in calls:
+                    built.add(node.name)
+        self.assertEqual({"_primary_button", "_muted_button", "_ghost_button"},
+                         built)
 
 
 class WhereACardFits(unittest.TestCase):

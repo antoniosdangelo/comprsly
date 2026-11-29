@@ -6875,6 +6875,9 @@ review_card.configure(
     ui_font_semibold="Segoe UI Semibold",
     # And the colour key the ring around the badge is punched with.
     gap_punch=True,
+    # A Win32 button paints the background it is given, so the card's own
+    # buttons stay the tk.Button Antonio approved.
+    flat_buttons=False,
     non_activating=make_window_non_activating,
     on_shown=lambda _win: None,      # nothing to do once a Win32 window shows
     fit_monitor=fit_on_one_monitor,
