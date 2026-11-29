@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "tools")))
 
 import mac_smoke
+import suggestion_engine
 from mac_smoke import BLOCKED, FAILED, PASS, UNKNOWN
 
 try:
@@ -376,7 +377,7 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
     if the rules found nothing the comparison would be vacuous. This runs the
     real engine on the real sentence, here, where a Mac is not needed."""
 
-    def test_the_three_mistakes_are_all_fixed(self):
+    def test_the_mistakes_that_need_no_dictionary_are_fixed(self):
         import suggestion_engine
         sys.path.insert(0, HERE)
         found = suggestion_engine.analyze(mac_smoke.TYPED_TEXT)["suggestions"]
@@ -384,7 +385,26 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
         self.assertNotEqual(mac_smoke.TYPED_TEXT, fixed)
         self.assertTrue(fixed.startswith("I think"), fixed)
         self.assertNotIn("and and", fixed)
-        self.assertNotIn("teh", fixed)
+        self.assertNotIn("teh", fixed)      # the override table knows this one
+
+    def test_the_one_that_needs_a_dictionary_is_in_the_sentence(self):
+        """The sentence carries a word no override table knows, so the run
+        can tell a real checker from no checker. Here we only pin that it is
+        still in there and still unknown to the table; whether it gets
+        caught is the smoke run's verdict, on the machine itself."""
+        import suggestion_engine
+        self.assertIn(mac_smoke.DICTIONARY_ONLY, mac_smoke.TYPED_TEXT)
+        self.assertNotIn(mac_smoke.DICTIONARY_ONLY,
+                         suggestion_engine._SPELLING_OVERRIDES)
+
+    @unittest.skipUnless(
+        suggestion_engine.speller is not None
+        and suggestion_engine.speller.is_available(),
+        "needs a real spell checker on this machine")
+    def test_and_a_real_checker_does_catch_it(self):
+        found = suggestion_engine.analyze(mac_smoke.TYPED_TEXT)["suggestions"]
+        fixed = suggestion_engine.apply_suggestions(mac_smoke.TYPED_TEXT, found)
+        self.assertNotIn(mac_smoke.DICTIONARY_ONLY, fixed)
 
 
 class HowMuchOfARectangleChanged(unittest.TestCase):
