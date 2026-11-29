@@ -102,3 +102,100 @@ def _badge_inset_for(app_label, base_inset, overrides):
     type about seven characters under its own badge.
     """
     return base_inset + overrides.get(app_label, 0)
+
+
+# --- where a window fits ----------------------------------------------------
+# These three moved out of main.py on 2026-11-28, when the review card did.
+# They are the arithmetic half of three functions whose other half is a Windows
+# API call: "which screen is this on" and "which window is at this point" are
+# operating system questions, so the platform answers those and passes the
+# rectangles in. Every rectangle here is (left, top, right, bottom) measured
+# from the top left of the screen, which is what both the Win32 and the
+# Accessibility APIs give, and may be None when the platform could not say.
+
+
+def fit_on_one_screen(x, y, width, height, area):
+    """Nudge a window rect so it sits entirely on ONE screen.
+
+    Real bug Antonio screenshotted 2026-07-21: the review card opened across
+    the seam between his two monitors, half on each. Besides looking broken,
+    it makes "which screen is this on" genuinely undefined, which is what made
+    the per-screen sizing look like it was picking sizes at random. Keeping the
+    card wholly on one screen removes both problems at once.
+
+    `area` is that screen's usable rect, which on Windows excludes the taskbar
+    and on macOS the menu bar and the Dock.
+    """
+    if area is None:
+        return x, y
+    left, top, right, bottom = area
+    if width <= right - left:
+        x = max(left, min(x, right - width))
+    else:
+        x = left
+    if height <= bottom - top:
+        y = max(top, min(y, bottom - height))
+    else:
+        y = top
+    return x, y
+
+
+def fit_within_window_and_screen(x, y, width, height, area, host):
+    """Like fit_on_one_screen, but also never past the host application window.
+
+    Real bug found live 2026-07-25 (screenshot: the card floating dead centre,
+    straddling two snapped windows side by side): the badge and card only ever
+    clamped to the screen's full work area, never to the bounds of the app
+    window they are meant to sit inside. In a half and half snapped layout the
+    screen is much wider than either window, so a card anchored near the badge
+    in a half width browser still had room by the screen's maths and spilled
+    across the seam into a completely different app.
+
+    Falls back to the screen only clamp when `host` is None, which is the same
+    fallback discipline the rest of the positioning code uses.
+    """
+    mx, my = fit_on_one_screen(x, y, width, height, area)
+    if host is None:
+        return mx, my
+    wleft, wtop, wright, wbottom = host
+    if width <= wright - wleft:
+        mx = max(wleft, min(mx, wright - width))
+    else:
+        mx = wleft
+    if height <= wbottom - wtop:
+        my = max(wtop, min(my, wbottom - height))
+    else:
+        my = wtop
+    return mx, my
+
+
+def card_corner(badge_left, badge_size, card_width, bounds):
+    """Which corner of the review card the badge nests at: "left" or "right".
+
+    "left" means the badge sits at the card's own left corner, so the card's
+    body extends RIGHT from the badge. That is the default.
+
+    Real bug found live 2026-07-25 (Antonio, screenshot: the card covering real
+    message text): this used to default the other way, copied from the old
+    outside left badge design without re-deriving it. With the badge docked
+    INSIDE the box at its own right edge, the box's content, the text actually
+    being read, sits to the badge's LEFT. Growing the card further left covers
+    exactly that content every time, not just on an edge case. Growing right
+    moves into whatever is to the right of the box, almost always empty margin.
+
+    Measured from the badge's CENTRE, because that is the point the card is
+    positioned from. Using the badge's edge instead over-estimated the room by
+    half a badge, which put the card right at the margin where the clamp above
+    then has to pull it away from the badge and visually detach it.
+    """
+    if bounds is None:
+        return "left"
+    left, _top, right, _bottom = bounds
+    centre = badge_left + badge_size / 2
+    room_left = centre - left
+    room_right = right - centre
+    if room_right >= card_width:
+        return "left"
+    if room_left >= card_width:
+        return "right"
+    return "left" if room_right >= room_left else "right"
