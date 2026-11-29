@@ -117,23 +117,23 @@ class TheItalianMisfireIsDead(unittest.TestCase):
             self.assertNotIn(("cosa non", "cos anon"), edits, lang)
             self.assertFalse([e for e in edits if "anon" in e[1]], edits)
 
-    @unittest.skipUnless(se.winspell is not None and se.winspell.is_available(),
+    @unittest.skipUnless(se.speller is not None and se.speller.is_available(),
                          "the rule needs a spell checker to fire at all")
     def test_it_still_was_a_misfire_before_the_gate(self):
         """The rule itself is unchanged and still does this; what changed is
         that it is no longer asked. Without this, the test above would pass
         just as well if somebody had deleted the rule.
 
-        Skipped where there is no spell checker, which today means every
-        Mac: the rule asks the dictionary whether both halves of a split are
-        real words, and with no dictionary to ask it returns nothing. That
-        is also why a Mac has never produced this particular misfire, which
-        the multilingual plan got wrong when it said a Mac finds it too.
+        Skipped where there is no spell checker: the rule asks the
+        dictionary whether both halves of a split are real words, and with
+        no dictionary to ask it returns nothing. That is why a Mac could
+        never produce this particular misfire, which the multilingual plan
+        got wrong when it said a Mac finds it too.
 
-        It is not a reason to relax: the next branch gives macOS a spell
-        checker, and on the day it lands this test starts running there and
-        the rule starts being able to do this to Italian. The gate is what
-        stops it, and the gate is tested above on every platform."""
+        That changed in this branch, which gives macOS a spell checker. So
+        this now runs on a Mac as well, and a Mac can now do this to Italian
+        if the gate is ever removed. The gate is what stops it, and the gate
+        is tested above on every platform, checker or no checker."""
         protected = se._protected_spans(ITALIAN)
         raw = se._find_misplaced_space_suggestions(ITALIAN, protected)
         self.assertIn("cos anon", [s["replacement"] for s in raw])
