@@ -90,8 +90,13 @@ except Exception:          # pragma: no cover - checked below, not assumed
 # repeated word, and a misspelling. Deliberately not a filler phrase, because
 # which fillers are worth removing is a judgement that changes, and this
 # sentence is here to prove the loop runs rather than to pin the rules.
+# "teh" is in the engine's own 75 entry override table, so it is fixed on a
+# machine with no spell checker at all and proves nothing about one.
+# "accomodate" is not in that table: only a real dictionary catches it, which
+# is how this run can tell whether macOS is really answering.
 TYPED_TEXT = ("i think we should basically just go ahead and and update teh "
-              "readme file, if that makes sense.")
+              "readme file to accomodate this, if that makes sense.")
+DICTIONARY_ONLY = "accomodate"
 
 PASS, BLOCKED, FAILED, UNKNOWN = "PASS", "BLOCKED", "FAILED", "UNKNOWN"
 
@@ -264,6 +269,28 @@ def classify_focus(frontmost_before, frontmost_after):
         return PASS, "%s still has focus with the badge on screen" % frontmost_after
     return FAILED, "focus moved from %s to %s when the badge appeared" % (
         frontmost_before, frontmost_after)
+
+
+def classify_dictionary(found, available):
+    """Is the Mac's own dictionary answering, or only the override table.
+
+    macspell.py is new and the thing most likely to be wrong about it is not
+    the code here but whether NSSpellChecker answers at all in a process with
+    no user session. So this asks the question directly rather than letting a
+    quiet "no checker" look like a pass: a word only a dictionary knows is
+    typed, and either the dictionary catches it or this run says it could
+    not ask.
+    """
+    caught = [s for s in found if s["original"] == DICTIONARY_ONLY]
+    if caught:
+        return PASS, ("the Mac's own dictionary is answering: %r -> %r"
+                      % (DICTIONARY_ONLY, caught[0]["replacement"]))
+    if not available:
+        return BLOCKED, ("this Mac reports no spell checker, so only the "
+                         "override table ran and the dictionary half of "
+                         "spelling is untested here")
+    return FAILED, ("the Mac reports a spell checker and it did not catch "
+                    "%r, which every English dictionary does" % DICTIONARY_ONLY)
 
 
 def classify_card(rect, share, floor=CARD_DRAWN_SHARE):
@@ -784,6 +811,16 @@ def main():
               "%d suggestion(s), and they change the text" % len(found)
               if found and corrected != TYPED_TEXT
               else "%d suggestion(s), text unchanged" % len(found))
+
+    try:
+        import macspell
+        available = macspell.is_available()
+    except Exception as exc:
+        available = False
+        r.note("  macspell would not import: %s" % exc)
+    r.note("  macOS says it has a spell checker: %s" % available)
+    r.verdict("the Mac's own dictionary is used",
+              *classify_dictionary(found, available))
 
     # ---- 6. the real badge
     r.section("6. The real badge, drawn by the built app and then measured")

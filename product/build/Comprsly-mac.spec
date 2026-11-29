@@ -37,6 +37,9 @@ a = Analysis(
         'badge_art', 'suggestion_engine',
         # Which language a text box is written in, see language.py.
         'language',
+        # The Mac's own spell checker. Imported by name from the engine, so
+        # static analysis does not see it.
+        'macspell',
         # The review card: the shared class, and the macOS answers it asks
         # for. Both are reached through a function level import in
         # main_mac.py, which PyInstaller does follow, but naming them is

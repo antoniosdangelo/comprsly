@@ -143,6 +143,31 @@ so the badge can never appear again either. One cause, both failures.
 the Tk root exists, since creating the root is what sets the policy it is
 undoing.
 
+## Spelling, which the Mac did not have at all
+
+Until 2026-11-29 there was no spell checker on macOS. `winspell.py` is COM,
+so the engine simply found none and fell back to its 75 entry override table,
+which is why "teh" was corrected on a Mac and "accomodate" was not.
+
+`macspell.py` wraps `NSSpellChecker`, the checker behind every text field in
+the system, using the dictionaries the Mac already has. Three things about it
+are worth knowing:
+
+- Offsets come back in UTF-16 code units, exactly as COM reports them,
+  because an NSString is UTF-16. The translation lives in
+  `engine/text_offsets.py` and is shared, since getting it wrong once
+  corrupted a correction around an emoji on Windows.
+- A flagged word with no suggestion is not reported, which is what Windows
+  does. This product only ever offers edits, so a word it cannot fix is noise.
+- It is used from the Tk main loop, which here is the process main thread.
+  AppKit is not promised to be thread safe and nothing in this module starts
+  a thread; if spelling ever moves to a worker, start there.
+
+The smoke run types a word no override table knows and says whether the
+dictionary caught it, so "the Mac has a speller now" is a measurement rather
+than a claim, and a runner with no dictionary reports BLOCKED rather than
+passing quietly.
+
 ## Two smaller differences, handled
 
 **Buttons keep their text colour and lose their fill.** Aqua draws a
