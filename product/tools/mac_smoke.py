@@ -16,10 +16,14 @@ What it does, in order:
        pasteboard and Command+V path, and reads it back to prove it arrived
     5. asks the real rules engine what it makes of that sentence
     6. launches the built .app, which draws the REAL badge on the text box,
-       and MEASURES the badge in a screenshot
+       MEASURES the badge in a screenshot, and clicks it to prove the badge
+       still opens the review card now that AppKit draws the mark
     7. runs the .app's --fix-once, which corrects the sentence in place, and
        reads the box back to prove the correction really landed
-    8. writes smoke-report.txt with a verdict per capability
+    8. types the sentence again, opens the REAL review card on it, clicks the
+       card's own Apply button with a posted mouse event, and reads the box
+       back again
+    9. writes smoke-report.txt with a verdict per capability
 
 ## Three things this version does differently, each for a reason the last run
 ## gave us
@@ -46,14 +50,25 @@ both Accessibility and Screen Recording, so every verdict here can genuinely
 pass, and anything less is worth stopping for. Pass --allow-blocked on a real
 Mac where the human has not ticked the Accessibility box.
 
+## The card, and what clicking it proves
+
+The card is driven the same way the badge is: the app prints where it put the
+window and where its Apply button landed, the script screenshots that exact
+rectangle before and after, and the click is a real mouse event posted at the
+real button. Nothing here calls the apply path directly, because that is what
+`--fix-once` already does in step 7 and it would prove nothing about the card.
+
+One macOS fact the report states rather than hides: clicking a background
+application's window activates that application. The card cannot prevent it,
+so it writes to the text box it captured when it opened and hands the user
+their application back afterwards. The run therefore measures focus three
+times: before the card, while it is open, and after Apply. The middle one is
+the one that must never move.
+
 ## What is NOT covered
 
-**The review card.** macOS does not have one yet: it is SuggestionPopup in
-main.py, 1,450 lines wound through Win32 focus restore and per-site window
-measurement. `--fix-once` exercises the half of it that does not need a
-window, which is why there is a corrected-text screenshot and no card
-screenshot. The report says so rather than photographing something that stands
-in for it.
+**Step two, the AI compression.** The local model is not on macOS yet, so the
+card shows step one alone, exactly as Windows does with the AI toggle off.
 """
 
 import argparse
@@ -85,6 +100,24 @@ PASS, BLOCKED, FAILED, UNKNOWN = "PASS", "BLOCKED", "FAILED", "UNKNOWN"
 # channel difference, 0..255. Antialiasing and PNG rounding sit near zero; a
 # badge drawn over the area moves it by tens.
 PIXEL_NOISE = 6
+
+# A badge is 38 points of solid colour, so an average over it says plenty. A
+# card is 373x311 of near white over a near white text box, and averaging that
+# buries the card in its own background: measured on the run of 2026-11-28,
+# a card that was fully drawn and whose Apply button then worked moved the
+# average only 5.5, under the line above, and the run called it undrawn.
+#
+# So the card is measured by how MUCH of its rectangle changed rather than by
+# how much it changed on average. From the same three runs, over the same
+# rectangle:
+#
+#     the card opening           3.2%   every run, to one decimal
+#     nothing happening          0.0%   every run, two quiet shots apart
+#
+# A pixel counts as changed at 24 of 255 on any channel, which is well past
+# JPEG-style mush and well under text on a background.
+CARD_PIXEL_CHANGE = 24
+CARD_DRAWN_SHARE = 0.5         # per cent of the rectangle, against 3.2 and 0.0
 
 # And how much the pixels that are SUPPOSED to be invisible may move before
 # the square is really being drawn. Measured on the three rungs of one CI run,
@@ -233,6 +266,85 @@ def classify_focus(frontmost_before, frontmost_after):
         frontmost_before, frontmost_after)
 
 
+def classify_card(rect, share, floor=CARD_DRAWN_SHARE):
+    """Is the card really on screen, or did only the app think so.
+
+    The badge taught the question: a window can report itself mapped, viewable
+    and at exactly the right rectangle while drawing nothing at all. The card
+    taught that the badge's own answer does not carry over, because averaging
+    a mostly white card over a mostly white text box hid a card that was
+    plainly there. `rect` is what the app said, `share` is the percentage of
+    that rectangle that really changed.
+    """
+    if rect is None:
+        return FAILED, "the app never said where it put the card"
+    if share is None:
+        return BLOCKED, "no screenshot to measure the card in"
+    if share < floor:
+        return FAILED, ("only %.1f%% of the card's own rectangle %s changed, "
+                        "so nothing was drawn there" % (share, rect))
+    return PASS, ("the card is on screen: %.1f%% of its rectangle %s changed"
+                  % (share, rect))
+
+
+def classify_badge_click(said):
+    """Did clicking the badge open the review card.
+
+    The badge exists to open the card, and on the clear rung an NSImageView is
+    drawing the mark. An ordinary one answers hitTest: with itself, so AppKit
+    keeps the click and Tk never hears it: a badge that looks right and does
+    nothing. platform_mac/window.py returns None from hitTest_ for exactly
+    this, and this is the measurement of whether that works.
+    """
+    for line in said:
+        if "card opened on the" in line:
+            return PASS, "the click reached the badge and the card opened"
+    return FAILED, ("the badge was clicked and no card opened; the app never "
+                    "printed that it had one")
+
+
+def classify_button(geometry, point):
+    """Is the Apply button the app reported actually on the card it drew.
+
+    Measured on Windows before any of this reached a Mac: with idle tasks
+    alone, Tk answers 1x1 at +0+0 for a button inside a fixed width holder, so
+    a position printed too early sends the click to the corner of the screen
+    and the run reads as "the click missed". Clicking somewhere nobody asked
+    for is also the one thing in here that could do something unrelated, so an
+    impossible position stops the click rather than being clicked anyway.
+    """
+    if point is None:
+        return FAILED, "the app never printed an Apply button position"
+    if geometry is None:
+        return FAILED, "no card geometry to check the button against"
+    x, y = point
+    left, top, right, bottom = geometry
+    if left <= x <= right and top <= y <= bottom:
+        return PASS, "the Apply button is at (%d, %d), inside the card" % (x, y)
+    return FAILED, ("the app put its Apply button at (%d, %d), which is not "
+                    "inside the card it drew at %s" % (x, y, geometry))
+
+
+def classify_click(applied, exit_code):
+    """Did the click reach the card's Apply button."""
+    if applied:
+        return PASS, "Apply ran, and wrote the text back by %s" % applied
+    if exit_code == 5:
+        return FAILED, ("the card was shown but the posted click never reached "
+                        "its Apply button")
+    return FAILED, "--card-once exited %s without applying" % exit_code
+
+
+def classify_focus_returned(expected, after):
+    """And was the user given back the app they were typing in."""
+    if after is None:
+        return FAILED, "could not read which app is in front"
+    if after == expected:
+        return PASS, "%s is in front again after Apply" % after
+    return FAILED, ("the card left %s in front instead of %s"
+                    % (after, expected))
+
+
 def classify_correction(before, after, expected):
     """Whether the corrected sentence is really in the box now."""
     if after is None:
@@ -247,15 +359,23 @@ def classify_correction(before, after, expected):
 
 # ---------------------------------------------------------------- measuring
 
-def mean_delta(a, b, box):
-    """Mean absolute channel difference between the same patch of two images."""
-    pa = a.crop(box).convert("RGB")
-    pb = b.crop(box).convert("RGB")
-    diff = ImageChops.difference(pa, pb)
-    if not diff.width or not diff.height:
-        return 0.0
-    bands = ImageStat.Stat(diff).mean
-    return sum(bands) / float(len(bands))
+def changed_share(before_png, after_png, box, threshold=CARD_PIXEL_CHANGE):
+    """What share of one rectangle really changed, 0..100.
+
+    Not a mean: see CARD_DRAWN_SHARE. A card drawn over a text box changes a
+    few per cent of its own area hard (its border, its text, its buttons) and
+    leaves the rest near white on near white, which is the opposite of what an
+    average rewards.
+    """
+    with Image.open(before_png) as before, Image.open(after_png) as after:
+        pa = before.crop(box).convert("RGB")
+        pb = after.crop(box).convert("RGB")
+        if not pa.width or not pa.height:
+            return 0.0
+        gap = ImageChops.difference(pa, pb).convert("L")
+        hit = gap.point(lambda v: 255 if v > threshold else 0)
+        changed = sum(hit.histogram()[255:])
+        return 100.0 * changed / float(pa.width * pa.height)
 
 
 def badge_masks(art, scale):
@@ -406,6 +526,45 @@ class Report:
         with open(path, "w", encoding="utf-8") as handle:
             handle.write("\n".join(header + [""] + self.lines) + "\n")
         return worst
+
+
+def click_at(x, y, settle=0.3):
+    """Post a real left click at a screen point. True when Quartz took it.
+
+    The product never moves the mouse, so this lives here rather than in
+    platform_mac/input.py. The move before the click is not decoration: Tk
+    tracks enter and leave to decide which widget a press belongs to, and a
+    press arriving with the pointer still somewhere else has been reported to
+    land on nothing.
+    """
+    try:
+        import Quartz
+    except Exception:
+        return False
+    try:
+        point = Quartz.CGPointMake(float(x), float(y))
+        events = ((Quartz.kCGEventMouseMoved, 0.05),
+                  (Quartz.kCGEventLeftMouseDown, 0.08),
+                  (Quartz.kCGEventLeftMouseUp, settle))
+        for kind, wait in events:
+            event = Quartz.CGEventCreateMouseEvent(
+                None, kind, point, Quartz.kCGMouseButtonLeft)
+            Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+            time.sleep(wait)
+        return True
+    except Exception:
+        return False
+
+
+def parse_geometry(line):
+    """Tk's "560x595+120+40" as (left, top, right, bottom), or None."""
+    try:
+        size, x, y = line.replace("+", " +").replace("-", " -").split()[:3]
+        width, height = (int(n) for n in size.split("x"))
+        left, top = int(x), int(y)
+        return (left, top, left + width, top + height)
+    except Exception:
+        return None
 
 
 def display_width_points():
@@ -583,15 +742,25 @@ def main():
     r.note("  Automation, so nothing here can raise a permission prompt.")
     r.note()
     r.note("  typing: %s" % TYPED_TEXT)
-    snapshot = mac_input.snapshot_clipboard()
-    try:
-        mac_input.set_clipboard_text(TYPED_TEXT)
-        sent = mac_input.send_select_all_and_paste()
-        time.sleep(1.5)
-        arrived = accessibility.read_text(element)
-    finally:
-        mac_input.restore_clipboard(snapshot)
-    if not sent:
+
+    def type_sentence():
+        """Put the sentence in the box. Returns what came back, or None.
+
+        Used twice: here, and again before the review card, which needs
+        mistakes in the box to have anything to review.
+        """
+        snapshot = mac_input.snapshot_clipboard()
+        try:
+            mac_input.set_clipboard_text(TYPED_TEXT)
+            if not mac_input.send_select_all_and_paste():
+                return None
+            time.sleep(1.5)
+            return accessibility.read_text(element)
+        finally:
+            mac_input.restore_clipboard(snapshot)
+
+    arrived = type_sentence()
+    if arrived is None:
         r.verdict("the sentence is typed in", FAILED,
                   "Quartz would not post the keystrokes")
     else:
@@ -639,7 +808,7 @@ def main():
         r.note("  the badge artwork could not be built here, so the measurement")
         r.note("  below has nothing to compare against")
 
-    def run_the_badge(prefer, label):
+    def run_the_badge(prefer, label, click_badge=False):
         """Launch the app, let it draw, and measure. Returns a dict."""
         before_png = shot("%s-before" % label)
         env = dict(os.environ)
@@ -689,6 +858,18 @@ def main():
                    " it had drawn" % ((attempt + 1) * 0.5))
         r.verdict("screenshot %s-drawn" % label, state, why)
         front_now = accessibility.frontmost()
+        # The badge is a button. Clicked here rather than in a run of its own,
+        # because the window is up and measured at exactly this moment, and
+        # the click cannot affect a measurement that has already been taken.
+        clicked = False
+        if click_badge:
+            centre = ((where.left + where.right) // 2,
+                      (where.top + where.bottom) // 2)
+            r.note("    clicking the badge at (%d, %d)" % centre)
+            clicked = click_at(*centre)
+            if clicked:
+                time.sleep(1.5)
+                shot("%s-clicked" % label)
         try:
             watcher.wait(timeout=40)
         except subprocess.TimeoutExpired:
@@ -696,6 +877,7 @@ def main():
         said += [l.rstrip() for l in (watcher.stdout.read() or "").splitlines()]
         found = {"mode": mode, "said": said, "before": before_png,
                  "after": after_png, "front": front_now[2] if front_now else None,
+                 "clicked": clicked,
                  "invisible": None, "mark": None, "box": None, "scale": 1.0}
         if before_png and after_png and points and art is not None:
             with Image.open(after_png) as img:
@@ -712,7 +894,7 @@ def main():
                                        ignore_bottom=int(90 * scale))
         return found
 
-    first = run_the_badge(None, "badge")
+    first = run_the_badge(None, "badge", click_badge=True)
     r.note()
     r.note("  what the app printed while it ran:")
     for line in first["said"]:
@@ -746,6 +928,13 @@ def main():
                    % os.path.basename(zoom))
         except Exception as exc:
             r.note("  could not cut the zoom: %s" % exc)
+
+    if not first["clicked"]:
+        r.verdict("the badge opens the review card", BLOCKED,
+                  "Quartz would not post a click at the badge")
+    else:
+        r.verdict("the badge opens the review card",
+                  *classify_badge_click(first["said"]))
 
     # ---- 6b. the other two rungs, for information rather than a verdict
     r.section("6b. The other rungs of the transparency ladder")
@@ -796,11 +985,142 @@ def main():
                   *classify_correction(before_text, after_text, corrected))
     shot("corrected")
 
+    # ---- 8. the real review card
+    r.section("8. The real review card, and a click on its own Apply button")
+    r.note()
+    r.note("  The card is review_card.py, the same class Windows has shown")
+    r.note("  since July. macOS answers four questions for it and draws none")
+    r.note("  of it, so what is in the screenshot below is the product's card")
+    r.note("  rather than something written to look like it.")
+    r.note()
+    r.note("  The sentence is typed in again first, because step 7 just")
+    r.note("  corrected it and a clean box gives the card nothing to review.")
+    typed_again = type_sentence()
+    r.verdict("the sentence is typed in again",
+              *classify_typed(TYPED_TEXT, typed_again))
+
+    front = accessibility.frontmost()
+    front_before_card = front[2] if front else None
+    before_png = shot("card-before")
+
+    carder = subprocess.Popen(
+        [inner, "--card-once", "--seconds", "45"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    said, geometry, button = [], None, None
+    deadline = time.time() + 40
+    while time.time() < deadline:
+        line = carder.stdout.readline()
+        if not line:
+            break
+        said.append(line.rstrip())
+        if line.startswith("tk says the card is at:"):
+            geometry = parse_geometry(line.split(":", 1)[1].strip())
+        if line.startswith("apply button centre:"):
+            button = line.split(":", 1)[1].strip()
+            break
+
+    # Same re-shot discipline as the badge: the window server gets a frame of
+    # its own after the app says it has drawn.
+    after_png, delta = None, None
+    shots[0] += 1
+    path = os.path.join(out, "%02d-card-open.png" % shots[0])
+    state = why = None
+    for attempt in range(5):
+        time.sleep(0.5)
+        state, why = capture(path)
+        if state != PASS:
+            break
+        after_png = path
+        if geometry and before_png:
+            with Image.open(path) as img:
+                scale = img.width / points if points else 1.0
+            delta = changed_share(before_png, path,
+                                  tuple(int(v * scale) for v in geometry))
+            if delta >= CARD_DRAWN_SHARE:
+                break
+        else:
+            break
+    r.verdict("screenshot card-open", state, why)
+    if attempt:
+        r.note("    the card took %.1fs to reach the screen after it said it"
+               " had drawn" % ((attempt + 1) * 0.5))
+
+    r.note()
+    r.note("  what the app printed while the card was open:")
+    for line in said:
+        r.note("    %s" % line)
+
+    r.verdict("the review card draws", *classify_card(geometry, delta))
+    front = accessibility.frontmost()
+    r.verdict("the card did not steal focus",
+              *classify_focus(front_before_card, front[2] if front else None))
+
+    if geometry and after_png:
+        crop = os.path.join(out, "card-zoom.png")
+        try:
+            with Image.open(after_png) as img:
+                scale = img.width / points if points else 1.0
+                img.crop(tuple(int(v * scale) for v in geometry)).save(crop)
+            r.note("  the card on its own is in %s" % os.path.basename(crop))
+        except Exception as exc:
+            r.note("  could not cut the card out: %s" % exc)
+
+    # ---- the click
+    before_apply = accessibility.read_text(element)
+    point = None
+    if button:
+        try:
+            point = tuple(int(n) for n in button.split(","))
+        except ValueError:
+            point = None
+    state, why = classify_button(geometry, point)
+    r.verdict("the card reports where its Apply button is", state, why)
+    clicked = False
+    if state == PASS:
+        r.note()
+        r.note("  clicking the Apply button at (%d, %d), as a posted mouse"
+               % point)
+        r.note("  event rather than by calling anything in the app.")
+        clicked = click_at(*point)
+        if not clicked:
+            r.note("  Quartz would not post the click")
+
+    try:
+        code = carder.wait(timeout=60)
+    except subprocess.TimeoutExpired:
+        carder.kill()
+        code = None
+    tail = [l.rstrip() for l in (carder.stdout.read() or "").splitlines()]
+    said += tail
+    if tail:
+        r.note()
+        r.note("  and after the click:")
+        for line in tail:
+            r.note("    %s" % line)
+
+    applied = None
+    for line in said:
+        if line.startswith("applied:"):
+            applied = line.split(":", 1)[1].strip()
+    r.verdict("the card's Apply button works", *classify_click(applied, code))
+    time.sleep(1.0)
+    after_apply = accessibility.read_text(element)
+    r.verdict("the card applies the correction",
+              *classify_correction(before_apply, after_apply, corrected))
+    front = accessibility.frontmost()
+    r.verdict("the card gives focus back",
+              *classify_focus_returned(front_before_card,
+                                       front[2] if front else None))
+    shot("card-applied")
+
     # ---- what nobody measured
-    r.section("8. What this run does not cover")
-    r.not_covered("the review card",
-                  "macOS has no review card yet; it is SuggestionPopup in "
-                  "main.py and porting it is its own piece of work")
+    r.section("9. What this run does not cover")
+    r.not_covered("the card's step two",
+                  "the local model is not on macOS yet, so the card shows "
+                  "step one alone, the same as Windows with the AI off")
+    r.not_covered("the card's gear and close buttons",
+                  "Apply is the one that changes the user's text; the other "
+                  "two are a click on a Tk label either way")
     r.not_covered("a second display",
                   "the runner has one, and a display above or left of the "
                   "primary is where the shared geometry is most likely wrong")

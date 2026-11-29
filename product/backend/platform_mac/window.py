@@ -118,6 +118,40 @@ def upgrade_to_clear(win, rect):
         return False
 
 
+_IMAGE_VIEW = None
+
+
+def _image_view_class():
+    """An NSImageView that does not eat the badge's clicks.
+
+    The badge is a button: clicking it opens the review card, which is the
+    whole point of it being on screen. An ordinary NSImageView sitting over
+    Tk's own view answers hitTest: with itself, so AppKit delivers the click
+    to AppKit and Tk never hears about it, and the badge looks right and does
+    nothing.
+
+    Returning None from hitTest: makes the view invisible to the mouse while
+    staying visible to the eye, so the click lands on the Tk view underneath
+    and the ordinary Tk binding fires. This was the documented upgrade left in
+    place when the card did not exist yet.
+
+    Defined on first use rather than at import, because defining it needs
+    AppKit and this module has to import on Windows for the test suite.
+    Registered with the Objective-C runtime once and cached, since a second
+    definition of the same class name would be refused.
+    """
+    global _IMAGE_VIEW
+    if _IMAGE_VIEW is None:
+        import AppKit
+
+        class ComprslyBadgeImageView(AppKit.NSImageView):
+            def hitTest_(self, point):
+                return None
+
+        _IMAGE_VIEW = ComprslyBadgeImageView
+    return _IMAGE_VIEW
+
+
 def attach_badge_image(win, rect, png_bytes):
     """Draw the badge with AppKit, because Tk will not draw it on a clear window.
 
@@ -140,9 +174,8 @@ def attach_badge_image(win, rect, png_bytes):
     the same one Windows draws, unflattened, so its edges stay soft instead
     of being keyed to one shade.
 
-    shortcut: the image view swallows mouse events, which costs nothing today
-    because there is no review card on macOS for the badge to open. Give it a
-    hitTest_ that returns None, or forward the click, when there is one.
+    There is a review card now, so the click matters: see _image_view_class,
+    which is why this image view is not a plain NSImageView.
     """
     ns = native_window(win, rect)
     if ns is None:
@@ -155,7 +188,7 @@ def attach_badge_image(win, rect, png_bytes):
         if image is None:
             return None
         content = ns.contentView()
-        view = AppKit.NSImageView.alloc().initWithFrame_(content.bounds())
+        view = _image_view_class().alloc().initWithFrame_(content.bounds())
         view.setImage_(image)
         view.setImageScaling_(AppKit.NSImageScaleAxesIndependently)
         view.setAutoresizingMask_(
@@ -343,3 +376,129 @@ def keep_on_top(win):
             # take focus on click, which is worth knowing but not fatal.
             return True
     return True
+
+
+# --- the review card's window -----------------------------------------------
+# The badge is a 38 point square that never takes a click. The card is a real
+# panel with buttons, and that difference is the whole of what follows.
+
+
+class _Rect:
+    def __init__(self, left, top, right, bottom):
+        self.left, self.top, self.right, self.bottom = left, top, right, bottom
+
+
+def tk_rect(win):
+    """A Tk window's own rectangle, which is how its NSWindow is found again.
+
+    native_window() above takes the rectangle it is looking for because Tk
+    hands out no pointer to the NSWindow and the title does not reach a
+    borderless one. For the badge the caller already knows the rectangle it
+    asked for. The card does not: it is sized by its own content, so the only
+    place its real size exists is Tk itself.
+
+    Also the reason this cannot be called before the window maps. winfo_x and
+    winfo_width answer 1 on an unmapped window, which matches no NSWindow at
+    all.
+    """
+    try:
+        win.update_idletasks()
+        left, top = win.winfo_x(), win.winfo_y()
+        return _Rect(left, top, left + win.winfo_width(),
+                     top + win.winfo_height())
+    except Exception:
+        return None
+
+
+def float_card(win):
+    """Put the card above other applications, without asking to be key.
+
+    Same two calls as the badge, with the rectangle read from Tk. Floating is
+    all this can promise: on macOS a click on a background application's
+    window activates that application, and there is no way around that for an
+    ordinary NSWindow. See mac_card.py, which restores the text box afterwards
+    rather than pretending focus was never lost.
+
+    shortcut: the click activates us for a moment, which blinks the menu bar.
+    Upgrade when that bothers Antonio: AppKit skips activation for an NSPanel
+    with NSWindowStyleMaskNonactivatingPanel, and Tk gives us an NSWindow, so
+    it means building the card's window in pyobjc instead of Tk, or adding
+    canBecomeKeyWindow to Tk's own window class at runtime. Both are a lot
+    more than this is worth until it is a complaint.
+    """
+    rect = tk_rect(win)
+    if rect is None:
+        return False
+    ns = native_window(win, rect)
+    if ns is None:
+        return False
+    try:
+        import AppKit
+        # Below the badge's level, so the badge still sits on top of the card
+        # the way it does on Windows (see PersistentBadge.raise_to_front).
+        ns.setLevel_(AppKit.NSFloatingWindowLevel)
+        ns.orderFrontRegardless()
+        return True
+    except Exception:
+        return False
+
+
+def screen_work_area(x, y):
+    """The usable rect of the screen holding this point, top left origin.
+
+    Windows gets this from MONITORINFO's rcWork, which excludes the taskbar.
+    NSScreen.visibleFrame is the same idea: the menu bar and the Dock are
+    already taken off. The flip is the only subtlety, and it is the same one
+    native_window does: AppKit measures from the bottom left of the PRIMARY
+    screen, everything else here measures from the top left.
+
+    Returns None when AppKit cannot say, which the shared geometry reads as
+    "do not clamp", exactly as the Windows side does.
+    """
+    if not is_macos():
+        return None
+    try:
+        import AppKit
+        screens = AppKit.NSScreen.screens()
+        if not screens:
+            return None
+        primary_height = screens[0].frame().size.height
+        best = None
+        for screen in screens:
+            frame = screen.frame()
+            # Back into top left coordinates to ask the question.
+            top = primary_height - (frame.origin.y + frame.size.height)
+            if (frame.origin.x <= x < frame.origin.x + frame.size.width
+                    and top <= y < top + frame.size.height):
+                best = screen
+                break
+        screen = best or screens[0]
+        visible = screen.visibleFrame()
+        top = primary_height - (visible.origin.y + visible.size.height)
+        return (int(visible.origin.x), int(top),
+                int(visible.origin.x + visible.size.width),
+                int(top + visible.size.height))
+    except Exception:
+        return None
+
+
+def activate_app(pid):
+    """Bring an application back to the front. True when macOS accepted it.
+
+    The Mac half of main.py's restore_field_focus, and far smaller, because
+    the card writes to the element it captured rather than to whatever has the
+    caret now. All this has to do is give the user back the application they
+    were typing in.
+    """
+    if not is_macos() or not pid:
+        return False
+    try:
+        import AppKit
+        app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(
+            int(pid))
+        if app is None:
+            return False
+        return bool(app.activateWithOptions_(
+            AppKit.NSApplicationActivateIgnoringOtherApps))
+    except Exception:
+        return False

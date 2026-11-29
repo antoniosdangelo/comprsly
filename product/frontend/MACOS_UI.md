@@ -1,13 +1,16 @@
 # The Mac UI: what carries over, and what does not
 
 Written 2026-11-26 alongside the macOS layer. Updated 2026-11-28, when the
-badge first drew on a real Mac.
+badge first drew on a real Mac, and again later that day when the review card
+did.
 
 ## The good news is most of it
 
 The review card, the settings window, the onboarding screens and the badge are
 Tkinter and plain Python. They are not Windows code with Windows styling; they
-draw themselves. They should come across as they are.
+draw themselves, and the card proved it: it moved out of `main.py` unchanged
+and rendered on a Mac with four values swapped. The settings window and the
+onboarding screens are the same shape of job and have not been done yet.
 
 ## The one thing that genuinely breaks
 
@@ -88,9 +91,13 @@ Tk keeps geometry, mapping and teardown; AppKit supplies the pixels. The
 image is the same one Windows draws and is never flattened, so the edges stay
 soft rather than keyed to one exact shade.
 
-The image view swallows mouse events, which costs nothing while there is no
-review card for the badge to open. Give it a `hitTest_` that returns nothing,
-or forward the click, when there is one.
+The image view swallowed mouse events, which cost nothing while there was no
+review card for the badge to open. There is one now, so it is an
+`NSImageView` subclass whose `hitTest_` returns None: invisible to the mouse,
+visible to the eye, so the click lands on Tk's own view underneath and the
+ordinary Tk binding fires. The smoke run clicks the badge and checks that a
+card opens, because "the badge looks right and does nothing" is exactly the
+kind of thing that reads as working.
 
 `alpha` and `opaque` are kept below it, and they look nearly identical: the
 0.92 whole-window alpha is barely distinguishable from solid. Either is a
@@ -137,6 +144,16 @@ the Tk root exists, since creating the root is what sets the policy it is
 undoing.
 
 ## Two smaller differences, handled
+
+**Buttons keep their text colour and lose their fill.** Aqua draws a
+`tk.Button` itself, so `-background` is thrown away while `-foreground` is
+honoured. The card's Apply button is white on violet, which on the runner came
+out as white text on the grey system button: the one control that changes your
+text, invisible. Measured 2026-11-28, in the first screenshot of the real card.
+The card now draws its own button where the platform says so, a Label it paints
+and binds, and keeps the real `tk.Button` on Windows where the fill arrives.
+This is not a macOS bug to work around later; it is how Aqua has always drawn
+buttons, and ttk is no different because it uses the same native theme.
 
 **Focus.** A window that is both topmost and `overrideredirect` can take key
 focus on macOS. For this product that is fatal: the badge appearing must never
@@ -196,19 +213,40 @@ sends the right one.
    expects, and a second display above or to the left of the primary is exactly
    where that assumption breaks. This one will look mysterious rather than
    obviously broken.
-4. **Does the review card open near the badge?** **There is no review card on
-   macOS yet.** It is `SuggestionPopup` in `main.py`, 1,450 lines wound through
-   Win32 focus restore and per-site window measurement, and porting it is its
-   own piece of work. `main_mac.py --fix-once` is the half of it that needs no
-   window: read the box, run the rules, write the result back. The smoke run
-   drives that, so the correction can be seen landing in a real TextEdit window
-   even though the panel that would offer it does not exist.
+4. **Does the review card open near the badge?** **Answered by the smoke run,
+   2026-11-28.** The card is `review_card.py` now, the same class Windows has
+   shown since July, moved out of `main.py` rather than rewritten, with macOS
+   answering the four platform questions it asks. The run opens it on a real
+   TextEdit box, screenshots it, clicks its own Apply button with a posted
+   mouse event, and reads the box back.
+
+   Two things about it are macOS only, and neither is a guess:
+
+   **No see-through ring around the badge.** The notch in the card's corner is
+   punched with the colour key, which does not exist here. The card gets the
+   plain corner that Windows already shows whenever the badge ends up flipped
+   or clamped.
+
+   **Clicking the card activates us, and there is no flag that stops it.**
+   macOS activates a background application when its window is clicked. Only
+   an `NSPanel` with `NSWindowStyleMaskNonactivatingPanel` is exempt, and Tk
+   gives us an ordinary `NSWindow`. So the card does not pretend: it captures
+   the text box when it opens, writes to that element however focus has moved,
+   and hands the user's own application back afterwards. The run measures
+   focus three times, before the card, while it is open, and after Apply, and
+   the middle one is the one that must never move.
+
+   What would remove the activation flicker is building the card's window in
+   pyobjc rather than Tk, or adding `canBecomeKeyWindow` to Tk's own window
+   class at runtime. Both are a lot of work for a blink of the menu bar, so
+   neither is done until it is a complaint.
 
 ## Sizes are converted, not measured
 
 macOS works in points and Windows in physical pixels. The badge was approved at
 58 px on a 144 DPI laptop panel, which is 38.7 points of the same physical
 size, so `mac_badge.BADGE_SIZE` is 38 and `BADGE_INSET` is 11 by the same
-arithmetic. Both are a conversion of a number Antonio approved on a screen he
+arithmetic. The card followed it: 560 px becomes 373 points, and
+`mac_card.POINT_SCALE` is the one place that 1/1.5 is written down. Both are a conversion of a number Antonio approved on a screen he
 was looking at, not a number anyone has seen on a Mac. They are the first thing
 to adjust when he does.

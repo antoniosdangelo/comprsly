@@ -337,3 +337,45 @@ def write_text(element, new_text):
         return err == 0
     except Exception:
         return False
+
+
+def window_rect_at(x, y):
+    """The rect of the window under this point, or None. Top left origin.
+
+    The Mac answer to main.py's _host_window_rect, which is WindowFromPoint
+    plus GetAncestor(GA_ROOT). The card uses it to stay inside the application
+    window it belongs to rather than only inside the screen, which is the
+    snapped side by side bug from 2026-07-25.
+
+    AXUIElementCopyElementAtPosition gives whatever small control is at the
+    point, so this walks up to its window. Fails closed, like everything else
+    here: no answer means the shared geometry clamps to the screen alone.
+    """
+    ax = _ax()
+    if ax is None:
+        return None
+    AS = ax["AS"]
+    try:
+        err, element = AS.AXUIElementCopyElementAtPosition(
+            ax["systemwide"](), float(x), float(y), None)
+        if err != 0 or element is None:
+            return None
+    except Exception:
+        return None
+    window = _attr(element, AS.kAXWindowAttribute)
+    if window is None and element_role(element) == "AXWindow":
+        window = element
+    return element_rect(window) if window is not None else None
+
+
+def element_window_rect(element):
+    """The rect of the window an element belongs to, or None.
+
+    Cheaper and more reliable than asking by position, because the element is
+    already in hand. Used when the card knows which text box it is opening on.
+    """
+    ax = _ax()
+    if ax is None or element is None:
+        return None
+    window = _attr(element, ax["AS"].kAXWindowAttribute)
+    return element_rect(window) if window is not None else None

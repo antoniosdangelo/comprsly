@@ -456,6 +456,54 @@ class TheMacBadgeMustNotStealFocus(unittest.TestCase):
             self.assertTrue(window.keep_on_top(w))
 
 
+class TheBadgeIsAButtonAndHasToTakeAClick(unittest.TestCase):
+    """The badge opens the review card, so the click has to reach Tk.
+
+    On the clear rung an NSImageView is drawing the mark, and an ordinary one
+    answers hitTest: with itself: AppKit then delivers the click to AppKit and
+    Tk never hears it, which is a badge that looks right and does nothing.
+    Checked in the source, because the behaviour needs AppKit and this suite
+    runs on Windows too. The click itself is measured by the smoke run.
+    """
+
+    def source(self):
+        path = os.path.join(HERE, "platform_mac", "window.py")
+        with open(path, encoding="utf-8") as handle:
+            return ast.parse(handle.read(), filename=path)
+
+    def test_the_image_view_refuses_hits(self):
+        tree = self.source()
+        factory = [n for n in tree.body if isinstance(n, ast.FunctionDef)
+                   and n.name == "_image_view_class"]
+        self.assertEqual(1, len(factory), "_image_view_class moved")
+        classes = [n for n in ast.walk(factory[0]) if isinstance(n, ast.ClassDef)]
+        self.assertEqual(1, len(classes), "the view class moved out of it")
+        methods = {n.name: n for n in classes[0].body
+                   if isinstance(n, ast.FunctionDef)}
+        self.assertIn("hitTest_", methods)
+        body = methods["hitTest_"].body
+        self.assertEqual(1, len(body))
+        self.assertIsInstance(body[0], ast.Return)
+        self.assertIsNone(body[0].value.value,
+                          "hitTest_ has to return None for the click to pass")
+
+    def test_the_badge_really_uses_that_class(self):
+        tree = self.source()
+        attach = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
+                  and n.name == "attach_badge_image"]
+        self.assertEqual(1, len(attach))
+        src = ast.unparse(attach[0])
+        self.assertIn("_image_view_class()", src)
+        self.assertNotIn("NSImageView.alloc()", src)
+
+    def test_appkit_is_not_imported_until_it_is_needed(self):
+        """This module has to import on Windows for the suite to run at all."""
+        tree = self.source()
+        top = {a.name for n in tree.body if isinstance(n, ast.Import)
+               for a in n.names}
+        self.assertNotIn("AppKit", top)
+
+
 class TheWindowsPathIsUntouched(unittest.TestCase):
     def test_main_still_uses_transparentcolor_directly(self):
         """Windows has a Store submission pending, so its badge code was not
