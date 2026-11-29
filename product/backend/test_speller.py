@@ -41,9 +41,13 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
         import builtins
         real_import, was_platform = builtins.__import__, sys.platform
         planted = []
-        if offer is not None and offer.__name__ not in sys.modules:
+        if offer is not None:
+            # Planted even when a real module of that name exists, which is
+            # the case for winspell here and for macspell once it lands: an
+            # already imported module would shadow the stand-in and the test
+            # would quietly be measuring the real thing instead.
+            planted.append((offer.__name__, sys.modules.get(offer.__name__)))
             sys.modules[offer.__name__] = offer
-            planted.append(offer.__name__)
 
         def blocked(name, *args, **kwargs):
             if name in missing:
@@ -57,14 +61,33 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
             return importlib.reload(suggestion_engine).speller
         finally:
             sys.platform, builtins.__import__ = was_platform, real_import
-            for name in planted:
-                del sys.modules[name]
+            for name, before in planted:
+                if before is None:
+                    del sys.modules[name]
+                else:
+                    sys.modules[name] = before
             importlib.reload(suggestion_engine)
 
-    def test_a_mac_gets_the_mac_one(self):
-        fake = types.ModuleType("macspell")
+    def stand_in(self, name):
+        fake = types.ModuleType(name)
         fake.is_available = lambda: True
+        return fake
+
+    # The four cases are asked with stand-ins on every machine, because the
+    # question is which name the engine reaches for, not whether this
+    # particular computer can import it. Asking for the real winspell on a
+    # Mac gets None (there is no COM there) and asking for the real macspell
+    # on Windows gets None too, so a test written that way passes on one
+    # machine and fails on the other while the code is perfectly fine. That
+    # is what it did, on the Mac runner, 2026-11-29.
+
+    def test_a_mac_gets_the_mac_one(self):
+        fake = self.stand_in("macspell")
         self.assertIs(fake, self.speller_on("darwin", offer=fake))
+
+    def test_windows_gets_the_windows_one(self):
+        fake = self.stand_in("winspell")
+        self.assertIs(fake, self.speller_on("win32", offer=fake))
 
     def test_a_mac_without_pyobjc_still_loads(self):
         """A bare checkout, or a build that left the module out. The engine
@@ -72,13 +95,18 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
         and it is how a Mac has been fixing "teh" with no checker at all."""
         self.assertIsNone(self.speller_on("darwin", missing=("macspell",)))
 
-    def test_windows_gets_the_windows_one(self):
-        found = self.speller_on("win32")
-        self.assertIsNotNone(found)
-        self.assertEqual("winspell", found.__name__)
-
     def test_a_windows_without_comtypes_still_loads(self):
         self.assertIsNone(self.speller_on("win32", missing=("winspell",)))
+
+    def test_and_this_machine_really_got_the_right_one(self):
+        """The stand-ins above prove the choice; this proves the thing
+        chosen is really importable here. Skipped where it is not, which is
+        a bare checkout with no comtypes and no pyobjc."""
+        want = "macspell" if sys.platform == "darwin" else "winspell"
+        found = suggestion_engine.speller
+        if found is None:
+            self.skipTest("no %s on this machine" % want)
+        self.assertEqual(want, found.__name__)
 
     def test_the_engine_is_left_as_it_was_found(self):
         """These tests re-import the engine. If one of them leaves it
