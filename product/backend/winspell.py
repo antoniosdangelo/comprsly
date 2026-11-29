@@ -19,6 +19,8 @@ these are confirmed working via direct testing: found real misspellings
 
 import os
 import threading
+
+from engine.text_offsets import utf16_index_map
 import time
 
 import comtypes
@@ -206,34 +208,10 @@ def is_correct(word):
     return ok
 
 
-def _utf16_index_map(text):
-    """Maps UTF-16 code-unit offsets -> Python code-point offsets.
-
-    Real data-corruption bug found 2026-07-22 (market audit): the COM spell
-    checker receives the text as UTF-16 and reports StartIndex/Length in
-    UTF-16 CODE UNITS, but Python strings index by CODE POINTS. Any astral
-    character (an emoji is the everyday case: one Python code point, TWO
-    UTF-16 units) shifts every COM offset after it by one. Measured on
-    "hey 🚀 fix teh code": the engine sliced out 'eh ' instead of 'teh',
-    asked Windows to fix THAT, and offered garbage ("edh") whose application
-    would corrupt the user's text. Emoji are routine in chat prompts, so the
-    offsets must be translated, not trusted.
-
-    Table has one entry per UTF-16 unit plus a final end sentinel, so a
-    (start + length) one-past-the-end index is always resolvable."""
-    table = []
-    for i, ch in enumerate(text):
-        table.append(i)
-        if ord(ch) > 0xFFFF:  # astral char: a surrogate PAIR in UTF-16
-            table.append(i)
-    table.append(len(text))
-    return table
-
-
 def check(text, max_suggestions=3):
     """Returns a list of (start, length, misspelled_word, [suggestions]),
     with start/length in PYTHON code-point offsets (translated from the
-    COM API's UTF-16 units, see _utf16_index_map). Only includes real,
+    COM API's UTF-16 units, see engine/text_offsets.py). Only includes real,
     correctable misspellings (CorrectiveAction is GetSuggestions or
     Replace), skips anything Windows can't actually suggest a fix for."""
     checker = _ensure_checker()
@@ -243,7 +221,7 @@ def check(text, max_suggestions=3):
     # Only pay for the translation table when the text actually contains an
     # astral character; for pure-BMP text (the overwhelming case) UTF-16 and
     # code-point offsets are identical.
-    u16map = _utf16_index_map(text) if any(ord(c) > 0xFFFF for c in text) else None
+    u16map = utf16_index_map(text) if any(ord(c) > 0xFFFF for c in text) else None
     try:
         errors_enum = checker.Check(text)
         while True:

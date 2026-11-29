@@ -40,7 +40,7 @@ SENTENCE = ("i think we should basically just go ahead and and update teh "
 def no_spell_checker():
     """What every non-Windows machine looks like, and what a Windows machine
     looks like when the COM checker will not create."""
-    return mock.patch.object(suggestion_engine, "winspell", None)
+    return mock.patch.object(suggestion_engine, "speller", None)
 
 
 def fixed(text):
@@ -102,14 +102,16 @@ class OnlyTheDictionaryHalfDegrades(unittest.TestCase):
                     "lets tak eto them about it", []))
 
 
-@unittest.skipUnless(sys.platform == "win32", "needs the Windows spell checker")
-class WindowsIsUnchanged(unittest.TestCase):
+@unittest.skipUnless(
+    suggestion_engine.speller is not None
+    and suggestion_engine.speller.is_available(),
+    "needs a real spell checker on this machine")
+class TheRealCheckerIsUnchanged(unittest.TestCase):
     """The checker is still consulted where there is one. If this stops being
     true, Windows has quietly lost every correction outside the 75."""
 
     def test_the_checker_is_still_asked(self):
-        import winspell
-        if not winspell.is_available():
+        if not suggestion_engine.speller.is_available():
             self.skipTest("the COM checker would not create on this machine")
         out, _ = fixed("the outptu file needs regenerating before release")
         self.assertNotIn("outptu", out)

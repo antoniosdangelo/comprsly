@@ -18,13 +18,28 @@ oversight. If the rules change, all three copies need updating together.
 """
 
 import re
+import sys
 
 import language as _language
 
-try:
-    import winspell
-except ImportError:
-    winspell = None
+# The machine's own spell checker, under one name because the rules below
+# ask it the same three questions whatever it is: is it available, is this
+# word correct, and what is wrong with this text. Windows answers through
+# COM (speller.py) and macOS through NSSpellChecker (macspell.py).
+#
+# Chosen by platform rather than by trying both imports, because an import
+# that happens to succeed on the wrong operating system fails later, at the
+# first call, where it reads as "the spell checker stopped working".
+if sys.platform == "darwin":
+    try:
+        import macspell as speller
+    except ImportError:          # a Mac without pyobjc, or before it exists
+        speller = None
+else:
+    try:
+        import winspell as speller
+    except ImportError:
+        speller = None
 
 FILLER_PHRASES = [
     "please note that",
@@ -854,9 +869,9 @@ def _dropped_space_before_i(word):
 
 def _find_spelling_suggestions(text, protected):
     """Real ask 2026-07-20: "theres misspelled words that can use the
-    native spell check." Uses Windows' own spell checker (winspell.py),
+    native spell check." Uses Windows' own spell checker (speller.py),
     the same engine Notepad/Edge/Word use, not a bundled dictionary.
-    Gracefully finds nothing if winspell isn't available (non-Windows dev
+    Gracefully finds nothing if there isn't one (a dev
     environment, or the COM object fails to create for some reason), same
     degrade-safely pattern as the pystray/PIL imports elsewhere.
 
@@ -870,12 +885,12 @@ def _find_spelling_suggestions(text, protected):
     # opinion -- but a `return []` here meant that on any machine without a
     # checker all 75 of those corrections silently stopped existing too.
     #
-    # Found on macOS, where there is no checker at all (winspell is Windows
-    # COM), so "teh" went uncorrected. It was equally true on Windows any
+    # Found on macOS, where there was no checker at all (winspell was
+    # Windows COM and macspell.py did not exist), so "teh" went uncorrected. It was equally true on Windows any
     # time the COM object failed to create, where it would have been much
     # harder to notice. Only the dictionary-driven half degrades now.
-    has_checker = winspell is not None and winspell.is_available()
-    flagged = winspell.check(text) if has_checker else []
+    has_checker = speller is not None and speller.is_available()
+    flagged = speller.check(text) if has_checker else []
     # Non-English guard (real bug 2026-07-22, market audit): the checker is
     # en-US, so a Spanish/French/German prompt flags on nearly every word and
     # each gets "fixed" in isolation into confident garbage, measured:
@@ -986,7 +1001,7 @@ def _find_orphan_letter_join_suggestions(text, protected):
     General merged-word splitting is still NOT done (Build.md §6: github ->
     "git hub"); this only ever JOINS an already-broken fragment, never splits
     a word the user typed whole."""
-    if winspell is None or not winspell.is_available():
+    if speller is None or not speller.is_available():
         return []
     out = []
     consumed = []
@@ -1012,9 +1027,9 @@ def _find_orphan_letter_join_suggestions(text, protected):
         if len(first) == 1:
             if first in _ONE_LETTER_WORDS:
                 continue
-        elif winspell.is_correct(first):
+        elif speller.is_correct(first):
             continue
-        if winspell.is_correct(joined):
+        if speller.is_correct(joined):
             out.append(_make_grammar_suggestion(
                 "spelling", "Fix spacing", start, end,
                 text[start:end], joined,
@@ -1048,7 +1063,7 @@ def _find_misplaced_space_suggestions(text, protected):
     Only ever fires when at least one of the two words is already flagged as
     misspelled, so correctly-typed text is never re-split.
     """
-    if winspell is None or not winspell.is_available():
+    if speller is None or not speller.is_available():
         return []
     out = []
     consumed = []
@@ -1075,7 +1090,7 @@ def _find_misplaced_space_suggestions(text, protected):
         # first word wrecks it ("fix teh" -> "fixt eh", a real 2026-07-22
         # false positive on fat-finger input). Those belong to plain
         # spell-check, not to this rule.
-        if winspell.is_correct(first):
+        if speller.is_correct(first):
             continue
 
         joined = first + second
@@ -1092,7 +1107,7 @@ def _find_misplaced_space_suggestions(text, protected):
             left, right = joined[:i], joined[i:]
             if not (_plausible_half(left) and _plausible_half(right)):
                 continue
-            if winspell.is_correct(left) and winspell.is_correct(right):
+            if speller.is_correct(left) and speller.is_correct(right):
                 out.append(_make_grammar_suggestion(
                     "spelling", "Fix spacing", start, end,
                     text[start:end], f"{left} {right}",
