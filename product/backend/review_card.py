@@ -560,7 +560,13 @@ class SuggestionPopup:
         # taskbar entry appears despite WS_EX_TOOLWINDOW, it must never show
         # the default Tk/Tcl feather icon instead of the real logo.
         taskbar_icon = _load_app_icon_image(32)
-        if taskbar_icon is not None:
+        # ImageTk is optional and this file says so at the top, where the
+        # import is wrapped. These two call sites forgot, and it never
+        # showed on Windows or a Mac because Pillow's Tk bridge is always
+        # there. On Debian it is a separate package, python3-pil.imagetk,
+        # and without it the card died on the first open with "NoneType has
+        # no attribute PhotoImage". An icon is worth less than a card.
+        if taskbar_icon is not None and ImageTk is not None:
             self._taskbar_icon_photo = ImageTk.PhotoImage(taskbar_icon)
             try:
                 win.iconphoto(True, self._taskbar_icon_photo)
@@ -596,7 +602,7 @@ class SuggestionPopup:
         # the mark carries the header alone now, bigger than it was
         # (26 -> 36) to fill the space the wordmark left.
         logo = _load_mark_dark_image(36)
-        if logo is not None:
+        if logo is not None and ImageTk is not None:
             photo = ImageTk.PhotoImage(logo)
             self._photos.append(photo)
             tk.Label(header, image=photo, bg=POPUP_BG).pack(side="left")
