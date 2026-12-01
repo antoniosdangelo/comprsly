@@ -1,0 +1,361 @@
+"""Drive Comprsly on a Linux machine and measure what happened.
+
+The Linux twin of mac_smoke.py, and the same discipline: what the app says
+about itself is evidence, never the verdict. The badge is measured in a
+screenshot, because a window that reports itself mapped at the right
+rectangle while drawing nothing at all is not a hypothetical, it happened
+twice on the Mac.
+
+    python3 linux_smoke.py --out <directory>
+
+What it does, in order:
+
+    1. writes down the machine: distribution, session, screen
+    2. opens a GTK window with a sentence full of mistakes in it, in another
+       process, at a position this script chose
+    3. runs main_linux.py --check against that window and reads the answer
+    4. runs main_linux.py --badge-once, which draws the REAL badge, and
+       measures the badge in a screenshot
+    5. asks whether the badge is round or square, by looking at its corners
+    6. measures the other rung of the transparency ladder on purpose, so one
+       run says what both look like
+    7. writes linux-smoke.txt with a verdict per capability
+
+Self contained, like mac_smoke.py beside it. It would be tidier to share the
+target window and the verdict machinery with linux_probe.py, but the probe
+answers one question once and can be deleted the day it stops being
+interesting, while this runs on every pull request. A standing tool should
+not import a disposable one.
+
+What it does not cover: Wayland, which cannot run here and could not place a
+badge if it did; and real applications, which each publish their
+accessibility tree differently.
+"""
+
+import argparse
+import io
+import os
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "backend"))
+
+PASS, BLOCKED, FAILED, UNKNOWN = "PASS", "BLOCKED", "FAILED", "UNKNOWN"
+
+
+class Report(object):
+    """Verdicts and notes, printed as they happen and saved at the end."""
+
+    def __init__(self):
+        self.lines = []
+        self.worst = PASS
+
+    def note(self, text=""):
+        print(text, flush=True)
+        self.lines.append(text)
+
+    def section(self, title):
+        self.note()
+        self.note("=" * 70)
+        self.note(title)
+        self.note("=" * 70)
+
+    def verdict(self, what, state, why):
+        order = [PASS, UNKNOWN, BLOCKED, FAILED]
+        if order.index(state) > order.index(self.worst):
+            self.worst = state
+        self.note("  [%s] %s: %s" % (state, what, why))
+
+    def save(self, path):
+        # The verdict goes in the file, not only in the log: the artifact is
+        # what somebody reads a week later.
+        self.note()
+        self.note("worst verdict: %s" % self.worst)
+        io.open(path, "w", encoding="utf-8", newline="\n").write(
+            "\n".join(self.lines) + "\n")
+        print("wrote %s" % path, flush=True)
+
+
+def run(command, timeout=20):
+    """A shell command's output, or the reason there is none."""
+    try:
+        out = subprocess.run(command, shell=True, capture_output=True,
+                             text=True, timeout=timeout)
+        return (out.stdout or out.stderr or "").strip()
+    except Exception as exc:
+        return "could not run: %s" % exc
+
+
+# The window this run measures against: another process, a position we chose
+# and text we wrote, so every answer is checked against a known truth rather
+# than against itself.
+GTK_APP = r'''
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, GLib
+
+window = Gtk.Window(title="Comprsly smoke target")
+window.set_default_size(%(w)d, %(h)d)
+view = Gtk.TextView()
+view.get_buffer().set_text(%(typed)r)
+view.get_accessible().set_name("smoke text box")
+window.add(view)
+window.connect("destroy", Gtk.main_quit)
+window.show_all()
+window.move(%(x)d, %(y)d)
+view.grab_focus()
+GLib.timeout_add(400, lambda: (window.move(%(x)d, %(y)d), view.grab_focus(),
+                               print("ready", flush=True), False)[-1])
+Gtk.main()
+'''
+
+
+def start_target(report):
+    """Launch the GTK window and wait for it to say it is up."""
+    source = GTK_APP % {"typed": TYPED, "x": WINDOW_AT[0], "y": WINDOW_AT[1],
+                        "w": WINDOW_SIZE[0], "h": WINDOW_SIZE[1]}
+    proc = subprocess.Popen(["/usr/bin/python3", "-c", source],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            break
+        report.note("    target says: %s" % line.rstrip())
+        if line.startswith("ready"):
+            time.sleep(1.0)          # let the window manager finish with it
+            return proc
+    return None
+
+# A sentence with mistakes a dictionary is not needed for, since Linux has no
+# spell checker yet: a doubled word and a typo the engine's own override
+# table knows. If this ever stops producing fixes the badge has nothing to
+# count and the run is vacuous, so section 3 checks it.
+TYPED = "i think we should fix teh readme and and move on, if that makes sense"
+
+# Where the target window goes. Chosen, not discovered, so the badge's own
+# position can be checked against arithmetic rather than against itself.
+WINDOW_AT = (260, 180)
+WINDOW_SIZE = (620, 300)
+
+
+def shot(path):
+    """A screenshot of the whole screen. True when there is one."""
+    run("import -window root %s" % path)
+    return os.path.exists(path)
+
+
+def changed(before, after, box, threshold=24):
+    """What share of one rectangle really changed between two screenshots.
+
+    A share, not an average: the Mac taught that averaging a mostly pale
+    thing against a mostly pale background hides it completely. Measured
+    there, a card that was plainly on screen moved the average 5.5 against a
+    noise line of 6 and the run called it undrawn.
+    """
+    from PIL import Image, ImageChops
+    with Image.open(before) as a, Image.open(after) as b:
+        pa, pb = a.crop(box).convert("RGB"), b.crop(box).convert("RGB")
+        if not pa.width or not pa.height:
+            return 0.0
+        gap = ImageChops.difference(pa, pb).convert("L")
+        hit = sum(1 for v in gap.getdata() if v > threshold)
+        return 100.0 * hit / float(pa.width * pa.height)
+
+
+def classify_badge_drawn(share, floor=40.0):
+    """Is the badge really on screen, or did only the app think so."""
+    if share is None:
+        return BLOCKED, "no screenshot to measure the badge in"
+    if share < floor:
+        return FAILED, ("only %.1f%% of where the app said it drew the badge "
+                        "actually changed, so it is somewhere else or "
+                        "nowhere" % share)
+    return PASS, "%.1f%% of the badge's own rectangle is now the badge" % share
+
+
+def classify_shape(corner, centre, rung):
+    """Round or square, asked of the pixels rather than of the window.
+
+    A shaped window leaves its corners alone, because they are not part of
+    the window at all: not drawn, not clickable, not there. A square badge
+    changes them along with everything else. That difference is the whole
+    point of the X SHAPE extension, so it is what gets measured.
+    """
+    if corner is None or centre is None:
+        return BLOCKED, "nothing to measure the corners in"
+    if centre < 40.0:
+        return FAILED, ("the middle of the badge barely changed (%.1f%%), so "
+                        "there is no badge to call round or square" % centre)
+    if rung == "shaped" and corner > 10.0:
+        return FAILED, ("the window says it was cut to shape but its corners "
+                        "changed %.1f%%, so it is drawing a square" % corner)
+    if rung == "shaped":
+        return PASS, ("round: the middle changed %.1f%% and the corners "
+                      "%.1f%%, which is the mark without its box"
+                      % (centre, corner))
+    return BLOCKED, ("square, as the %r rung means: the middle changed %.1f%% "
+                     "and so did the corners, %.1f%%. Visible and usable, "
+                     "but not the badge Antonio approved"
+                     % (rung, centre, corner))
+
+
+def said(lines, prefix):
+    """The value the app printed after `prefix`, or None."""
+    for line in lines:
+        if line.startswith(prefix):
+            return line[len(prefix):].strip()
+    return None
+
+
+def run_badge(out, label, prefer=None):
+    """Run --badge-once over the target window and measure the screen."""
+    before = os.path.join(out, "%s-before.png" % label)
+    after = os.path.join(out, "%s-drawn.png" % label)
+    shot(before)
+    env = dict(os.environ)
+    if prefer:
+        env["COMPRSLY_BADGE_TRANSPARENCY"] = prefer
+    app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
+    proc = subprocess.Popen([sys.executable, app, "--badge-once",
+                             "--seconds", "5"],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, env=env)
+    time.sleep(3.0)          # it is up by now; the badge draws immediately
+    shot(after)
+    try:
+        out_text = proc.communicate(timeout=30)[0] or ""
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out_text = ""
+    return [l.rstrip() for l in out_text.splitlines()], before, after
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=".")
+    args = parser.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    r = Report()
+    try:
+        return smoke(r, args)
+    except Exception:
+        import traceback
+        r.verdict("the smoke run itself ran", FAILED, "it crashed partway")
+        for line in traceback.format_exc().splitlines():
+            r.note("    %s" % line)
+        return 1
+    finally:
+        r.save(os.path.join(args.out, "linux-smoke.txt"))
+
+
+def smoke(r, args):
+    out = args.out
+    r.section("1. The machine this ran on")
+    r.note("  " + (run("lsb_release -ds") or "unknown distribution"))
+    r.note("  python: %s" % sys.version.split()[0])
+    r.note("  DISPLAY=%r  WAYLAND_DISPLAY=%r"
+           % (os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")))
+    r.note("  screen: %s" % run("xdpyinfo | grep dimensions"))
+
+    r.section("2. A text box with mistakes in it")
+    target = start_target(r)
+    if target is None:
+        r.verdict("the target window opens", FAILED, "it never came up")
+        return 1
+    r.verdict("the target window opens", PASS,
+              "GTK 3 at %s, holding %d characters" % (WINDOW_AT, len(TYPED)))
+
+    try:
+        r.section("3. What the rules make of it")
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "backend"))
+        import suggestion_engine
+        found = suggestion_engine.analyze_in_its_own_language(
+            TYPED)["suggestions"]
+        for s in found:
+            r.note("    %-26s %r -> %r"
+                   % (s["label"], s["original"], s["replacement"]))
+        r.verdict("the rules find the mistakes",
+                  PASS if found else FAILED,
+                  "%d fix(es), so the badge has something to count"
+                  % len(found))
+
+        r.section("4. What Comprsly says about this machine")
+        app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
+        checked = run("%s %s --check" % (sys.executable, app), timeout=60)
+        for line in (checked or "").splitlines():
+            r.note("    %s" % line)
+        r.verdict("--check finds the focused box",
+                  PASS if "Accessibility works" in (checked or "") else FAILED,
+                  "it read the box and found somewhere to put the badge"
+                  if "Accessibility works" in (checked or "")
+                  else "it could not, see above")
+
+        r.section("5. The real badge, drawn by the app and then measured")
+        lines, before, after = run_badge(out, "badge")
+        r.note()
+        for line in lines:
+            r.note("    %s" % line)
+        drawn = said(lines, "badge drawn at:")
+        rung = said(lines, "transparency:")
+        if drawn is None:
+            r.verdict("the badge is drawn", FAILED,
+                      "the app never said where it put the badge")
+            return 1
+        at, size = drawn.split()
+        left, top = (int(n) for n in at.split(","))
+        width, height = (int(n) for n in size.split("x"))
+        box = (left, top, left + width, top + height)
+        share = changed(before, after, box)
+        r.verdict("the badge is drawn", *classify_badge_drawn(share))
+
+        r.section("6. Round, or a square with a mark on it")
+        edge = max(4, width // 5)
+        corner = changed(before, after, (left, top, left + edge, top + edge))
+        middle = changed(before, after,
+                         (left + edge, top + edge,
+                          left + width - edge, top + height - edge))
+        r.note("  the top left corner changed %.1f%%" % corner)
+        r.note("  the middle changed %.1f%%" % middle)
+        r.verdict("the badge is the mark, not a box",
+                  *classify_shape(corner, middle, rung))
+
+        r.section("7. The other rung, measured on purpose")
+        r.note("  Forced, so one run says what both look like. A machine")
+        r.note("  whose X server has no SHAPE extension gets this one.")
+        lines, before2, after2 = run_badge(out, "opaque", prefer="opaque")
+        rung2 = said(lines, "transparency:")
+        drawn2 = said(lines, "badge drawn at:")
+        if drawn2 is None:
+            r.verdict("the fallback rung still draws a badge", FAILED,
+                      "forcing the fallback stopped the badge entirely")
+        else:
+            at2, size2 = drawn2.split()
+            l2, t2 = (int(n) for n in at2.split(","))
+            w2, h2 = (int(n) for n in size2.split("x"))
+            share2 = changed(before2, after2, (l2, t2, l2 + w2, t2 + h2))
+            r.note("  rung: %s, %.1f%% of its rectangle changed" % (rung2, share2))
+            r.verdict("the fallback rung still draws a badge",
+                      PASS if share2 >= 40.0 else FAILED,
+                      "a square badge is still a badge somebody can click"
+                      if share2 >= 40.0
+                      else "forcing the fallback drew %.1f%%" % share2)
+    finally:
+        target.terminate()
+
+    r.section("8. What this run does not cover")
+    r.note("  [NOT COVERED] Wayland: it cannot run here, and a client")
+    r.note("                cannot place its own window there anyway")
+    r.note("  [NOT COVERED] the review card, which is the next pair")
+    r.note("  [NOT COVERED] Electron, Qt and Java applications")
+    r.note("  [NOT COVERED] spelling: Linux has no checker yet, so only the")
+    r.note("                built-in list of common typos is in play")
+    return 0 if r.worst in (PASS, UNKNOWN, BLOCKED) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
