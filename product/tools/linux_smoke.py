@@ -248,10 +248,23 @@ def classify_mark(out, box, count):
                   "picture badge_art draws" % off)
 
 
-def classify_card(share, floor=40.0):
-    """Is the card really on screen, or did only the app think so."""
+def classify_card(share, anywhere=None, floor=40.0):
+    """Is the card really on screen, or did only the app think so.
+
+    `anywhere` is how much of the WHOLE screen changed, and it separates two
+    failures that look identical in the rectangle alone. A card drawn in the
+    wrong place leaves the rest of the screen busy; a run that photographed
+    the wrong moment leaves the screen byte for byte the same, and that is
+    this run's fault rather than the product's. Measured 2026-12-01, when
+    the app's output sat in a pipe buffer until it had already exited and
+    the report blamed the card for it.
+    """
     if share is None:
         return BLOCKED, "no screenshot to measure the card in"
+    if anywhere is not None and anywhere <= 0.0:
+        return BLOCKED, ("nothing anywhere on the screen changed between the "
+                         "two photographs, so this run caught the wrong "
+                         "moment rather than the card failing to draw")
     if share < floor:
         return FAILED, ("only %.1f%% of the card's own rectangle changed, so "
                         "it is somewhere else or nowhere" % share)
@@ -307,7 +320,7 @@ def run_badge(out, label, prefer=None):
     if prefer:
         env["COMPRSLY_BADGE_TRANSPARENCY"] = prefer
     app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
-    proc = subprocess.Popen([sys.executable, app, "--badge-once",
+    proc = subprocess.Popen([sys.executable, "-u", app, "--badge-once",
                              "--seconds", "5"],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, env=env)
@@ -461,7 +474,15 @@ def smoke(r, args):
         after = os.path.join(out, "card-open.png")
         shot(before)
         app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
-        proc = subprocess.Popen(["/usr/bin/python3", app, "--card-once",
+        # -u, and the reason is worth a sentence. Python block buffers
+        # stdout when it is a pipe rather than a terminal, so the app's
+        # lines sat in its buffer until it exited thirty seconds later.
+        # This section waits to READ the card's position before
+        # photographing the screen, so it was photographing a card that had
+        # already gone: two byte identical screenshots and a verdict of
+        # "0.0% of the card's rectangle changed", which reads as the card
+        # never being drawn. Measured 2026-12-01.
+        proc = subprocess.Popen(["/usr/bin/python3", "-u", app, "--card-once",
                                  "--seconds", "30"],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True)
@@ -483,11 +504,18 @@ def smoke(r, args):
         for line in lines:
             r.note("    %s" % line)
 
-        share = None
+        share = anywhere = None
         if geometry:
             left, top, width, height = geometry
-            share = changed(before, after, (left, top, left + width, top + height))
-        r.verdict("the review card draws", *classify_card(share))
+            share = changed(before, after,
+                            (left, top, left + width, top + height))
+            from PIL import Image
+            with Image.open(before) as whole:
+                anywhere = changed(before, after,
+                                   (0, 0, whole.width, whole.height))
+            r.note("  %.1f%% of the card's rectangle changed, and %.1f%% of "
+                   "the whole screen" % (share, anywhere))
+        r.verdict("the review card draws", *classify_card(share, anywhere))
 
         point = None
         if button:
