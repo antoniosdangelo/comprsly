@@ -204,6 +204,50 @@ def classify_shape(corner, centre, rung):
                      % (rung, centre, corner))
 
 
+# How far the badge on screen may sit from the artwork the product draws,
+# averaged over the pixels the artwork makes solid. Measured 2026-12-01 on a
+# run where Pillow's Tk bridge was missing and the badge quietly drew the
+# letter C instead of the mark: 71.7. A badge that really is the artwork is
+# near zero, differing only where antialiasing met a different background.
+BADGE_IS_THE_MARK = 30.0
+
+
+def classify_mark(out, box, count):
+    """Is the badge the product's own artwork, or the fallback letter.
+
+    The badge falls back to drawing a C in text when Pillow's Tk bridge is
+    missing, which on Debian is a separate package. That fallback is the
+    right behaviour and the wrong picture, and every other measurement in
+    this run passes while it is happening: the shape is cut from the
+    artwork's alpha either way, so a fallback badge is still round, still
+    the right size, still in the right place. Only the picture differs, so
+    only the picture can catch it.
+    """
+    try:
+        from PIL import Image, ImageChops, ImageStat
+        import badge_art, linux_badge
+        linux_badge.configure_art()
+        art = badge_art.make_heat_badge_image(box[2] - box[0], count,
+                                              checked=True)
+        if art is None:
+            return BLOCKED, "the artwork is missing from this checkout"
+        with Image.open(os.path.join(out, "badge-drawn.png")) as shot:
+            drawn = shot.convert("RGB").crop(box)
+        solid = art.convert("RGBA").split()[3].point(
+            lambda v: 255 if v > 200 else 0)
+        gap = ImageChops.difference(art.convert("RGB"), drawn)
+        off = sum(ImageStat.Stat(gap, solid).mean) / 3.0
+    except Exception as exc:
+        return BLOCKED, "could not compare the badge with the artwork: %s" % exc
+    if off > BADGE_IS_THE_MARK:
+        return FAILED, ("the badge on screen is %.1f away from the artwork, "
+                        "so it is drawing the fallback letter rather than "
+                        "the mark. Pillow's Tk bridge is probably missing: "
+                        "python3-pil.imagetk" % off)
+    return PASS, ("it is the product's own artwork, %.1f away from the "
+                  "picture badge_art draws" % off)
+
+
 def classify_card(share, floor=40.0):
     """Is the card really on screen, or did only the app think so."""
     if share is None:
@@ -376,6 +420,8 @@ def smoke(r, args):
         r.note("  the middle changed %.1f%%" % middle)
         r.verdict("the badge is the mark, not a box",
                   *classify_shape(corner, middle, rung))
+        r.verdict("the badge is the real artwork",
+                  *classify_mark(out, box, len(found)))
 
         r.section("7. The other rung, measured on purpose")
         r.note("  Forced, so one run says what both look like. A machine")

@@ -40,7 +40,7 @@ jobs:
           pip install pillow
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            python3-tk xvfb x11-utils
+            python3-tk python3-pil python3-pil.imagetk xvfb x11-utils
       - name: The shared engine and the Linux layer
         working-directory: product/backend
         # Under Xvfb because the badge tests build a real Tk window. The
@@ -60,7 +60,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             at-spi2-core gir1.2-atspi-2.0 \
-            python3-gi gir1.2-gtk-3.0 python3-tk python3-pil \
+            python3-gi gir1.2-gtk-3.0 python3-tk python3-pil python3-pil.imagetk \
             xvfb dbus-x11 x11-utils imagemagick openbox xdotool
       - name: Drive it, measure it, write down what happened
         run: |
