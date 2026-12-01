@@ -33,6 +33,20 @@ a = Analysis(
         'platform_mac', 'platform_mac.accessibility', 'platform_mac.input',
         'platform_mac.processes', 'platform_mac.autostart', 'platform_mac.paths',
         'AppKit', 'Quartz', 'ApplicationServices', 'objc',
+        # The badge: shared artwork, drawn with PIL, shown through Tk.
+        'badge_art', 'suggestion_engine',
+        # Which language a text box is written in, see language.py.
+        'language',
+        # The Mac's own spell checker. Imported by name from the engine, so
+        # static analysis does not see it.
+        'macspell',
+        # The review card: the shared class, and the macOS answers it asks
+        # for. Both are reached through a function level import in
+        # main_mac.py, which PyInstaller does follow, but naming them is
+        # cheaper than finding out in a built bundle that it did not.
+        'review_card', 'mac_card', 'mac_badge',
+        'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk',
+        'tkinter',
     ],
     hookspath=[],
     runtime_hooks=[],

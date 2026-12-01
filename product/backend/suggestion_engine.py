@@ -18,11 +18,28 @@ oversight. If the rules change, all three copies need updating together.
 """
 
 import re
+import sys
 
-try:
-    import winspell
-except ImportError:
-    winspell = None
+import language as _language
+
+# The machine's own spell checker, under one name because the rules below
+# ask it the same three questions whatever it is: is it available, is this
+# word correct, and what is wrong with this text. Windows answers through
+# COM (speller.py) and macOS through NSSpellChecker (macspell.py).
+#
+# Chosen by platform rather than by trying both imports, because an import
+# that happens to succeed on the wrong operating system fails later, at the
+# first call, where it reads as "the spell checker stopped working".
+if sys.platform == "darwin":
+    try:
+        import macspell as speller
+    except ImportError:          # a Mac without pyobjc, or before it exists
+        speller = None
+else:
+    try:
+        import winspell as speller
+    except ImportError:
+        speller = None
 
 FILLER_PHRASES = [
     "please note that",
@@ -852,9 +869,9 @@ def _dropped_space_before_i(word):
 
 def _find_spelling_suggestions(text, protected):
     """Real ask 2026-07-20: "theres misspelled words that can use the
-    native spell check." Uses Windows' own spell checker (winspell.py),
+    native spell check." Uses Windows' own spell checker (speller.py),
     the same engine Notepad/Edge/Word use, not a bundled dictionary.
-    Gracefully finds nothing if winspell isn't available (non-Windows dev
+    Gracefully finds nothing if there isn't one (a dev
     environment, or the COM object fails to create for some reason), same
     degrade-safely pattern as the pystray/PIL imports elsewhere.
 
@@ -862,9 +879,18 @@ def _find_spelling_suggestions(text, protected):
     first suggestion, which is sometimes a real word that isn't what the
     user meant, pick the candidate that's the most plausible fat-finger /
     wrong-order typo of what was actually typed. See _best_typo_candidate."""
-    if winspell is None or not winspell.is_available():
-        return []
-    flagged = winspell.check(text)
+    # NOT an early return when there is no spell checker, which is what it
+    # used to be. The override table below is curated, needs no dictionary,
+    # and its own comment says it is scanned independently of winspell's
+    # opinion -- but a `return []` here meant that on any machine without a
+    # checker all 75 of those corrections silently stopped existing too.
+    #
+    # Found on macOS, where there was no checker at all (winspell was
+    # Windows COM and macspell.py did not exist), so "teh" went uncorrected. It was equally true on Windows any
+    # time the COM object failed to create, where it would have been much
+    # harder to notice. Only the dictionary-driven half degrades now.
+    has_checker = speller is not None and speller.is_available()
+    flagged = speller.check(text) if has_checker else []
     # Non-English guard (real bug 2026-07-22, market audit): the checker is
     # en-US, so a Spanish/French/German prompt flags on nearly every word and
     # each gets "fixed" in isolation into confident garbage, measured:
@@ -975,7 +1001,7 @@ def _find_orphan_letter_join_suggestions(text, protected):
     General merged-word splitting is still NOT done (Build.md §6: github ->
     "git hub"); this only ever JOINS an already-broken fragment, never splits
     a word the user typed whole."""
-    if winspell is None or not winspell.is_available():
+    if speller is None or not speller.is_available():
         return []
     out = []
     consumed = []
@@ -1001,9 +1027,9 @@ def _find_orphan_letter_join_suggestions(text, protected):
         if len(first) == 1:
             if first in _ONE_LETTER_WORDS:
                 continue
-        elif winspell.is_correct(first):
+        elif speller.is_correct(first):
             continue
-        if winspell.is_correct(joined):
+        if speller.is_correct(joined):
             out.append(_make_grammar_suggestion(
                 "spelling", "Fix spacing", start, end,
                 text[start:end], joined,
@@ -1037,7 +1063,7 @@ def _find_misplaced_space_suggestions(text, protected):
     Only ever fires when at least one of the two words is already flagged as
     misspelled, so correctly-typed text is never re-split.
     """
-    if winspell is None or not winspell.is_available():
+    if speller is None or not speller.is_available():
         return []
     out = []
     consumed = []
@@ -1064,7 +1090,7 @@ def _find_misplaced_space_suggestions(text, protected):
         # first word wrecks it ("fix teh" -> "fixt eh", a real 2026-07-22
         # false positive on fat-finger input). Those belong to plain
         # spell-check, not to this rule.
-        if winspell.is_correct(first):
+        if speller.is_correct(first):
             continue
 
         joined = first + second
@@ -1081,7 +1107,7 @@ def _find_misplaced_space_suggestions(text, protected):
             left, right = joined[:i], joined[i:]
             if not (_plausible_half(left) and _plausible_half(right)):
                 continue
-            if winspell.is_correct(left) and winspell.is_correct(right):
+            if speller.is_correct(left) and speller.is_correct(right):
                 out.append(_make_grammar_suggestion(
                     "spelling", "Fix spacing", start, end,
                     text[start:end], f"{left} {right}",
@@ -2487,47 +2513,128 @@ def _tag(suggs, tier, reason=""):
     return suggs
 
 
-def analyze(text: str):
+# --- which rules are true of which language ---------------------------------
+# Every finder above is keyed here, and test_language_gate.py fails if one is
+# missing, because a rule nobody has classified is a rule that runs on
+# everything, which is the state this table exists to end.
+#
+# None is the key for "the language is unknown", which is what a four word
+# prompt or a line of code comes back as. It is not a failure: it means run
+# only what is true of every language, which is already what a non-English
+# user gets from the spell checker today.
+
+EVERY_LANGUAGE = frozenset(_language.SUPPORTED) | {None}
+ENGLISH_ONLY = frozenset({"en"})
+
+_RULE_LANGUAGES = {
+    # Structural. A doubled word, a doubled comma, a missing space after a
+    # comma: these are typos in any of the six, and were measured firing
+    # correctly on all five non-English prompts in the plan.
+    _find_repeated_word_suggestions: EVERY_LANGUAGE,
+    _find_doubled_comma_suggestions: EVERY_LANGUAGE,
+    _find_missing_space_suggestions: EVERY_LANGUAGE,
+    # Except in French, which puts a space before : ; ! and ? on purpose.
+    # French is not a language Comprsly offers yet; the rule is switched off
+    # for it now so that the day it is offered, this is not a new bug.
+    _find_space_before_punct_suggestions: EVERY_LANGUAGE - {"fr"},
+    # Right in all six, but for a reason worth writing down. Capitalising the
+    # first word of a sentence and ending it with a mark are conventions all
+    # six share. The end-mark rule picks between . ? and ! using English
+    # question words, so outside English it offers a full stop, which is the
+    # safe half of its job rather than a wrong one.
+    _find_capitalization_suggestions: EVERY_LANGUAGE,
+    _find_terminal_punctuation_suggestions: EVERY_LANGUAGE,
+    # Everything else is keyed to English vocabulary: forty odd regexes and
+    # twenty word lists of English confusables, contractions, fillers and
+    # agreement. Most are harmless no-ops on other languages because their
+    # trigger words are English, and harmless is not the same as off: two of
+    # them test candidate words against an English word list and so DO fire,
+    # which is how an Italian "cosa non" was measured becoming "cos anon".
+    _find_filler_suggestions: ENGLISH_ONLY,
+    _find_spoken_filler_suggestions: ENGLISH_ONLY,
+    _find_verbose_suggestions: ENGLISH_ONLY,
+    _find_redundant_sentence_suggestions: ENGLISH_ONLY,
+    _find_a_an_suggestions: ENGLISH_ONLY,
+    _find_lowercase_i_suggestions: ENGLISH_ONLY,
+    _find_comma_after_intro_suggestions: ENGLISH_ONLY,
+    _find_confusable_suggestions: ENGLISH_ONLY,
+    _find_contraction_suggestions: ENGLISH_ONLY,
+    _find_orphan_letter_join_suggestions: ENGLISH_ONLY,
+    _find_misplaced_space_suggestions: ENGLISH_ONLY,
+    _find_spelling_suggestions: ENGLISH_ONLY,
+}
+
+DEFAULT_LANGUAGE = "en"
+
+
+def rule_runs(finder, lang):
+    """Does this rule claim this language. Unknown is None, see above."""
+    return lang in _RULE_LANGUAGES[finder]
+
+
+def analyze_in_its_own_language(text: str):
+    """analyze() for the language THIS text box is written in.
+
+    The call every platform makes. Never the system locale: a German
+    developer typing an English prompt to a model is the normal case, not
+    the exception. language.detect reads the text itself and says None when
+    it cannot tell, which runs the rules that are true of every language and
+    nothing that would guess at the user's words. It costs 0.02ms, so the
+    0.7 second poll does not notice it.
+    """
+    return analyze(text, _language.detect(text))
+
+
+def analyze(text: str, language=DEFAULT_LANGUAGE):
     """Returns {"total_estimate": int, "suggestions": [...]}. Every
     suggestion is span-based and independently acceptable. Suggestions can
     legitimately overlap in rare cases (e.g. a redundant sentence that also
     contains a verbose phrase); apply_suggestions() below defensively drops
-    overlaps rather than assuming the caller already resolved them."""
+    overlaps rather than assuming the caller already resolved them.
+
+    `language` is a code from language.SUPPORTED, or None for unknown. It
+    decides WHICH rules run, never in what order: the sequence below is
+    load-bearing and documented as such, and a rule that does not claim this
+    language is dropped from it rather than moved. The default is English so
+    that every existing caller behaves exactly as it did."""
     if not text:
         return {"total_estimate": 0, "suggestions": []}
 
+    def run(finder, *args):
+        return finder(*args) if rule_runs(finder, language) else []
+
     protected = _protected_spans(text)
     suggestions = []
-    suggestions.extend(_tag(_find_filler_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_filler_suggestions, text, protected),
                             3, "Optional style trim"))
-    suggestions.extend(_tag(_find_spoken_filler_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_spoken_filler_suggestions, text, protected),
                             3, "Optional style trim"))
-    suggestions.extend(_tag(_find_verbose_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_verbose_suggestions, text, protected),
                             3, "Optional wording change"))
-    suggestions.extend(_tag(_find_redundant_sentence_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_redundant_sentence_suggestions, text, protected),
                             3, "Looks repeated, review before removing"))
-    suggestions.extend(_tag(_find_repeated_word_suggestions(text, protected), 1))
-    suggestions.extend(_tag(_find_missing_space_suggestions(text, protected), 1))
-    suggestions.extend(_tag(_find_space_before_punct_suggestions(text, protected), 1))
-    suggestions.extend(_tag(_find_doubled_comma_suggestions(text, protected), 1))
-    suggestions.extend(_tag(_find_a_an_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_repeated_word_suggestions, text, protected), 1))
+    suggestions.extend(_tag(run(_find_missing_space_suggestions, text, protected), 1))
+    suggestions.extend(_tag(run(_find_space_before_punct_suggestions, text, protected), 1))
+    suggestions.extend(_tag(run(_find_doubled_comma_suggestions, text, protected), 1))
+    suggestions.extend(_tag(run(_find_a_an_suggestions, text, protected),
                             2, "a/an agreement"))
-    suggestions.extend(_tag(_find_lowercase_i_suggestions(text, protected), 1))
-    suggestions.extend(_tag(_find_capitalization_suggestions(text, protected), 1))
+    suggestions.extend(_tag(run(_find_lowercase_i_suggestions, text, protected), 1))
+    suggestions.extend(_tag(run(_find_capitalization_suggestions, text, protected), 1))
     # Real ask 2026-07-24 (Antonio, explicit override of the earlier Tier 3
     # call): auto-check these instead of waiting for review. Moved to Tier 1
     # so the checkbox defaults ON and a bulk "Apply all" includes them; the
     # reason string is kept (harmless, currently unused by the UI, but free
     # documentation if a future card ever surfaces it).
-    suggestions.extend(_tag(_find_comma_after_intro_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_comma_after_intro_suggestions, text, protected),
                             1, "Optional comma"))
-    suggestions.extend(_tag(_find_terminal_punctuation_suggestions(text, protected),
+    suggestions.extend(_tag(run(_find_terminal_punctuation_suggestions, text, protected),
                             1, "Add end punctuation?"))
     # Confusables/agreement claim their spans FIRST, so the plain contraction
     # rule can't turn "he dont" into "he don't" (agreement still wrong) over
     # the top of the "he dont -> he doesn't" fix, and spell-check can't touch
     # a corrected homophone. Same priority pattern as contractions below.
-    confusables = _tag(_find_confusable_suggestions(text, protected),
+    confusables = _tag(run(_find_confusable_suggestions, text, protected),
                        3, "Depends on meaning, review before applying")
     suggestions.extend(confusables)
     confusable_spans = [(s["start"], s["end"]) for s in confusables]
@@ -2535,7 +2642,7 @@ def analyze(text: str):
     # Contractions claim their spans BEFORE spell-check, so "youre" is fixed
     # to "you're" (the right apostrophe form) instead of spell-check's blunt
     # "your". Same priority pattern as the misplaced-space rule below.
-    contractions = _tag(_find_contraction_suggestions(text, protected),
+    contractions = _tag(run(_find_contraction_suggestions, text, protected),
                         2, "Missing apostrophe")
     suggestions.extend(contractions)
     contraction_spans = [(s["start"], s["end"]) for s in contractions]
@@ -2548,16 +2655,16 @@ def analyze(text: str):
     # Orphan-letter joins ("t ake" -> "take") claim their span first, so the
     # broken fragment isn't separately capitalized/spell-"fixed" into garbage
     # ("T Ake"). Same priority pattern as the misplaced-space rule.
-    orphan = _tag(_find_orphan_letter_join_suggestions(
+    orphan = _tag(run(_find_orphan_letter_join_suggestions,
         text, protected + contraction_spans), 1)
     suggestions.extend(orphan)
     orphan_spans = [(s["start"], s["end"]) for s in orphan]
-    spacing = _tag(_find_misplaced_space_suggestions(
+    spacing = _tag(run(_find_misplaced_space_suggestions,
         text, protected + contraction_spans + orphan_spans), 1)
     suggestions.extend(spacing)
     spelling_protected = protected + [(s["start"], s["end"]) for s in spacing] \
         + contraction_spans + orphan_spans
-    suggestions.extend(_tag(_find_spelling_suggestions(text, spelling_protected), 1))
+    suggestions.extend(_tag(run(_find_spelling_suggestions, text, spelling_protected), 1))
     # F20 (audit 2026-07-25, CONFIRMED live): a spelling fix that rewrites
     # the FINAL word contains the 1-char terminal-punctuation span inside it,
     # and apply_suggestions keeps only the longer edit -- "fix the codee"

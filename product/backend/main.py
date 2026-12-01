@@ -83,9 +83,20 @@ def _heat_color(count):
     """Same arrangement as _badge_inset_for above."""
     return _geometry._heat_color(count, BADGE_HEAT_MAX)
 
+import language
 import local_model
 import suggestion_engine
+import review_card
 from suggestion_engine import estimate_tokens
+
+# The badge's artwork moved out 2026-11-28, same arrangement and same reason
+# as the engine imports above: a Mac cannot import this file (it calls
+# ctypes.windll at import), and the macOS badge has to draw the REAL picture
+# rather than a coloured circle standing in for it. Imported back under its
+# original name, so every call site in this file is untouched. configure()
+# runs further down, once resource_path exists to be handed over.
+import badge_art
+from badge_art import load_logo_image as _load_logo_image
 
 URL_LIKE_PATTERN = re.compile(r"^https?://", re.IGNORECASE)
 
@@ -445,50 +456,25 @@ def _host_window_rect(x, y):
 
 
 def fit_within_window_and_monitor(x, y, width, height, anchor_x, anchor_y):
-    """Like fit_on_one_monitor, but ALSO never lets the rect extend past the
-    actual application window hosting (anchor_x, anchor_y) -- see
-    _host_window_rect above for why the monitor alone isn't enough in a
-    snapped/split-screen layout. Falls back to the monitor-only clamp if the
-    window rect can't be determined, same fallback discipline as everywhere
-    else in this file."""
-    mx, my = fit_on_one_monitor(x, y, width, height)
-    win = _host_window_rect(anchor_x, anchor_y)
-    if win is None:
-        return mx, my
-    wleft, wtop, wright, wbottom = win
-    if width <= wright - wleft:
-        mx = max(wleft, min(mx, wright - width))
-    else:
-        mx = wleft
-    if height <= wbottom - wtop:
-        my = max(wtop, min(my, wbottom - height))
-    else:
-        my = wtop
-    return mx, my
+    """Keep a rect on one monitor AND inside the app window at the anchor.
+
+    The arithmetic is engine.geometry.fit_within_window_and_screen, which also
+    carries the two live bugs it exists for. This half is the Windows answer to
+    "which screen" and "which window", which is the only part that differs from
+    the Mac.
+    """
+    return _geometry.fit_within_window_and_screen(
+        x, y, width, height,
+        monitor_work_area(x + width // 2, y + height // 2),
+        _host_window_rect(anchor_x, anchor_y))
 
 
 def fit_on_one_monitor(x, y, width, height):
-    """Nudges a window rect so it sits entirely on ONE screen.
-
-    Real bug Antonio screenshotted 2026-07-21: the review card opened across
-    the seam between his two monitors, half on each. Besides looking broken,
-    it makes "which screen is this on" genuinely undefined, which is what
-    made the per-screen sizing look like it was picking sizes at random.
-    Keeping the card wholly on one monitor removes both problems at once.
-    """
-    area = monitor_work_area(x + width // 2, y + height // 2)
-    if area is None:
-        return x, y
-    left, top, right, bottom = area
-    if width <= right - left:
-        x = max(left, min(x, right - width))
-    else:
-        x = left
-    if height <= bottom - top:
-        y = max(top, min(y, bottom - height))
-    else:
-        y = top
-    return x, y
+    """Nudge a rect so it sits entirely on one monitor. See
+    engine.geometry.fit_on_one_screen, which is the whole of it."""
+    return _geometry.fit_on_one_screen(
+        x, y, width, height,
+        monitor_work_area(x + width // 2, y + height // 2))
 
 
 def _card_corner(bx, by, anchor_x, anchor_y):
@@ -535,18 +521,9 @@ def _card_corner(bx, by, anchor_x, anchor_y):
     badge it's supposed to nest around. Using the same centre point
     _finalize actually positions from removes that margin entirely rather
     than narrowing it."""
-    win = _host_window_rect(anchor_x, anchor_y) or monitor_work_area(anchor_x, anchor_y)
-    if win is None:
-        return "left"
-    wleft, _, wright, _ = win
-    center = bx + BADGE_ICON_SIZE / 2
-    room_for_left_growth = center - wleft
-    room_for_right_growth = wright - center
-    if room_for_right_growth >= POPUP_WIDTH:
-        return "left"
-    if room_for_left_growth >= POPUP_WIDTH:
-        return "right"
-    return "left" if room_for_right_growth >= room_for_left_growth else "right"
+    return _geometry.card_corner(
+        bx, BADGE_ICON_SIZE, POPUP_WIDTH,
+        _host_window_rect(anchor_x, anchor_y) or monitor_work_area(anchor_x, anchor_y))
 
 
 def apply_scale_for_window(hwnd_or_point):
@@ -574,7 +551,7 @@ def apply_scale_for_window(hwnd_or_point):
         return False
     _active_dpi[0] = dpi
     UI_SCALE = scale_for_dpi(dpi)
-    POPUP_WIDTH = S(DESIGN_POPUP_WIDTH)
+    _set_popup_width(S(DESIGN_POPUP_WIDTH))
     # Badge size uses its OWN scale (badge_scale_for_dpi), deliberately NOT
     # S()/UI_SCALE -- see badge_scale_for_dpi's docstring. The card/font
     # sizing above is untouched, exactly the ship-one-size decision.
@@ -589,6 +566,18 @@ def apply_scale_for_window(hwnd_or_point):
         except Exception:
             log_exception("scale listener")
     return True
+
+
+def _set_popup_width(width):
+    """Move the card's width, in the one place that knows both copies of it.
+
+    review_card.py holds the card and reads POPUP_WIDTH as its own module
+    global (see its set_width). This file still reads POPUP_WIDTH too, for the
+    badge's own corner maths, so the two have to move together.
+    """
+    global POPUP_WIDTH
+    POPUP_WIDTH = width
+    review_card.set_width(width)
 
 
 def clamp_popup_width_to_host(hwnd):
@@ -618,11 +607,11 @@ def clamp_popup_width_to_host(hwnd):
     try:
         rect = wintypes.RECT()
         if not ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            POPUP_WIDTH = design_width
+            _set_popup_width(design_width)
             return
         host_width = rect.right - rect.left
     except Exception:
-        POPUP_WIDTH = design_width
+        _set_popup_width(design_width)
         return
     # Antonio's explicit target (2026-07-26, confirmed live against the
     # real ~912px ChatGPT window): "roughly half" of the 560px design width
@@ -633,7 +622,7 @@ def clamp_popup_width_to_host(hwnd):
     new_width = max(S(MIN_POPUP_WIDTH), min(design_width, int(host_width * HOST_FRACTION)))
     if new_width != POPUP_WIDTH:
         log(f"card width adjusted for host window ({host_width}px wide): {POPUP_WIDTH}px -> {new_width}px")
-    POPUP_WIDTH = new_width
+    _set_popup_width(new_width)
 
 
 BADGE_HEAT_MAX = 6  # suggestion count at which the ring is fully red
@@ -644,18 +633,6 @@ APP_VERSION = "1.1.1"
 
 
 
-
-def _load_logo_image(size):
-    """The bare teardrop mark, transparent background. Used for the panel
-    header and, since 2026-07-21, for the floating badge itself, the two
-    places that must not look like a chrome-framed app window."""
-    if Image is None:
-        return None
-    try:
-        img = Image.open(resource_path(os.path.join("assets", "logo.png"))).convert("RGBA")
-        return img.resize((size, size), Image.LANCZOS)
-    except Exception:
-        return None
 
 
 def _load_mark_dark_image(size):
@@ -675,29 +652,6 @@ def _load_mark_dark_image(size):
     except Exception:
         return None
 
-
-def _load_badge_mark_image(size):
-    """The floating badge's mark: the teardrop with its OWN silhouette
-    filled dark, no square tile behind it.
-
-    Real correction 2026-07-21 (Antonio, direct): the badge briefly used the
-    tiled app icon, which put a visible black box around the indicator and
-    made it look like a little app window sitting on top of the text field.
-    The bare transparent mark fixes that but is close to invisible on a
-    white page, its interior "C/" is white on white. Filling inside the
-    teardrop instead of behind it gives both: legible on any background,
-    and the only shape on screen is the mark itself.
-
-    Generated by tools_make_badge_asset.py, rerun that if logo.png changes."""
-    if Image is None:
-        return None
-    try:
-        img = Image.open(resource_path(os.path.join("assets", "badge.png"))).convert("RGBA")
-        return img.resize((size, size), Image.LANCZOS)
-    except Exception:
-        # Falls back to the bare mark rather than the tile: worse contrast
-        # on light backgrounds, but never a box.
-        return _load_logo_image(size)
 
 
 def _load_app_icon_image(size):
@@ -724,109 +678,22 @@ def _load_app_icon_image(size):
 
 
 def _make_heat_badge_image(size, count, checked=True, ring_width=None):
-    """The badge image: the circular logo with a colored heat dot in the
-    corner, color driven by `count`. Returns a PIL Image, or None if
-    PIL/asset unavailable (caller falls back to a text glyph).
+    """The badge picture, drawn in badge_art.py so a Mac can draw it too.
 
-    `checked` (real ask 2026-07-25, new plain-circle mark): whether
-    there's been an actual analysis to report on at all. There's a real
-    difference between "checked, and it's clean" (count=0, show a GREEN
-    dot, same status-indicator convention as the amber/red states) and
-    "nothing to check yet" (empty/near-empty box, no dot at all, same
-    MIN_TEXT_LENGTH_TO_ANALYZE threshold used everywhere else this
-    distinction matters). Previously count==0 covered BOTH cases and drew
-    no dot for either, which is why the dot didn't need a `checked` flag
-    before this asset changed no dot could pass for "clean" well enough.
-    A plain black circle with nothing on it doesn't read as "checked
-    clean" the way the old mark's outline did, so the two cases need to
-    look different now.
+    BRAND_DARK is passed as the colour key because that is what this window
+    deletes (see PersistentBadge._ensure_window): the alpha is flattened to a
+    hard edge against that exact shade. macOS has no colour key and passes
+    nothing, which keeps the alpha. Same function, same pixels here.
     """
-    if Image is None:
-        return None
-    try:
-        canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        logo = _load_badge_mark_image(size)
-        if logo is None:
-            return None
-        canvas.alpha_composite(logo, (0, 0))
-        if checked:
-            d = max(9, round(size / 4.2))
-            draw = ImageDraw.Draw(canvas)
-            # Inset by the ring's own width, not 1px. Real bug Antonio
-            # spotted 2026-07-21: at 1px the ring ran to x=size+1 and y=-1,
-            # so its top-right was sliced off by the image bounds and the
-            # dot read as a cut-out semicircle. The ring extends RING_PAD
-            # beyond the dot on every side, so the dot has to start at least
-            # that far in.
-            ring = 2
-            inset = ring + 1
-            # Bottom-right (real ask 2026-07-25, matching the new circle
-            # mark's reference design -- a standard presence-dot position,
-            # unlike the old top-right placement the teardrop mark used).
-            x1, y1 = size - d - inset, size - d - inset
-            # Thin light ring only, not a filled disc behind the dot. A
-            # filled backing was fine against the tile but would read as a
-            # second little black box now that there's nothing behind it.
-            draw.ellipse(
-                (x1 - ring, y1 - ring, x1 + d + ring, y1 + d + ring),
-                outline=(255, 255, 255, 210), width=ring,
-            )
-            draw.ellipse((x1, y1, x1 + d, y1 + d), fill=_heat_color(count))
-        return _flatten_for_colorkey(canvas)
-    except Exception:
-        return None
-
-
-# Anything at least this opaque becomes solid artwork; anything below becomes
-# exactly the key colour and therefore truly invisible. No middle ground.
-_BADGE_ALPHA_CUTOFF = 130
-
-
-def _flatten_for_colorkey(rgba):
-    """Collapses soft alpha to a hard edge against the exact key colour.
-
-    Real bug Antonio reported 2026-07-21, with a screenshot: "the edges of
-    the square are still visible on the UI, it looks bad." Confirmed by
-    driving the real Tk widget and screenshotting it, rather than simulating
-    the colour-key in PIL, which is why earlier checks looked clean and the
-    live badge did not.
-
-    Cause: `-transparentcolor` removes pixels matching BRAND_DARK EXACTLY.
-    Downscaling the mark with LANCZOS leaves a rim of semi-transparent
-    pixels (plus a little resampling ringing further out). Tk composites
-    those against the label's dark background, landing them a shade or two
-    off the key, so Windows keeps them. The result is a scatter of dark
-    speckles tracing the old square bounds.
-
-    Exact-match keying cannot be made to work with soft alpha, so the alpha
-    is made binary here instead. Slightly crisper edge, zero halo.
-    """
-    key = _hex_to_rgb(BRAND_DARK)
-    w, h = rgba.size
-    out = Image.new("RGB", (w, h), key)
-    src, dst = rgba.load(), out.load()
-    for y in range(h):
-        for x in range(w):
-            r, g, b, a = src[x, y]
-            if a < _BADGE_ALPHA_CUTOFF:
-                continue  # left exactly on the key colour = invisible
-            if (r, g, b) == key:
-                # Real artwork must never coincide with the key colour or
-                # Windows would punch a hole straight through the mark.
-                r, g, b = 12, 12, 14
-            dst[x, y] = (r, g, b)
-    return out
-
-
-def _hex_to_rgb(value):
-    value = value.lstrip("#")
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+    return badge_art.make_heat_badge_image(size, count, checked=checked,
+                                           key_color=BRAND_DARK)
 
 
 # product/ , the folder holding backend/, frontend/ and the shipped docs. Only
 # meaningful when running from source; a frozen build uses _MEIPASS and the
 # executable's own directory instead.
 PRODUCT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 
 def resource_path(relative_path):
@@ -844,6 +711,16 @@ def resource_path(relative_path):
         # keeps working untouched in both modes.
         base_path = os.path.join(PRODUCT_ROOT, "frontend")
     return os.path.join(base_path, relative_path)
+
+
+# Hand badge_art the two things only this platform knows: where assets/ is
+# on a source tree or inside a PyInstaller bundle, and the heat maximum that
+# turns a suggestion count into the ring's colour. macOS calls the same
+# function with its own two answers.
+badge_art.configure(
+    asset_path=lambda name: resource_path(os.path.join("assets", name)),
+    heat_color=_heat_color,
+)
 
 
 def install_dir_path(relative_path):
@@ -6974,1524 +6851,62 @@ POPUP_TEXT = "#ecebf0"
 POPUP_SUBTEXT = "#9c99a8"
 POPUP_WIDTH = S(DESIGN_POPUP_WIDTH)
 
-# Step two's title, defined once. See the note above _render_step2_offer:
-# a longer title overruns the header row wherever a button sits beside it,
-# and Tk draws the overrun UNDER the button rather than clipping it. Having
-# this as a literal in four render paths meant fixing it three times.
-STEP2_TITLE = "Make it concise"
 POPUP_MUTED_BTN = "#2c2b34"
 ACCENT_VIOLET = "#1b1a21"   # 2026-07-26: monochrome pass, was Deep Iris violet ("too gamified", Antonio) -- now near-black, readable as accent-on-dark and as a button bg with white text
 ACCENT_BLUE = "#118afb"
 ACCENT_GREEN = "#6e6b7b"    # 2026-07-26: was a savings/success green, now neutral gray to match
 ACCENT_AMBER = "#eab308"
 
-# --- Theme-adaptive card palette (2026-07-22) --------------------------------
-# The native card follows the same theme setting as the web UI (System / Light
-# / Dark). Two Deep Iris palettes; _apply_card_palette() reassigns the
-# POPUP_*/ACCENT_* globals the card reads at render time, called right before a
-# card opens (see open_suggestions). White button text is readable on both
-# accents, so no per-theme button-text handling is needed.
-_CARD_DARK = {
-    "POPUP_BG": "#232228", "POPUP_BORDER": "#33323c", "POPUP_CARD_BG": "#1d1c23",
-    "POPUP_TEXT": "#ecebf0", "POPUP_SUBTEXT": "#9c99a8", "POPUP_MUTED_BTN": "#2c2b34",
-    "ACCENT_VIOLET": "#7b61e8", "ACCENT_GREEN": "#4fb980",
-}
-_CARD_LIGHT = {
-    "POPUP_BG": "#ffffff", "POPUP_BORDER": "#eceaf2", "POPUP_CARD_BG": "#fbfafd",
-    "POPUP_TEXT": "#1b1a21", "POPUP_SUBTEXT": "#6e6b7b", "POPUP_MUTED_BTN": "#f0eff4",
-    # 2026-07-26: monochrome pass, was violet/green ("purple's too gamified", Antonio) -- now black/gray
-    "ACCENT_VIOLET": "#1b1a21", "ACCENT_GREEN": "#6e6b7b",
-}
+# The review card moved to review_card.py so that a Mac can import it; see its
+# docstring. Imported back under the same names, so no call site in this file
+# changed.
+from review_card import (                                        # noqa: E402
+    SuggestionPopup, SUGGESTION_CATEGORY, CORRECTNESS_ACCENT, STEP2_TITLE,
+)
 
-
-def _blend(fg, bg, t):
-    """Mix hex colour fg into bg by fraction t (0..1). Used for subtle tints
-    like the numbered step circles, so they read as a soft accent wash rather
-    than a hard block, matching the web mockup."""
-    try:
-        fg = fg.lstrip("#"); bg = bg.lstrip("#")
-        fr, fgc, fb = int(fg[0:2], 16), int(fg[2:4], 16), int(fg[4:6], 16)
-        br, bgc, bb = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
-        r = round(fr * t + br * (1 - t))
-        g = round(fgc * t + bgc * (1 - t))
-        b = round(fb * t + bb * (1 - t))
-        return f"#{r:02x}{g:02x}{b:02x}"
-    except Exception:
-        return bg
-
-
-def _draw_header_settings_icon(canvas, d, color):
-    """The card header's settings icon: three horizontal sliders, each with
-    its own knob at a different position (2026-07-26, Antonio, direct: "this
-    is what the settings button should look like, rather than the make-shift
-    gear"). Drawn on a live Tk Canvas, not a baked PIL image, so it can
-    recolour on hover the same way the gear it replaces did."""
-    canvas.delete("all")
-    margin = d * 0.16
-    x0, x1 = margin, d - margin
-    track_w = max(1, round(d * 0.06))
-    # Real bug caught by screenshotting the actual rendered header icon, not
-    # just the isolated PIL preview (Antonio: "the image isn't correct"): at
-    # this canvas's real size (~20px), a 0.115*d knob radius and 0.22*d row
-    # spacing put adjacent rows' knobs closer together than their own
-    # diameter, so they merged into one blob instead of three sliders. Row
-    # spacing must clear the knob's full diameter with margin to spare, and
-    # both need a hard pixel floor since fractions of ~20px round away to
-    # nothing reliable.
-    knob_r = max(1.6, d * 0.09)
-    rows_y = [d * 0.20, d * 0.50, d * 0.80]
-    # Knob position per row as a fraction along the track -- three different
-    # spots so it reads as "sliders set to different levels", not one glyph
-    # repeated three times.
-    fracs = [0.64, 0.30, 0.50]
-    rows = list(zip(rows_y, fracs))
-    for y, frac in rows:
-        canvas.create_line(x0, y, x1, y, fill=color, width=track_w, capstyle="round")
-        kx = x0 + (x1 - x0) * frac
-        canvas.create_oval(kx - knob_r, y - knob_r, kx + knob_r, y + knob_r, fill=color, outline="")
+review_card.configure(
+    scale=S,
+    popup_width=POPUP_WIDTH,
+    design_width=DESIGN_POPUP_WIDTH,
+    min_text_length=MIN_TEXT_LENGTH_TO_ANALYZE,
+    brand_name=BRAND_NAME,
+    brand_primary=BRAND_PRIMARY,
+    # Windows has had these two since the card's first day.
+    ui_font="Segoe UI",
+    ui_font_semibold="Segoe UI Semibold",
+    # And the colour key the ring around the badge is punched with.
+    gap_punch=True,
+    # A Win32 button paints the background it is given, so the card's own
+    # buttons stay the tk.Button Antonio approved.
+    flat_buttons=False,
+    non_activating=make_window_non_activating,
+    on_shown=lambda _win: None,      # nothing to do once a Win32 window shows
+    fit_monitor=fit_on_one_monitor,
+    fit_window_and_monitor=fit_within_window_and_monitor,
+    card_corner=_card_corner,
+    host_window_rect=_host_window_rect,
+    mark_image=_load_mark_dark_image,
+    app_icon_image=_load_app_icon_image,
+    log_line=log,
+    log_error=log_exception,
+)
 
 
 def _apply_card_palette():
     """Point the card's colour globals at the light Deep Iris palette.
 
-    Light-only (real ask 2026-07-25, Antonio, direct: "get rid of the
-    system and dark, only keep light... I only want it to be the white
-    display"). Used to resolve a "theme" setting (System→OS, or a forced
-    light/dark) and pick between _CARD_LIGHT/_CARD_DARK -- now always
-    light, on purpose, not just defaulted there. _CARD_DARK stays defined
-    (unused) rather than deleted, in case dark is ever revisited."""
+    The palette itself, and the card that reads it, moved to review_card.py.
+    This stays because the POPUP_*/ACCENT_* names below are also what the
+    Settings window draws itself with, in twenty five places, and those are
+    still this file's own.
+    """
     global POPUP_BG, POPUP_BORDER, POPUP_CARD_BG, POPUP_TEXT, POPUP_SUBTEXT
     global POPUP_MUTED_BTN, ACCENT_VIOLET, ACCENT_GREEN
-    p = _CARD_LIGHT
+    p = review_card.CARD_LIGHT
     POPUP_BG = p["POPUP_BG"]; POPUP_BORDER = p["POPUP_BORDER"]; POPUP_CARD_BG = p["POPUP_CARD_BG"]
     POPUP_TEXT = p["POPUP_TEXT"]; POPUP_SUBTEXT = p["POPUP_SUBTEXT"]; POPUP_MUTED_BTN = p["POPUP_MUTED_BTN"]
     ACCENT_VIOLET = p["ACCENT_VIOLET"]; ACCENT_GREEN = p["ACCENT_GREEN"]
-
-# Each suggestion kind gets a friendly category name and an accent color,
-# the small colored strip + label on each card, same idea as Grammarly's
-# colored underline categories. Correctness (spelling/grammar) uses a red
-# accent like Grammarly's own correctness cards; conciseness rules (filler,
-# verbose, redundant) use the brand purple, since that's the token-saving
-# core of the product.
-CORRECTNESS_ACCENT = "#6e6b7b"  # 2026-07-26: monochrome pass -- category color-coding removed
-SUGGESTION_CATEGORY = {
-    "spelling": ("Spelling", CORRECTNESS_ACCENT),
-    "grammar": ("Grammar", CORRECTNESS_ACCENT),
-    "filler": ("Wordiness", CORRECTNESS_ACCENT),
-    "verbose": ("Wordiness", CORRECTNESS_ACCENT),
-    "redundant": ("Redundancy", CORRECTNESS_ACCENT),
-}
-
-
-class SuggestionPopup:
-    """Real product pivot 2026-07-20: rules-first, AI-second, reviving the
-    itemized Grammarly-style review card (each suggestion independently
-    acceptable) that predates the earlier full-AI-rewrite pivot, now backed
-    by the rewritten span-based suggestion_engine.py plus content
-    protection. One Apply button commits whatever's checked and, only when
-    the rules genuinely couldn't confidently handle the text, chains the
-    local LLM on top as a fallback, not the default path."""
-
-    def __init__(self, root):
-        self.root = root
-        self.window = None
-        self._suggestion_vars = []  # [(BooleanVar, suggestion_dict), ...] for shown items
-        self._extra_suggestions = []  # accepted-by-default overflow beyond MAX_SHOWN_SUGGESTIONS
-        self._photos = []  # keep PhotoImage refs alive per-window (Tk GC's them otherwise)
-        self._body = None  # inner content frame, everything below the header goes here
-        # The two step containers, so a step can be collapsed or swapped in
-        # place instead of the whole card being torn down and rebuilt.
-        self._step1_frame = None
-        self._step2_frame = None
-        # Set in main() to PersistentBadge.current_popup_anchor. Every card
-        # asks this for its position at display time so it always opens
-        # attached to where the badge actually is, even after a drag.
-        self.anchor_provider = None
-        # Set in main() to PersistentBadge.current_badge_rect, so the card
-        # can avoid landing on top of the badge.
-        self.badge_rect_provider = None
-        # Set in main() to PersistentBadge.current_box_rect. Used ONLY for
-        # the window-aware clamp's anchor point (see _finalize) -- the
-        # badge's own rect can't serve that role, WindowFromPoint at the
-        # badge's own center just finds the badge's own topmost window.
-        self.box_rect_provider = None
-        self._pos = (0, 0)
-        # Which edge of the card stays put as it grows (real ask 2026-07-22).
-        # "top": card is below the badge, so it grows DOWNWARD (top edge fixed
-        # next to the badge). "bottom": card is above the badge (badge low on
-        # screen), so it grows UPWARD (bottom edge fixed next to the badge).
-        # Growing away from the badge means a large AI output expands the card
-        # in place instead of the whole card jumping up and leaving dead space.
-        self._anchor_edge = "top"
-        # Set in main() to open_settings, so the card's own gear button
-        # (2026-07-24: moved here from the badge at Antonio's direction — "the
-        # gear should be in the popup UI, not on the badge") reaches the same
-        # Settings path the tray menu does.
-        self.on_settings_click = None
-        # Recycled-window pool (2026-07-25, real ask: card felt ~0.5s slow to
-        # pop up on every click). Measured with cProfile: rebuilding the
-        # Toplevel + ~15 header widgets (incl. reloading and re-resizing the
-        # logo PNG from disk) from absolute zero on EVERY open, then a full
-        # Tk render pass, cost ~400-440ms steady-state, not just a one-time
-        # cold start. The header is BYTE-IDENTICAL every time the palette
-        # hasn't changed, so tearing it down and rebuilding it per click was
-        # pure waste. dismiss() now hides+keeps the window here instead of
-        # destroying it; _new_window reuses it when the palette still
-        # matches. `self.window` itself still goes back to None on every
-        # dismiss exactly as before -- every "is the card open" check
-        # elsewhere in this file (~13 of them) reads that, unchanged, so this
-        # is purely an internal reuse detail, invisible from outside the class.
-        self._pool = None
-        self._pool_theme_sig = None
-        self._built_theme_sig = None
-        # Real ask 2026-07-26: a card shrunk for a small host window looked
-        # like the SAME card reflowed narrower (text unchanged -> more
-        # wrapping -> taller, not smaller) rather than a true miniature of
-        # the original. text_scale drives _fs() below so text shrinks along
-        # with the width. Recomputed in _new_window every open from the
-        # CURRENT POPUP_WIDTH (itself set per-tick by
-        # clamp_popup_width_to_host), so it always reflects the host window
-        # this exact open is for.
-        self.text_scale = 1.0
-
-    def _fs(self, pt):
-        """Scaled point size for card text -- see text_scale's comment in
-        __init__. Only ever shrinks (never inflates past the approved
-        design size), and floors at 0.65x so small-window text stays
-        legible rather than shrinking to nothing."""
-        return max(1, round(pt * self.text_scale))
-
-    def _current_theme_sig(self):
-        """(theme setting, resolved dark/light, text-scale bucket). Light-
-        only now (real ask 2026-07-25, see _apply_card_palette) -- theme is
-        a constant. The scale bucket was added 2026-07-26 alongside
-        text_scale above: pooling (self._pool_theme_sig == theme_sig in
-        _new_window) must fall through to a real rebuild whenever the
-        scale actually changes, since font size is baked into each Label/
-        Button at construction and a reused pooled window can't pick up a
-        new scale on its own. Bucketed to the nearest 0.05 so ordinary
-        window-resize jitter doesn't force a rebuild on every single tick,
-        only a real size-class change does."""
-        return ("light", False, round(self.text_scale, 2))
-
-    def dismiss(self):
-        if self.window is not None:
-            win = self.window
-            self.window = None
-            pooled = False
-            try:
-                if self._pool is not None and self._pool is not win:
-                    try:
-                        self._pool.destroy()
-                    except Exception:
-                        pass
-                win.withdraw()
-                self._pool = win
-                self._pool_theme_sig = self._built_theme_sig
-                pooled = True
-            except Exception:
-                pass
-            if not pooled:
-                try:
-                    win.destroy()
-                except Exception:
-                    pass
-                self._pool = None
-                # Only the pooled window's header keeps its logo PhotoImage
-                # reference alive on purpose (Tk GC's an image with no live
-                # Python ref) -- if we're NOT pooling, nothing needs it kept.
-                self._photos = []
-                self._body = None
-        self._suggestion_vars = []
-        self._extra_suggestions = []
-        self._step1_frame = None
-        self._step2_frame = None
-
-    def _trigger_settings(self):
-        """Slide the CARD down a bit as a transition cue, then open Settings
-        and dismiss the card (real ask: the gear now lives in the card, not
-        the badge, but the same 'slides down, then Settings shows up' feel
-        applies to whichever UI the gear is actually on)."""
-        win = self.window
-        if win is None:
-            if self.on_settings_click is not None:
-                self.on_settings_click()
-            return
-        try:
-            x0, y0 = win.winfo_x(), win.winfo_y()
-        except Exception:
-            self.dismiss()
-            if self.on_settings_click is not None:
-                self.on_settings_click()
-            return
-        drop = int(S(48))
-        steps = 7
-
-        def _step(i=0):
-            try:
-                frac = 1 - (1 - (i + 1) / steps) ** 2   # ease-out: a soft drop
-                win.geometry(f"+{x0}+{y0 + int(drop * frac)}")
-            except Exception:
-                pass
-            if i + 1 < steps:
-                win.after(14, lambda: _step(i + 1))
-            else:
-                self.dismiss()
-                if self.on_settings_click is not None:
-                    self.on_settings_click()
-        _step()
-
-    def _badge_rect(self):
-        if self.badge_rect_provider is None:
-            return None
-        try:
-            return self.badge_rect_provider()
-        except Exception:
-            return None
-
-    def last_position(self):
-        """Where the card last opened, so a late error can reuse the same
-        spot instead of the caller having to thread coordinates through."""
-        return self._pos if self._pos is not None else (100, 140)
-
-    def _new_window(self, x, y):
-        """Creates (or reuses, see __init__'s pooling note) the card shell
-        (border + logo header) shared by every popup state, and returns the
-        inner body frame to pack content into. The header keeps the brand
-        present in every state, same as Grammarly's own card always showing
-        its mark."""
-        design_width = S(DESIGN_POPUP_WIDTH)
-        self.text_scale = max(0.65, min(1.0, POPUP_WIDTH / design_width)) if design_width else 1.0
-        self.dismiss()
-        # Prefer the badge's live position over whatever coordinates the
-        # caller captured earlier, those go stale the moment the badge is
-        # dragged (see PersistentBadge.current_popup_anchor).
-        if self.anchor_provider is not None:
-            try:
-                live = self.anchor_provider()
-                if live is not None:
-                    x, y = live
-            except Exception:
-                pass
-        self._pos = (x, y)
-
-        theme_sig = self._current_theme_sig()
-        dark = theme_sig[1]
-        if self._pool is not None and self._pool_theme_sig == theme_sig:
-            # Fast path (the common case): the header this window was built
-            # with is still correct for the current theme, so reuse the
-            # whole Toplevel instead of rebuilding ~15 widgets from scratch.
-            # Only the body needs clearing -- _new_window always used to
-            # hand back an empty body frame, callers that don't go through
-            # _render_review_body (show_loading/show_error) rely on that.
-            win = self._pool
-            self._pool = None
-            self.window = win
-            # Destroying the OLD body frame itself (one call, native Tcl
-            # recursion over its descendants) then building a fresh empty one
-            # is measurably faster than looping over winfo_children() and
-            # calling .destroy() on each individually (every one of those is
-            # its own Python-level Tkinter call, not just the one C-level
-            # recursive teardown a single parent .destroy() gets for free).
-            self._body.destroy()
-            body = tk.Frame(self._card, bg=POPUP_BG)
-            body.pack(fill="both", expand=True)
-            self._body = body
-            return win
-        if self._pool is not None:
-            # Stale pool with a mismatched theme signature -- can no longer
-            # actually happen now that _current_theme_sig() is a constant
-            # (see its docstring), kept as a real guard rather than assumed
-            # unreachable. Drop it and build fresh below, same as the
-            # pre-pooling behaviour.
-            try:
-                self._pool.destroy()
-            except Exception:
-                pass
-            self._pool = None
-            self._photos = []
-
-        win = tk.Toplevel(self.root)
-        # REVERTED 2026-07-26: same regression as the badge window's
-        # identical change (see its comment) -- .transient(self.root)
-        # against the hidden, withdrawn main root stopped this window from
-        # showing at all. FIXED 2026-07-27 the same way as the badge window
-        # too -- see the owner=self.root argument below and
-        # make_window_non_activating's docstring.
-        # Built hidden, then shown in _finalize. make_window_non_activating
-        # has to realize the window to work at all (see its docstring), and
-        # doing that while visible would flash an empty card at the wrong
-        # position first.
-        win.withdraw()
-        win.overrideredirect(True)
-        win.attributes("-topmost", True)
-        win.configure(bg=POPUP_BORDER)  # acts as a 1px border via padding below
-        make_window_non_activating(win, owner=self.root)
-        # Same belt-and-suspenders fix as the badge window (2026-07-26): if a
-        # taskbar entry appears despite WS_EX_TOOLWINDOW, it must never show
-        # the default Tk/Tcl feather icon instead of the real logo.
-        taskbar_icon = _load_app_icon_image(32)
-        if taskbar_icon is not None:
-            self._taskbar_icon_photo = ImageTk.PhotoImage(taskbar_icon)
-            try:
-                win.iconphoto(True, self._taskbar_icon_photo)
-            except Exception:
-                pass
-        # Same tooltip-text fix as the badge window (2026-07-26): a
-        # Toplevel's title defaults to the literal "tk" until set, and the
-        # taskbar/Alt-Tab tooltip reads that regardless of overrideredirect
-        # hiding the title bar itself.
-        try:
-            win.title(BRAND_NAME)
-        except Exception:
-            pass
-
-        # Inner white card, inset 1px so POPUP_BORDER shows as a hairline frame.
-        card = tk.Frame(win, bg=POPUP_BG)
-        card.pack(fill="both", expand=True, padx=S(1), pady=S(1))
-
-        # Brand header: new teardrop logo + wordmark on the left, close on
-        # the right, matching Antonio's 2026-07-21 mockup.
-        header = tk.Frame(card, bg=POPUP_BG)
-        header.pack(fill="x", padx=S(18), pady=(S(14), S(12)))
-        # REVERTED 2026-07-26: the plain-text "C/" tried here looked
-        # "extremely wrong compared to the settings" once actually seen
-        # live. The filled-circle badge mark tried right after THAT still
-        # wasn't actually right either -- Settings' own header doesn't use
-        # that circular mark at all, it uses mark_dark.png, the bare glyph
-        # with no shape behind it (see _load_mark_dark_image). Using that
-        # same asset here is what actually makes the two surfaces match,
-        # not just superficially resemble each other.
-        # "Comprsly" wordmark REMOVED (real ask 2026-07-26, Antonio, direct:
-        # "remove the word... increase the size of the icon instead") --
-        # the mark carries the header alone now, bigger than it was
-        # (26 -> 36) to fill the space the wordmark left.
-        logo = _load_mark_dark_image(36)
-        if logo is not None:
-            photo = ImageTk.PhotoImage(logo)
-            self._photos.append(photo)
-            tk.Label(header, image=photo, bg=POPUP_BG).pack(side="left")
-        close = tk.Label(
-            header, text="✕", font=("Segoe UI", self._fs(11)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            cursor="hand2",
-        )
-        close.pack(side="right")
-        close.bind("<Button-1>", lambda e: self.dismiss())
-        # Settings gear (2026-07-24, moved here from the badge per Antonio: "I
-        # don't want the settings gear on the actual badge, I wanted it in the
-        # UI that pops up"). Sits beside the close X, top-right of the card.
-        gear_d = S(20)
-        gear = tk.Canvas(header, width=gear_d, height=gear_d, bg=POPUP_BG,
-                         highlightthickness=0, bd=0, cursor="hand2")
-        gear.pack(side="right", padx=(0, S(10)))
-        _draw_header_settings_icon(gear, gear_d, POPUP_SUBTEXT)
-
-        def _gear_enter(_e):
-            _draw_header_settings_icon(gear, gear_d, ACCENT_VIOLET)
-
-        def _gear_leave(_e):
-            _draw_header_settings_icon(gear, gear_d, POPUP_SUBTEXT)
-
-        gear.bind("<Enter>", _gear_enter)
-        gear.bind("<Leave>", _gear_leave)
-        gear.bind("<Button-1>", lambda e: self._trigger_settings())
-        # Quick theme toggle removed (real ask 2026-07-25, Antonio, direct:
-        # "get rid of the system and dark, only keep light" -- see
-        # _apply_card_palette). Used to be a System->Light->Dark->System
-        # cycling icon right here; nothing left to cycle to now.
-        # Header "On your device" pill REMOVED (real ask 2026-07-26, Antonio,
-        # direct: "Remove this from the badge pop-up UI"). The fuller privacy
-        # line in _footer_bar ("100% on your device — nothing you type leaves
-        # it") stays -- that's the one disclosure kept, not this shorthand
-        # duplicate.
-        tk.Frame(card, bg=POPUP_BORDER, height=S(1)).pack(fill="x")
-
-        body = tk.Frame(card, bg=POPUP_BG)
-        body.pack(fill="both", expand=True)
-
-        self.window = win
-        self._card = card  # body's parent, kept so a reuse can recreate just the body (see above)
-        self._body = body
-        self._built_theme_sig = theme_sig
-        return win
-
-    # Colour key for the see-through gap punched around the docked badge.
-    # Magenta never appears in the card's content, so ONLY these pixels go
-    # transparent (a hole through to the app behind).
-    _GAP_KEY = "#ff00fe"
-
-    def _finalize(self, win, x, y):
-        """Fixes the card to a consistent width (height auto), so it reads as
-        a real designed card instead of shrink-wrapping raggedly to content.
-
-        Badge connection (2026-07-23, Antonio's mockup): the card's bottom
-        CORNER (right by default, see _card_corner) sits at the badge's
-        CENTRE, so the real 3D badge (its own window, lifted on top)
-        protrudes past the corner, and we punch a see-through gap RING into
-        the card around it (see _punch_gap) so it reads as a distinct
-        circle docked to the card, not embedded in it.
-
-        Corner side is chosen per-open, not hardcoded (real ask 2026-07-25:
-        the badge itself moved inside the box to its own right edge, see
-        PersistentBadge._position_for, so a box near the screen's left side
-        no longer has room to grow a card further left at all -- see
-        _card_corner)."""
-        win.update_idletasks()
-        height = win.winfo_reqheight()
-        badge = self._badge_rect()
-        self._gap_bw = None
-        self._gap_corner = "right"
-        if badge is not None:
-            bx, by, bw, bh = badge
-            # Window-aware (2026-07-25, real bug on stream: a snapped
-            # half-and-half layout let the card spill straight into the
-            # OTHER app's window, since the monitor alone still had "room").
-            # MUST anchor on the real app box's centre, not the badge's own
-            # centre: the badge is itself a topmost floating window sitting
-            # at exactly that point, so WindowFromPoint(badge centre) just
-            # finds the badge's own tiny window and clamps the card into it
-            # (found 2026-07-25 night, re-verifying this same fix on install
-            # -- the card no longer hugged the badge with the right gap/
-            # corner, it landed wherever the badge itself last happened to
-            # be). Fall back to the badge centre only if no box rect is on
-            # hand (e.g. the badge-rect-only warm-card path).
-            box = self.box_rect_provider() if self.box_rect_provider else None
-            if box is not None:
-                anchor_x = (box.left + box.right) / 2
-                anchor_y = (box.top + box.bottom) / 2
-            else:
-                anchor_x, anchor_y = bx + bw / 2, by + bh / 2
-            corner = _card_corner(bx, by, anchor_x, anchor_y)
-            self._gap_corner = corner
-            # Card corner at the badge centre -> badge half-overlaps (top)
-            # / half-protrudes (bottom) on whichever side `corner` picked.
-            if corner == "right":
-                px = bx + bw // 2 - POPUP_WIDTH
-            else:
-                px = bx + bw // 2
-            host = _host_window_rect(anchor_x, anchor_y)
-            # Real bug confirmed live 2026-07-30 (Antonio, screenshots +
-            # direct: "the placement when it's [a taller card, e.g. 3
-            # fixes] is bad and not corrected to the correct area"): this
-            # always opened ABOVE the badge (card's bottom edge at the
-            # badge's centre). A short card (1-2 fixes) fits above almost
-            # any badge position, so this looked fine -- but a taller card
-            # (more fixes, or Step 2 also showing) on a badge sitting
-            # mid-screen routinely doesn't fit above at all, went negative,
-            # and got clamped straight to the HOST WINDOW'S TOP -- stranding
-            # the card far from the badge instead of anywhere near it.
-            # Flip below the badge instead (top edge at the badge centre)
-            # whenever there's genuinely more room below than above --
-            # still not a perfect docked connection (the gap-punch notch is
-            # bottom-only, see _punch_gap, so this still reads as
-            # disconnected up close, same as any other clamped open below),
-            # but "right below the badge" reads as connected at a glance;
-            # "at the top of the screen" does not.
-            flipped = False
-            if host is not None:
-                space_above = by - host[1]
-                space_below = host[3] - (by + bh)
-                if height > space_above and space_below > space_above:
-                    flipped = True
-            py = (by + bh // 2) if flipped else (by + bh // 2 - height)
-            pre_clamp = (px, py)
-            px, py = fit_within_window_and_monitor(
-                px, py, POPUP_WIDTH, height, anchor_x, anchor_y)
-            # Diagnostic only (real ask 2026-07-25: card landing somewhere
-            # disconnected from the badge/box on a second, larger monitor --
-            # "I like where the badge is... but I do not like how it pops up
-            # in that area"). Every real open, not rate-limited (unlike the
-            # 0.7s poll-loop diagnostic above) -- opening the card is a rare
-            # enough event that this can't spam the log the way a per-tick
-            # line would.
-            clamped = (px, py) != pre_clamp
-            log(f"card _finalize: badge=({bx},{by},{bw},{bh}) "
-                f"box_rect={(box.left, box.top, box.right, box.bottom) if box is not None else None} "
-                f"anchor=({anchor_x:.0f},{anchor_y:.0f}) corner={corner} flipped={flipped} "
-                f"pre_clamp={pre_clamp} host_window={host} "
-                f"final=({px:.0f},{py:.0f}) clamped={clamped}")
-            self._anchor_edge = "top" if flipped else "bottom"
-            # Skip the badge-docking notch entirely when flipped (wrong
-            # corner for it, see _punch_gap -- always punches at the
-            # BOTTOM) or when the clamp above still had to move the card
-            # away from its badge-anchored position (real ask 2026-07-25:
-            # an over-constrained screen -- box too close to BOTH edges for
-            # the 560px card to fit either way -- would otherwise punch a
-            # circular hole in a card corner the badge no longer actually
-            # sits behind, showing raw background through it instead of the
-            # badge). _card_corner's own room check (now fixed to match
-            # this exact math, see its docstring) means the clamped case
-            # should be rare, not the common case -- a plain corner in
-            # either case reads as "no special treatment here," not broken.
-            self._gap_bw = None if (flipped or clamped) else bw
-        else:
-            # No badge (rare): fall back to the anchored position, grow down.
-            px, py = fit_on_one_monitor(self._pos[0], self._pos[1], POPUP_WIDTH, height)
-            self._anchor_edge = "top"
-        self._pos = (px, py)
-        win.geometry(f"{POPUP_WIDTH}x{height}+{int(px)}+{int(py)}")
-        if self._gap_bw is not None:
-            self._punch_gap(win, POPUP_WIDTH, height, self._gap_bw, self._gap_corner)
-        # Only now reveal it, positioned and sized correctly, see _new_window.
-        win.deiconify()
-
-    def _punch_gap(self, win, w, h, bw, corner="right"):
-        """Punch a see-through gap ring into the card's bottom corner (left
-        or right, matching whichever corner _finalize docked the badge at)
-        around the docked badge (Antonio's mockup, 2026-07-23). A colour-keyed
-        transparent disc, centred on the card corner (= the badge centre), a
-        little larger than the badge; the badge window covers the middle, so
-        the ring between them shows through to the app behind. Hard-edged oval
-        (not a soft image) to keep the keyed edge crisp and halo-free."""
-        try:
-            win.attributes("-transparentcolor", self._GAP_KEY)
-            r_gap = bw / 2 + S(5)
-            D = int(r_gap) + S(3)
-            if getattr(self, "_gap_canvas", None) is not None:
-                try:
-                    self._gap_canvas.destroy()
-                except Exception:
-                    pass
-            cv = tk.Canvas(win, width=D, height=D, bg=POPUP_BG,
-                           highlightthickness=0, bd=0)
-            cv_x = int(w) - D if corner == "right" else 0
-            cv.place(x=cv_x, y=int(h) - D)
-            # Disc centred at the card's very corner (canvas bottom-right,
-            # or bottom-left when the card opened the other way).
-            cx = D if corner == "right" else 0
-            cy = D
-            cv.create_oval(cx - r_gap, cy - r_gap, cx + r_gap, cy + r_gap,
-                           fill=self._GAP_KEY, outline="")
-            self._gap_canvas = cv
-        except Exception:
-            log_exception("_punch_gap")
-
-    def _primary_button(self, parent, text, command):
-        return tk.Button(
-            parent, text=text, font=("Segoe UI Semibold", self._fs(9)), fg="white", bg=ACCENT_VIOLET,
-            activebackground=ACCENT_VIOLET, activeforeground="white", relief="flat",
-            padx=S(18), pady=S(7), command=command, takefocus=0, cursor="hand2",
-            borderwidth=0,
-        )
-
-    def _busy_button(self, parent, text, command, busy_text):
-        """Same as _primary_button, for a command that does real, slow OS
-        work (apply_new_text's focus-restore/clipboard-paste sequence can
-        run up to ~1s) synchronously on this same thread. Real ask
-        2026-07-21: Fix All and Apply looked frozen because nothing
-        repainted, not even the button itself, until that work finished.
-        Tk can't preempt a blocked callback, but it CAN paint once before
-        the callback starts, so relabel and disable first, force that one
-        repaint, then run the real command. The button is about to be
-        replaced or torn down by whatever screen this leads to either way,
-        so there's no state to restore afterward."""
-        btn = self._primary_button(parent, text, None)
-
-        def _wrapped():
-            try:
-                btn.config(state="disabled", text=busy_text)
-                # Real bug found live 2026-07-27 (Antonio, screenshot: a
-                # "Dismiss" ghost fragment reading "iss" left hanging next
-                # to the button). Root cause: this only repainted the ONE
-                # button whose text changed. That's fine on its own, but
-                # Step 1 packs this button and Dismiss side-by-side from
-                # the left, so when this button's text shrinks (e.g.
-                # "Apply 4 fixes" -> "Fixing..."), Dismiss has to physically
-                # shift left to stay adjacent -- a SIBLING widget moving,
-                # not just this one repainting. update_idletasks() on btn
-                # alone doesn't force Windows to repaint the region Dismiss
-                # vacated, leaving a stale fragment of its old position
-                # behind. Step 2's busy button never showed this because
-                # its neighbour is anchored independently from the right,
-                # so nothing has to move when its own text changes.
-                # Fixed generally, not just for Step 1: update the PARENT
-                # row, not just this button, so every sibling that had to
-                # reflow gets a real repaint too.
-                parent.update_idletasks()
-            except Exception:
-                pass
-            command()
-
-        btn.config(command=_wrapped)
-        return btn
-
-    def _fixed_width_apply_holder(self, parent, n):
-        """A fixed-size frame for the Step 1 Apply button -- see the real-bug
-        note where this is used (the Dismiss ghost-fragment glitch). Sized
-        in real pixels (font.measure, not Tk's character-count Button width)
-        to the WIDEST label the button can ever show for THIS card instance
-        -- "Apply n fixes" (n is already the max possible tick count) or
-        "Fixing..." -- so its footprint never changes and Dismiss, packed
-        right after it, never has to shift."""
-        fnt = tkfont.Font(family="Segoe UI Semibold", size=self._fs(9))
-        candidates = ["Fixing..."] + [self._fix_btn_label(k) for k in range(1, max(n, 1) + 1)]
-        text_w = max(fnt.measure(t) for t in candidates)
-        w = text_w + S(18) * 2 + S(4)  # match _primary_button's padx, plus a small rounding buffer
-        h = fnt.metrics("linespace") + S(7) * 2 + S(4)  # match _primary_button's pady
-        holder = tk.Frame(parent, width=w, height=h, bg=POPUP_BG)
-        holder.pack_propagate(False)
-        return holder
-
-    def _muted_button(self, parent, text, command):
-        return tk.Button(
-            parent, text=text, font=("Segoe UI", self._fs(9)), fg=POPUP_TEXT, bg=POPUP_MUTED_BTN,
-            activebackground=POPUP_MUTED_BTN, activeforeground=POPUP_TEXT, relief="flat",
-            padx=S(16), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,
-        )
-
-    def _ghost_button(self, parent, text, command):
-        """Transparent text button (the mockup's 'Dismiss'): no fill, muted
-        text, so it reads as secondary next to the filled primary."""
-        return tk.Button(
-            parent, text=text, font=("Segoe UI", self._fs(9)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            activebackground=POPUP_BG, activeforeground=POPUP_TEXT, relief="flat",
-            padx=S(14), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,
-        )
-
-    def _step_header(self, parent, glyph, glyph_fg, step_label, title, subtitle):
-        """One step's heading block, matching the web mockup: a small NUMBERED
-        CIRCLE badge (the number taken from step_label, tinted with glyph_fg),
-        the title beside it, an explanatory line beneath, and a right-hand slot
-        for that step's action button. glyph_fg drives the accent: violet for
-        an active step, muted for an idle one."""
-        row = tk.Frame(parent, bg=POPUP_BG)
-        row.pack(fill="x", padx=S(18), pady=(S(14), S(0)))
-        # Pack the action slot FIRST so it reserves its width. Packed last,
-        # a long subtitle consumed the whole row and squeezed the Step 2
-        # button off the panel entirely (caught in a render check).
-        action = tk.Frame(row, bg=POPUP_BG)
-        action.pack(side="right", padx=(S(10), S(0)))
-        # Numbered circle badge (mockup style) instead of the old text glyph +
-        # "Step N:" prefix. Number parsed from step_label ("Step 1:" -> "1").
-        num = "".join(c for c in step_label if c.isdigit()) or "•"
-        D = S(24)
-        badge = tk.Canvas(row, width=D, height=D, bg=POPUP_BG, highlightthickness=0, bd=0)
-        badge.pack(side="left", pady=(S(2), 0))
-        badge.create_oval(S(1), S(1), D - S(1), D - S(1),
-                          fill=_blend(glyph_fg, POPUP_BG, 0.16), outline="")
-        badge.create_text(D / 2, D / 2, text=num, fill=glyph_fg,
-                          font=("Segoe UI Semibold", self._fs(11)))
-        titles = tk.Frame(row, bg=POPUP_BG)
-        titles.pack(side="left", padx=(S(10), S(0)), fill="x", expand=True)
-        tk.Label(
-            titles, text=title, font=("Segoe UI Semibold", self._fs(11)), fg=POPUP_TEXT, bg=POPUP_BG,
-            anchor="w",
-        ).pack(anchor="w")
-        sub = tk.Label(
-            titles, text=subtitle, font=("Segoe UI", self._fs(9)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            # Reserve enough for the WIDEST button that can sit in the action
-            # slot, so the subtitle never runs under it. Tk labels don't clip,
-            # so an over-wide wraplength only shows up in a render.
-            anchor="w", justify="left", wraplength=POPUP_WIDTH - S(205),
-        )
-        sub.pack(anchor="w", pady=(S(2), S(0)))
-        # Exposed so a live refresh can update the count text in place without
-        # rebuilding the header (2026-07-23, seamless live update).
-        self._hdr_subtitle = sub
-        return action
-
-    def _footer_bar(self, parent):
-        tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", pady=(S(14), S(0)))
-        bar = tk.Frame(parent, bg=POPUP_BG)
-        bar.pack(fill="x", padx=S(18), pady=(S(10), S(12)))
-        # Single green privacy line, matching the web mockup's footer.
-        tk.Label(
-            bar, text="🔒  100% on your device — nothing you type leaves it",
-            font=("Segoe UI", self._fs(8)), fg=ACCENT_GREEN, bg=POPUP_BG,
-        ).pack(side="left")
-
-    def show_loading(self, x, y, message="Compressing your prompt with the local AI, this takes a few seconds..."):
-        win = self._new_window(x, y)
-        tk.Label(
-            self._body, text=message, font=("Segoe UI", self._fs(9)), fg=POPUP_TEXT, bg=POPUP_BG,
-            padx=S(16), pady=S(14), wraplength=POPUP_WIDTH - S(40), justify="left", anchor="w",
-        ).pack(fill="x")
-        self._finalize(win, x, y)
-        # Real bug found 2026-07-20: Antonio saw the loading card render as a
-        # half-blank white box, background and separator painted, but the
-        # header and message text never drew, then freeze. Cause: the AI
-        # worker thread saturates the CPU the instant it starts, starving the
-        # Tk main thread before it finishes painting this card. update_idletasks
-        # (in _finalize) does layout but NOT a full repaint; a real update()
-        # forces every pending paint to complete NOW, while the CPU is still
-        # free, so the card is fully drawn before the heavy work begins. The
-        # caller also defers the worker by one event-loop cycle, see
-        # compress_with_ai.
-        try:
-            win.update()
-        except Exception:
-            pass
-
-    def show_error(self, x, y, message):
-        win = self._new_window(x, y)
-        tk.Label(
-            self._body, text=message, font=("Segoe UI", self._fs(9)), bg=POPUP_BG, fg=CORRECTNESS_ACCENT,
-            padx=S(16), pady=S(12), wraplength=POPUP_WIDTH - S(40), justify="left", anchor="w",
-        ).pack(fill="x")
-        footer = tk.Frame(self._body, bg=POPUP_BG)
-        footer.pack(fill="x", padx=S(16), pady=(S(0), S(12)))
-        self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
-        self._finalize(win, x, y)
-
-    def show_suggestions(self, x, y, analysis, ai_enabled, on_apply, text_length):
-        """analysis is suggestion_engine.analyze()'s return value for the
-        current text. ai_enabled reflects the settings toggle. The card
-        always frames Apply as one combined action: rules clean up + (when
-        AI is on) the AI compresses the whole prompt. on_apply(checked)
-        fires when Apply is clicked. text_length is the raw text's length,
-        used to decide whether Step 2 offers to compress at all, see
-        _render_step2_offer."""
-        win = self._new_window(x, y)
-        # Live-refresh bookkeeping (2026-07-23): the card updates in place as
-        # the user keeps typing (see refresh()). active flips off once they
-        # click Apply/Compress so we stop rebuilding under them.
-        self._live = {"on_apply": on_apply, "ai_enabled": ai_enabled,
-                      "text_length": text_length,
-                      "sig": self._suggestions_sig(analysis), "active": True}
-        self._render_review_body(analysis, ai_enabled, on_apply, text_length)
-        self._finalize(win, x, y)
-
-    @staticmethod
-    def _suggestions_sig(analysis):
-        """Cheap identity for the current fix set, so refresh() only rebuilds
-        when the fixes actually change, not on every 0.7s poll."""
-        return tuple((s.get("kind"), s.get("original"), s.get("replacement"))
-                     for s in analysis.get("suggestions", []))
-
-    def refresh(self, analysis, ai_enabled, text_length, text=None):
-        """Rebuild the OPEN card's body in place when the fixes change as the
-        user types (same window, so no flicker or reposition). Only while the
-        card is still in its initial review state; once Apply/Compress fires we
-        stop (self._live['active']=False) so the card isn't yanked around.
-
-        `text` is the current field text; it updates the apply state so Apply
-        acts on what's actually in the box now, matching the shown fixes."""
-        live = getattr(self, "_live", None)
-        if self.window is None or not live or not live.get("active"):
-            return
-        # Keep the apply target in sync with the current text even if the fix
-        # set itself didn't change (e.g. text grew but no new fixes yet).
-        if text is not None and getattr(self, "_apply_state", None) is not None:
-            self._apply_state["text"] = text
-        sig = self._suggestions_sig(analysis)
-        if sig == live["sig"]:
-            return
-        suggestions = analysis["suggestions"]
-        # Only a STRUCTURAL change (list appears/disappears, or the AI/Step-2
-        # state flips) needs a full body rebuild. The common case — new typos
-        # while a list is already showing — updates the list INCREMENTALLY:
-        # existing rows are untouched, just the new row is added, so there's no
-        # white flash and no wholesale "replacement" (2026-07-23, seamless).
-        structural = (bool(suggestions) != bool(self._fl_sigs)
-                      or ai_enabled != live.get("ai_enabled")
-                      or not self._fl)
-        live["sig"] = sig
-        live["ai_enabled"] = ai_enabled
-        live["text_length"] = text_length
-        try:
-            if structural:
-                self._render_review_body(analysis, ai_enabled, live["on_apply"], text_length)
-                self._refit()
-            else:
-                prev_h = self._fl_visible_h()
-                self._sync_fixrows(suggestions)
-                self._update_fixlabels(len(suggestions))
-                # Only resize the window when the visible list height actually
-                # changed (first few rows); past the 3-row cap it never resizes.
-                if self._fl_visible_h() != prev_h:
-                    self._refit()
-        except Exception:
-            log_exception("card live refresh")
-
-    # ---- fixes list: built once, updated incrementally (seamless) ----------
-    @staticmethod
-    def _fix_subtitle(n):
-        return f"{n} thing{'s' if n != 1 else ''} to clean up · tick the ones to apply"
-
-    @staticmethod
-    def _fix_btn_label(n):
-        return f"Apply {n} fix{'es' if n != 1 else ''}"
-
-    def _fl_visible_h(self):
-        return min(len(getattr(self, "_fl_sigs", [])),
-                   getattr(self, "_fl_max", 3)) * getattr(self, "_fl_rowh", S(58))
-
-    def _update_fixlabels(self, n):
-        try:
-            if getattr(self, "_step1_subtitle", None) is not None:
-                self._step1_subtitle.config(text=self._fix_subtitle(n))
-        except Exception:
-            pass
-        self._refresh_apply_count()
-
-    def _refresh_apply_count(self):
-        """Keep the primary button showing how many fixes will ACTUALLY apply
-        (the ticked ones), not the total found — Tier 3 items start unticked,
-        so 'Apply N fixes' must reflect the checked count and track toggles."""
-        btn = getattr(self, "_apply_btn", None)
-        if btn is None:
-            return
-        try:
-            k = sum(1 for var, _s in self._suggestion_vars if var.get())
-            btn.config(text=self._fix_btn_label(k))
-        except Exception:
-            pass
-
-    def _build_fixlist(self, parent, suggestions):
-        """The scrollable fixes list, built ONCE into a STABLE canvas+inner so
-        a live refresh can add rows incrementally (see _sync_fixrows) with no
-        full rebuild and no flash. Caps at 3 visible rows; the rest scroll,
-        with the violet pill thumb."""
-        MAX = 3
-        ROW_H = S(58)
-        SB_W = S(8)
-        self._fl_max = MAX
-        self._fl_rowh = ROW_H
-        holder = tk.Frame(parent, bg=POPUP_BG)
-        holder.pack(fill="x", padx=S(17), pady=(S(10), S(0)))
-        h0 = min(len(suggestions), MAX) * ROW_H
-        canvas = tk.Canvas(holder, bg=POPUP_BG, highlightthickness=0, bd=0, height=h0)
-        sb = tk.Canvas(holder, width=SB_W, height=h0, bg=POPUP_BG,
-                       highlightthickness=0, bd=0)
-
-        def paint(first, last):
-            sb.delete("thumb")
-            try:
-                first, last = float(first), float(last)
-            except Exception:
-                return
-            if first <= 0.0 and last >= 1.0:
-                return
-            track = int(canvas.cget("height")) or h0
-            r = (SB_W - S(2)) / 2
-            pad = S(2)
-            usable = track - 2 * pad
-            y0 = pad + first * usable
-            y1 = pad + last * usable
-            if y1 - y0 < 2 * r + S(10):
-                y1 = y0 + 2 * r + S(10)
-            cx = SB_W / 2
-            sb.create_line(cx, y0 + r, cx, y1 - r, fill=ACCENT_VIOLET,
-                           width=SB_W - S(2), capstyle="round", tags="thumb")
-
-        canvas.configure(yscrollcommand=paint)
-        inner = tk.Frame(canvas, bg=POPUP_BG)
-        cw = canvas.create_window((0, 0), window=inner, anchor="nw")
-        inner.bind("<Configure>", lambda _e: (
-            canvas.configure(scrollregion=canvas.bbox("all")), paint(*canvas.yview())))
-        canvas.bind("<Configure>", lambda e: (
-            canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())))
-        sb.bind("<Configure>", lambda _e: paint(*canvas.yview()))
-        sb.pack(side="right", padx=(S(4), 0))
-        canvas.pack(side="left", fill="x", expand=True)
-        sb.after(60, lambda: paint(*canvas.yview()))
-
-        def sb_jump(e):
-            frac = max(0.0, min(1.0, e.y / max(int(canvas.cget("height")), 1)))
-            canvas.yview_moveto(frac)
-        sb.bind("<Button-1>", sb_jump)
-        sb.bind("<B1-Motion>", sb_jump)
-
-        def wheel(e):
-            canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
-        canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", wheel))
-        canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
-
-        self._fl = {"canvas": canvas, "inner": inner, "sb": sb, "paint": paint}
-        self._fl_sigs = []
-        self._sync_fixrows(suggestions)
-
-    def _sync_fixrows(self, suggestions):
-        """Bring the list rows in line with `suggestions`. Pure appends (the
-        typical case while typing) add ONLY the new tail rows, leaving existing
-        rows and their checkbox states untouched — seamless. Any other change
-        rebuilds the rows, but confined to the list (the header, Step 2 and
-        footer are never touched, so the whole card never flashes)."""
-        fl = getattr(self, "_fl", None)
-        if not fl:
-            return
-        inner = fl["inner"]
-        new_sigs = [(s["kind"], s["original"], s["replacement"]) for s in suggestions]
-        old = self._fl_sigs
-        if len(new_sigs) >= len(old) and new_sigs[:len(old)] == old:
-            for s in suggestions[len(old):]:
-                # Tier 1/2 (safe/objective) start CHECKED; Tier 3 (homophones,
-                # stylistic punctuation, style trims) start UNCHECKED so a bulk
-                # "Apply" never forces a judgment call (grammar spec v2).
-                var = tk.BooleanVar(value=(s.get("tier", 1) != 3))
-                self._suggestion_vars.append((var, s))
-                self._render_suggestion_card(inner, s, var)
-        else:
-            for w in inner.winfo_children():
-                w.destroy()
-            self._suggestion_vars = []
-            for s in suggestions:
-                # Tier 1/2 (safe/objective) start CHECKED; Tier 3 (homophones,
-                # stylistic punctuation, style trims) start UNCHECKED so a bulk
-                # "Apply" never forces a judgment call (grammar spec v2).
-                var = tk.BooleanVar(value=(s.get("tier", 1) != 3))
-                self._suggestion_vars.append((var, s))
-                self._render_suggestion_card(inner, s, var)
-        self._fl_sigs = new_sigs
-        h = min(len(suggestions), self._fl_max) * self._fl_rowh
-        fl["canvas"].configure(height=h)
-        fl["sb"].configure(height=h)
-        inner.update_idletasks()
-        fl["canvas"].configure(scrollregion=fl["canvas"].bbox("all"))
-        fl["paint"](*fl["canvas"].yview())
-
-    def _render_review_body(self, analysis, ai_enabled, on_apply, text_length):
-        """Builds (or, on live refresh, rebuilds) everything below the header:
-        Step 1 + Step 2 + footer. Kept separate from show_suggestions so
-        refresh() can re-run it into the same window."""
-        body = self._body
-        for w in body.winfo_children():   # reused by refresh(): clear first
-            w.destroy()
-        self._suggestion_vars = []
-        # Fixes-list refs, rebuilt below when there are fixes to show. Cleared
-        # here so a live refresh knows there's no list in the empty state.
-        self._fl = None
-        self._fl_sigs = []
-        self._step1_subtitle = None
-        self._apply_btn = None
-
-        suggestions = analysis["suggestions"]
-        # Show EVERY fix (each with its own checkbox) inside a height-capped
-        # scrollable list, rather than truncating to "+N more" (2026-07-22,
-        # matches the web mockup's capped checklist). See the list build below.
-        shown, self._extra_suggestions = suggestions, []
-
-        def _fix_clicked():
-            live = getattr(self, "_live", None)
-            if live:
-                live["active"] = False   # user acted; stop live refresh
-            checked = [s for var, s in self._suggestion_vars if var.get()]
-            checked.extend(self._extra_suggestions)
-            on_apply(checked)
-
-        # Nothing-to-do state (real ask 2026-07-22): if there are no grammar
-        # fixes AND nothing to compress (box empty/too short, or AI off), do
-        # NOT show the confusing "Step 1 done / Step 2: nothing to compress"
-        # skeleton. Show one honest line instead. Two numbered steps only make
-        # sense when there's actually something for them to do.
-        can_compress = ai_enabled and text_length >= MIN_TEXT_LENGTH_TO_ANALYZE
-        if not suggestions and not can_compress:
-            if text_length < MIN_TEXT_LENGTH_TO_ANALYZE:
-                msg = ("Nothing to fix yet. Start typing and Comprsly will "
-                       "catch spelling, grammar and punctuation as you go.")
-            else:
-                msg = "No spelling, grammar or punctuation issues found. Looks clean."
-            tk.Label(
-                body, text=msg, font=("Segoe UI", self._fs(10)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-                padx=S(18), pady=S(16), wraplength=POPUP_WIDTH - S(40),
-                justify="left", anchor="w",
-            ).pack(fill="x")
-            self._footer_bar(body)
-            return
-
-        # Real ask 2026-07-21: the two steps must read as ONE card
-        # progressing, not as a card being replaced by a different card.
-        # Each step therefore lives in its own container frame, so step one
-        # can be swapped for a one-line receipt in place and step two can
-        # move up into the space it vacated, without ever destroying and
-        # rebuilding the window. See collapse_step1 / _swap_step2.
-        step1 = tk.Frame(body, bg=POPUP_BG)
-        step1.pack(fill="x")
-        self._step1_frame = step1
-
-        # --- Step 1: grammar & clarity -------------------------------------
-        n = len(suggestions)
-        if not suggestions:
-            # Real ask 2026-07-21: with nothing to fix, don't make the user
-            # look at an empty Step 1 and work out that it's inert. Show the
-            # same one-line receipt the collapsed state uses and let Step 2
-            # be the live thing, so the card opens already on the part they
-            # actually want.
-            tk.Label(
-                step1, text="✓  No grammar or spelling issues found",
-                font=("Segoe UI Semibold", self._fs(9)), fg="#2e9e5b", bg=POPUP_BG, anchor="w",
-            ).pack(fill="x", padx=S(18), pady=(S(14), S(0)))
-        else:
-            # Buttons go BELOW the fixes list (see after the list), matching the
-            # mockup, so the subtitle gets the full width and never runs under a
-            # button. The header's right-hand action slot stays empty here.
-            self._step_header(
-                step1, "✓", ACCENT_VIOLET, "Step 1:", "Fix grammar & clarity",
-                self._fix_subtitle(n),
-            )
-            # Captured so a live refresh can update the count in place.
-            self._step1_subtitle = self._hdr_subtitle
-
-        if shown:
-            self._build_fixlist(step1, shown)
-            # Apply + Dismiss below the list (mockup layout).
-            btnrow = tk.Frame(step1, bg=POPUP_BG)
-            btnrow.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-            # Real bug found live 2026-07-27, and reproduced again 2026-07-30
-            # (Antonio, screenshots both times): a stale "Dismiss" fragment
-            # left hanging when this button's label shrinks (e.g. "Apply 4
-            # fixes" -> "Fixing..."), because Dismiss -- packed right after
-            # it -- has to physically slide left to stay adjacent, and this
-            # window's -transparentcolor attribute doesn't always repaint
-            # the region it vacates. The 2026-07-27 fix (parent.
-            # update_idletasks() in _busy_button) wasn't reliable enough.
-            # Real fix: stop Dismiss from ever having to move. Wrap the
-            # button in a frame sized to the WIDEST label it can ever show
-            # for this card -- "Apply n fixes" or "Fixing..." -- with
-            # pack_propagate off, so the button's own footprint is fixed
-            # for the Fixing transition AND every per-toggle count change.
-            apply_holder = self._fixed_width_apply_holder(btnrow, n)
-            apply_holder.pack(side="left")
-            self._apply_btn = self._busy_button(
-                apply_holder, self._fix_btn_label(n), _fix_clicked, "Fixing...")
-            self._apply_btn.pack(fill="both", expand=True)
-            self._ghost_button(btnrow, "Dismiss", self.dismiss).pack(side="left", padx=(S(6), 0))
-            # Reflect the DEFAULT-checked count (Tier 1/2), since Tier 3 rows
-            # start unticked.
-            self._refresh_apply_count()
-
-        # --- Step 2: compression -------------------------------------------
-        if ai_enabled:
-            step2 = tk.Frame(body, bg=POPUP_BG)
-            step2.pack(fill="x")
-            self._step2_frame = step2
-            self._render_step2_offer(step2, waiting_on_step1=bool(suggestions),
-                                     on_compress=_fix_clicked,
-                                     enough_text=text_length >= MIN_TEXT_LENGTH_TO_ANALYZE)
-
-        self._footer_bar(body)
-
-    # ONE title for step two everywhere. The long form ("Make It Concise
-    # (Save Tokens)") overruns the header row whenever a real button sits in
-    # the right slot, and Tk labels do not clip, they get drawn under the
-    # button. That bug has now been fixed three separate times in three
-    # separate render paths, so the variable is gone entirely.
-    def _render_step2_offer(self, parent, waiting_on_step1, on_compress, enough_text=True):
-        """Step two's resting state. When step one still has fixes pending
-        this is inert and just says so; once step one is done the same block
-        is re-rendered with a live button (see collapse_step1).
-
-        Real ask 2026-07-21: a near-empty box (one stray keystroke, or just
-        the placeholder) still offered a live compress button as if there
-        were a real prompt to shorten. Compressing almost nothing isn't a
-        meaningful action, so enough_text (same MIN_TEXT_LENGTH_TO_ANALYZE
-        threshold the rules stage already uses) gates the live button
-        ahead of waiting_on_step1, not after it: not enough text wins even
-        once step one is otherwise done."""
-        tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(14), S(0)))
-        action = self._step_header(
-            parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
-            "Shorten it with the local AI, then review the result before applying.",
-        )
-        if not enough_text:
-            tk.Label(
-                action, text="nothing to compress", font=("Segoe UI", self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            ).pack()
-        elif waiting_on_step1:
-            tk.Label(
-                action, text="after Step 1", font=("Segoe UI", self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            ).pack()
-        else:
-            # Real fix 2026-07-25 (button text/placement report): this used
-            # to pack a "✦ Optimize Now" button into the header's action
-            # slot, TWO bugs at once. (1) Text: collapse_step1's own footer
-            # button for the exact same action says "Compress with AI" --
-            # two different labels for one action depending on which path
-            # rendered it. (2) Placement: the header slot vertically CENTERS
-            # its content against the whole title+subtitle block, and this
-            # subtitle wraps to two lines, so the button visibly floats
-            # mid-text instead of sitting cleanly below it -- measured
-            # directly (row height 95px, button centered at y=21..73, deep
-            # inside the wrapped second line). collapse_step1's own comment
-            # already diagnosed this exact slot as collision-prone ("a
-            # footer row cannot collide with the title the way that slot
-            # repeatedly has") and moved off it; this path just never got
-            # the same fix. Do the same thing here: a footer row below the
-            # header, not the header's own action slot.
-            footer = tk.Frame(parent, bg=POPUP_BG)
-            footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-            self._primary_button(footer, "Compress with AI", on_compress).pack(side="right")
-
-    def _refit(self):
-        """Resize the existing card to its new content height, growing it from
-        the edge next to the badge so it EXPANDS to fit new content (like a
-        large AI output) instead of the whole card jumping.
-
-        Real ask 2026-07-22: when the compressed output loaded, the card moved
-        higher up to fit it and left dead space. The old code re-anchored the
-        TOP to the live y and grew downward, then a clamp shoved the whole
-        card up when it ran past the screen bottom, which is the jump. Now the
-        edge beside the badge stays fixed (see self._anchor_edge) and the card
-        extends AWAY from the badge: down when it sits below the badge, up when
-        it sits above (badge low on screen). No reposition, no dead space.
-
-        Reads the LIVE window position, not the stale creation _pos, so a card
-        dragged with the badge still resizes where it actually is (2026-07-21).
-        """
-        win = self.window
-        if win is None:
-            return
-        try:
-            win.update_idletasks()
-            new_h = win.winfo_reqheight()
-            cur_x, cur_y = win.winfo_x(), win.winfo_y()
-            cur_h = win.winfo_height()
-            if self._anchor_edge == "bottom":
-                # Keep the bottom edge fixed; the top rises to make room.
-                new_y = (cur_y + cur_h) - new_h
-            else:
-                # Keep the top edge fixed; the bottom drops to make room.
-                new_y = cur_y
-            # Still guarantee the card stays wholly on one monitor; this only
-            # nudges when the content genuinely can't fit in the grow direction.
-            px, py = fit_on_one_monitor(cur_x, new_y, POPUP_WIDTH, new_h)
-            win.geometry(f"{POPUP_WIDTH}x{new_h}+{int(px)}+{int(py)}")
-            self._pos = (px, py)
-            # The bottom corner moved (height changed), so re-place the
-            # see-through gap notch there. Same corner as when the card
-            # opened (self._gap_corner) -- height changing never moves the
-            # card left/right, so the side chosen in _finalize still holds.
-            if getattr(self, "_gap_bw", None):
-                self._punch_gap(win, POPUP_WIDTH, new_h, self._gap_bw,
-                                 getattr(self, "_gap_corner", "right"))
-        except Exception:
-            log_exception("popup _refit")
-
-    def _swap_step2(self, builder):
-        """Replaces step two's contents in place. Returns False if the card
-        isn't in the expected state, so callers can fall back to rebuilding
-        rather than silently doing nothing."""
-        if self.window is None or self._step2_frame is None:
-            return False
-        try:
-            for child in self._step2_frame.winfo_children():
-                child.destroy()
-            builder(self._step2_frame)
-            self._refit()
-            return True
-        except Exception:
-            log_exception("popup _swap_step2")
-            return False
-
-    def collapse_step1(self, fixed_count, on_compress, enough_text=True):
-        """Step one collapses to a single confirmation line and step two
-        moves up into its place, in the same card. Returns False if this
-        can't be done, so the caller can fall back to the old rebuild.
-
-        enough_text: same reasoning as _render_step2_offer. Rare here (a fix
-        was just applied, so there was at least some real text), but a very
-        short corrected prompt ("helo" -> "hello") still isn't worth
-        offering to compress."""
-        if self.window is None or self._step1_frame is None or self._step2_frame is None:
-            return False
-        try:
-            receipt = tk.Label(
-                self._body,
-                text=f"✓  Step 1 done · {fixed_count} issue{'s' if fixed_count != 1 else ''} fixed",
-                font=("Segoe UI Semibold", self._fs(9)), fg="#2e9e5b", bg=POPUP_BG, anchor="w",
-            )
-            # `before` is what actually puts the receipt where step one was.
-            # Packed without it, the receipt would land underneath step two.
-            receipt.pack(fill="x", padx=S(18), pady=(S(14), S(0)), before=self._step2_frame)
-            self._step1_frame.destroy()
-            self._step1_frame = None
-
-            def build(parent):
-                tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-                self._step_header(
-                    parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
-                    "Shorten this with the local AI, then review the result before applying.",
-                )
-                # Buttons on their own row, not in the header's action slot.
-                # Two reasons: there must be a visible way to stop here after
-                # the grammar fixes (Antonio's correction, the compression
-                # must never start by itself), and a footer row cannot
-                # collide with the title the way that slot repeatedly has.
-                footer = tk.Frame(parent, bg=POPUP_BG)
-                footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-                self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
-                if enough_text:
-                    self._primary_button(footer, "Compress with AI", on_compress).pack(
-                        side="right", padx=(S(0), S(8)))
-                else:
-                    tk.Label(
-                        footer, text="nothing to compress", font=("Segoe UI", self._fs(8)),
-                        fg=POPUP_SUBTEXT, bg=POPUP_BG,
-                    ).pack(side="right", padx=(S(0), S(8)))
-
-            return self._swap_step2(build)
-        except Exception:
-            log_exception("popup collapse_step1")
-            return False
-
-    def step2_loading(self, message="Compressing with the local AI, a few seconds..."):
-        """Loading state rendered inside step two rather than as a new card."""
-        def build(parent):
-            tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-            self._step_header(
-                parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE, message,
-            )
-        ok = self._swap_step2(build)
-        if ok and self.window is not None:
-            # update_idletasks does layout but NOT a repaint, and the worker
-            # thread saturates the CPU the instant it starts. Without a real
-            # update() this card renders half-blank, which is a bug that has
-            # already happened once here.
-            try:
-                self.window.update()
-            except Exception:
-                pass
-        return ok
-
-    def _render_suggestion_card(self, parent, s, var):
-        """One fix, styled to match the web mockup as closely as Tk allows:
-        a bordered row with a custom Deep Iris checkbox (canvas-drawn, real
-        checkmark), the change shown as struck-through old → bold new, and a
-        muted category label on the right."""
-        cat_name, _accent = SUGGESTION_CATEGORY.get(s["kind"], ("Suggestion", BRAND_PRIMARY))
-        card = tk.Frame(parent, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER,
-                        highlightthickness=1)
-        card.pack(fill="x", pady=S(4), padx=S(1))
-
-        # Custom checkbox: a filled Deep Iris square with a white tick when on,
-        # a hairline outline when off (the OS Checkbutton can't be themed to
-        # match). Clicking it toggles the same BooleanVar _fix_clicked reads.
-        cbsz = S(20)
-        chk = tk.Canvas(card, width=cbsz, height=cbsz, bg=POPUP_CARD_BG,
-                        highlightthickness=0, bd=0, cursor="hand2")
-        chk.pack(side="left", padx=(S(10), S(4)), pady=S(10))
-
-        def _redraw():
-            chk.delete("all")
-            if var.get():
-                chk.create_rectangle(S(2), S(2), cbsz - S(2), cbsz - S(2),
-                                     fill=ACCENT_VIOLET, outline=ACCENT_VIOLET)
-                chk.create_line(S(6), S(10), S(9), S(13), S(15), S(6),
-                                fill="white", width=S(2), capstyle="round", joinstyle="round")
-            else:
-                chk.create_rectangle(S(2), S(2), cbsz - S(2), cbsz - S(2),
-                                     fill=POPUP_CARD_BG, outline=POPUP_SUBTEXT)
-
-        def _toggle(_e=None):
-            var.set(not var.get())
-            _redraw()
-            self._refresh_apply_count()   # keep "Apply N fixes" honest
-        chk.bind("<Button-1>", _toggle)
-        _redraw()
-
-        # Category label, muted, on the right (like the mockup).
-        tk.Label(card, text=cat_name.lower(), font=("Segoe UI", self._fs(8)), fg=POPUP_SUBTEXT,
-                 bg=POPUP_CARD_BG).pack(side="right", padx=(S(6), S(12)))
-
-        # The change: struck-through old → bold new, on one line.
-        def _clip(txt, limit=18):
-            txt = " ".join(txt.split())
-            return txt if len(txt) <= limit else txt[: limit - 1] + "…"
-        row = tk.Frame(card, bg=POPUP_CARD_BG)
-        row.pack(side="left", fill="x", expand=True, padx=(S(2), S(6)), pady=S(9))
-        tk.Label(row, text=_clip(s["original"]), font=("Segoe UI", self._fs(10), "overstrike"),
-                 fg=POPUP_SUBTEXT, bg=POPUP_CARD_BG).pack(side="left")
-        tk.Label(row, text="→", font=("Segoe UI", self._fs(10)), fg=POPUP_SUBTEXT,
-                 bg=POPUP_CARD_BG).pack(side="left", padx=S(6))
-        new = _clip(s["replacement"]) if s["replacement"].strip() else "removed"
-        tk.Label(row, text=new, font=("Segoe UI Semibold", self._fs(10)), fg=POPUP_TEXT,
-                 bg=POPUP_CARD_BG).pack(side="left")
-
-    def show_compress_offer(self, x, y, on_compress, enough_text=True):
-        """Step two of the two-step Apply flow (real ask 2026-07-20): shown
-        after the spelling/grammar fixes have already been applied to the
-        box. Offers the AI compression of that now-cleaned text as a
-        separate, deliberate action, so the AI always works on corrected
-        text, never the raw typo'd version."""
-        win = self._new_window(x, y)
-        body = self._body
-
-        # A small green check chip + title, to signal step one succeeded.
-        title_row = tk.Frame(body, bg=POPUP_BG)
-        title_row.pack(fill="x", padx=S(16), pady=(S(12), S(4)))
-        tk.Label(
-            title_row, text="✓", font=("Segoe UI", self._fs(11), "bold"), fg="#2e9e5b", bg=POPUP_BG,
-        ).pack(side="left")
-        tk.Label(
-            title_row, text="Spelling & grammar fixed", font=("Segoe UI Semibold", self._fs(11)),
-            fg=POPUP_TEXT, bg=POPUP_BG,
-        ).pack(side="left", padx=(S(6), S(0)))
-
-        tk.Label(
-            body, text="Now shorten the whole prompt with the local AI, then review it before applying.",
-            font=("Segoe UI", self._fs(9)), bg=POPUP_BG, fg=POPUP_SUBTEXT, anchor="w",
-            wraplength=POPUP_WIDTH - S(32), justify="left",
-        ).pack(fill="x", padx=S(16), pady=(S(0), S(12)))
-
-        footer = tk.Frame(body, bg=POPUP_BG)
-        footer.pack(fill="x", padx=S(16), pady=(S(0), S(13)))
-        self._muted_button(footer, "Done", self.dismiss).pack(side="right")
-        if enough_text:
-            self._primary_button(footer, "Compress with AI", on_compress).pack(side="right", padx=(S(0), S(8)))
-        else:
-            tk.Label(
-                footer, text="nothing to compress", font=("Segoe UI", self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            ).pack(side="right", padx=(S(0), S(8)))
-        self._finalize(win, x, y)
-
-    def show_compress_result(self, x, y, before_text, after_text, on_apply):
-        """Real ask 2026-07-20: the AI-compressed prompt must NOT auto-paste
-        into the chat, it should show here first, previewed, with Apply /
-        Dismiss, so the compression is reviewable, not instant. Apply pastes
-        it; Dismiss leaves whatever's already in the box (the rules-cleaned
-        text from step one, or the original)."""
-        # Real ask 2026-07-21: same in-place behaviour as step one. If the
-        # card is still open with a step-two slot, the result replaces that
-        # slot rather than the whole window, so the flow never jumps.
-        if self._swap_step2(lambda parent: self._render_compress_result(
-                parent, before_text, after_text, on_apply, separator=True)):
-            return
-        win = self._new_window(x, y)
-        self._render_compress_result(self._body, before_text, after_text, on_apply,
-                                     separator=False)
-        self._footer_bar(self._body)
-        self._finalize(win, x, y)
-
-    def _render_compress_result(self, body, before_text, after_text, on_apply, separator):
-        before = estimate_tokens(before_text)
-        after = estimate_tokens(after_text)
-        saved = before - after
-
-        pct = round((saved / before) * 100) if before else 0
-        if separator:
-            tk.Frame(body, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-        # Shorter title here than in the step list: the savings pill sits in
-        # the same row and the long form got clipped (caught in a render check).
-        action = self._step_header(
-            body, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
-            "Compare both sides. Apply only if nothing important was cut.",
-        )
-        if saved > 0:
-            # Green is our reserved "savings" colour (matches the mockup),
-            # not the violet accent.
-            tk.Label(
-                action, text=f"↓ {saved} tokens · {pct}% shorter", font=("Segoe UI Semibold", self._fs(9)),
-                fg=ACCENT_GREEN, bg=POPUP_BG,
-            ).pack()
-
-        # Side-by-side Original vs Optimized, per the 2026-07-21 mockup.
-        cols = tk.Frame(body, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER,
-                        highlightthickness=1)
-        cols.pack(fill="x", padx=S(18), pady=(S(10), S(0)))
-        half = (POPUP_WIDTH - S(40)) // 2
-
-        def column(parent, heading, words, tokens, content, side):
-            col = tk.Frame(parent, bg=POPUP_CARD_BG, width=half)
-            col.pack(side=side, fill="both", expand=True, padx=S(12), pady=S(10))
-            tk.Label(
-                col, text=heading, font=("Segoe UI Semibold", self._fs(9)), fg=POPUP_TEXT,
-                bg=POPUP_CARD_BG, anchor="w",
-            ).pack(fill="x")
-            tk.Label(
-                col, text=f"{words} words • {tokens} tokens", font=("Segoe UI", self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_CARD_BG, anchor="w",
-            ).pack(fill="x", pady=(S(1), S(6)))
-
-            # Real ask 2026-07-24 (Antonio, after pasting a long redundant test
-            # prompt): a long "Original" side just grew this Label (and the
-            # whole card, since _finalize sizes off winfo_reqheight()) taller
-            # with no ceiling, until it ran off-screen. CAP_H mirrors
-            # _build_fixlist's own cap (3 rows * ROW_H) on purpose -- same
-            # scrollable-area feel in both places, not two different behaviors
-            # in one card. Shrinks to fit short text exactly like the fixes
-            # list does; the canvas+scrollbar only gets built past the cap.
-            CAP_H = S(58) * 3
-            SB_W = S(8)
-            wrap_w = half - S(24) - SB_W - S(4)
-            holder = tk.Frame(col, bg=POPUP_CARD_BG)
-            holder.pack(fill="x")
-
-            probe = tk.Label(holder, text=content, font=("Segoe UI", self._fs(9)), fg=POPUP_TEXT,
-                             bg=POPUP_CARD_BG, anchor="nw", justify="left", wraplength=wrap_w)
-            probe.pack()
-            probe.update_idletasks()
-            natural_h = probe.winfo_reqheight()
-            probe.destroy()
-
-            if natural_h <= CAP_H:
-                tk.Label(
-                    holder, text=content, font=("Segoe UI", self._fs(9)), fg=POPUP_TEXT, bg=POPUP_CARD_BG,
-                    anchor="nw", justify="left", wraplength=half - S(24),
-                ).pack(fill="x")
-                return
-
-            h0 = CAP_H
-            # width=wrap_w is required here (unlike _build_fixlist's canvas,
-            # which has no side-by-side sibling to protect): a canvas with no
-            # explicit width requests whatever its embedded window's natural
-            # size is on the FIRST layout pass, before any <Configure> event
-            # has fired to apply wraplength-constrained sizing. Left unset,
-            # that first-pass width can exceed `half` and starve the sibling
-            # "Optimized" column of the space it needs, collapsing the
-            # two-column layout to one (real bug, caught live 2026-07-24).
-            canvas = tk.Canvas(holder, bg=POPUP_CARD_BG, highlightthickness=0, bd=0,
-                               height=h0, width=wrap_w)
-            sb = tk.Canvas(holder, width=SB_W, height=h0, bg=POPUP_CARD_BG,
-                           highlightthickness=0, bd=0)
-
-            def paint(first, last):
-                sb.delete("thumb")
-                try:
-                    first, last = float(first), float(last)
-                except Exception:
-                    return
-                if first <= 0.0 and last >= 1.0:
-                    return
-                track = int(canvas.cget("height")) or h0
-                r = (SB_W - S(2)) / 2
-                pad = S(2)
-                usable = track - 2 * pad
-                y0 = pad + first * usable
-                y1 = pad + last * usable
-                if y1 - y0 < 2 * r + S(10):
-                    y1 = y0 + 2 * r + S(10)
-                cx = SB_W / 2
-                sb.create_line(cx, y0 + r, cx, y1 - r, fill=ACCENT_VIOLET,
-                               width=SB_W - S(2), capstyle="round", tags="thumb")
-
-            canvas.configure(yscrollcommand=paint)
-            inner = tk.Frame(canvas, bg=POPUP_CARD_BG)
-            cw = canvas.create_window((0, 0), window=inner, anchor="nw")
-            tk.Label(
-                inner, text=content, font=("Segoe UI", self._fs(9)), fg=POPUP_TEXT, bg=POPUP_CARD_BG,
-                anchor="nw", justify="left", wraplength=wrap_w,
-            ).pack(fill="x")
-            inner.bind("<Configure>", lambda _e: (
-                canvas.configure(scrollregion=canvas.bbox("all")), paint(*canvas.yview())))
-            canvas.bind("<Configure>", lambda e: (
-                canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())))
-            sb.bind("<Configure>", lambda _e: paint(*canvas.yview()))
-            sb.pack(side="right", padx=(S(4), 0))
-            canvas.pack(side="left", fill="x", expand=True)
-            sb.after(60, lambda: paint(*canvas.yview()))
-
-            def sb_jump(e):
-                frac = max(0.0, min(1.0, e.y / max(int(canvas.cget("height")), 1)))
-                canvas.yview_moveto(frac)
-            sb.bind("<Button-1>", sb_jump)
-            sb.bind("<B1-Motion>", sb_jump)
-
-            def wheel(e):
-                canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
-            canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", wheel))
-            canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
-
-        column(cols, "Original", len(before_text.split()), before, before_text.strip(), "left")
-        tk.Frame(cols, bg=POPUP_BORDER, width=S(1)).pack(side="left", fill="y", pady=S(10))
-        column(cols, "Optimized", len(after_text.split()), after, after_text.strip(), "left")
-
-        footer = tk.Frame(body, bg=POPUP_BG)
-        footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-        self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
-        self._busy_button(footer, "Apply", on_apply, "Applying...").pack(side="right", padx=(S(0), S(8)))
+    review_card.apply_palette()
 
 
 # Real ask 2026-07-21: "the settings menu is not showing the same UI layout
@@ -9902,7 +8317,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # spell-check, 12ms on a clean prompt, so running it on short
             # text costs nothing worth protecting.
             is_long_enough = len(text.strip()) >= MIN_TEXT_LENGTH_TO_ANALYZE
-            analysis = suggestion_engine.analyze(text)
+            analysis = suggestion_engine.analyze_in_its_own_language(text)
             suggestion_count = len(analysis["suggestions"]) if analysis else 0
 
             # Real bug found 2026-07-21: locked_badge_rect used to be
@@ -10816,7 +9231,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     real_text = read_text_via_clipboard(hwnd, expected_fragment=get_typed_buffer())
                     if real_text and real_text.strip():
                         base_text = real_text
-                        base_analysis = suggestion_engine.analyze(real_text)
+                        base_analysis = suggestion_engine.analyze_in_its_own_language(real_text)
                         set_typed_buffer(real_text)
                         _buffer_untrusted[0] = False  # we have ground truth now
                         source = "clipboard"
@@ -10833,6 +9248,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 log(
                     f"open_suggestions: source={source} text_len={len(base_text)} "
                     f"suggestions={len(kinds)} kinds={kinds} "
+                    f"language={language.detect(base_text)} "
                     f"spell_ok={winspell_available()}"
                 )
 
