@@ -106,6 +106,12 @@ def _libs():
             x11.XSetErrorHandler.restype = ctypes.c_void_p
             x11.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
             x11.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            x11.XQueryTree.argtypes = [
+                ctypes.c_void_p, ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)),
+                ctypes.POINTER(ctypes.c_uint)]
+            x11.XFree.argtypes = [ctypes.c_void_p]
             ext.XShapeQueryExtension.argtypes = [
                 ctypes.c_void_p, ctypes.POINTER(ctypes.c_int),
                 ctypes.POINTER(ctypes.c_int)]
@@ -151,6 +157,38 @@ def _window_id(win):
     except Exception:
         outer = 0
     return outer or inner
+
+
+def _outermost(x11, display, window_id):
+    """The window actually on screen, walking up from Tk's inner one.
+
+    Tk puts a wrapper around a toplevel and does not admit to it: winfo_id
+    is the inner window and wm_frame answers with the same id on X11, so
+    neither names the thing a user sees. Measured on the runner 2026-12-01,
+    after shaping what those two reported: the mark came out correctly cut,
+    and behind it sat a 38x38 square of Tk's default grey, which is the
+    wrapper painting its own background around a shaped child.
+
+    So the question is asked of X instead of of Tk: climb parents until the
+    next one up is the root, and cut that. A window's bounding shape clips
+    its children, so cutting the outermost cuts everything inside it.
+    """
+    root = ctypes.c_ulong(0)
+    parent = ctypes.c_ulong(0)
+    children = ctypes.POINTER(ctypes.c_ulong)()
+    count = ctypes.c_uint(0)
+    current = window_id
+    for _ in range(8):                  # a desktop is not nested this deep
+        if not x11.XQueryTree(display, current, ctypes.byref(root),
+                              ctypes.byref(parent), ctypes.byref(children),
+                              ctypes.byref(count)):
+            return current
+        if children:
+            x11.XFree(children)
+        if not parent.value or parent.value == root.value:
+            return current
+        current = parent.value
+    return current
 
 
 def _bitmap_from_alpha(image, threshold=128):
@@ -210,8 +248,11 @@ def cut_to_shape(win, image):
                                                width, height, 1, 0, 1)
         if not mask:
             return False
-        # ShapeBounding = 0, ShapeSet = 0.
-        ext.XShapeCombineMask(display, window_id, 0, 0, 0, mask, 0)
+        # ShapeBounding = 0, ShapeSet = 0. On the outermost window, because
+        # a shape on an inner one is cut correctly and hidden behind the
+        # wrapper's own background: see _outermost.
+        ext.XShapeCombineMask(display, _outermost(x11, display, window_id),
+                              0, 0, 0, mask, 0)
         # Synchronous on purpose. An asynchronous protocol error surfaces
         # later, in the middle of something else, and the caller would have
         # been told the badge was shaped when it was not.

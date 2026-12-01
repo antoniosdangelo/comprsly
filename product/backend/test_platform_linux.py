@@ -207,6 +207,39 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         self.assertEqual(1, len(shaped))
         self.assertEqual(0x555, shaped[0][1][1])
 
+    def tree(self, parents):
+        """Make XQueryTree answer a chain: {child: parent}, root is 0x1."""
+        test = self
+
+        def query(_display, window, root_p, parent_p, children_p, count_p):
+            root_p._obj.value = 0x1
+            parent_p._obj.value = parents.get(window, 0x1)
+            count_p._obj.value = 0
+            test.calls.append(("XQueryTree", (window,)))
+            return 1
+        window._SHAPE[0].XQueryTree = query
+
+    def test_it_climbs_to_the_window_that_is_really_on_screen(self):
+        """Tk wraps a toplevel and neither winfo_id nor wm_frame admits it.
+        Measured on the runner: the inner window was cut correctly and a
+        38x38 square of Tk's default grey sat behind it, which is the
+        wrapper painting its own background around a shaped child."""
+        self.tree({0x555: 0xaaa})          # inner -> wrapper -> root
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
+        self.assertEqual(0xaaa, self.made("XShapeCombineMask")[0][1][1])
+
+    def test_a_window_already_on_the_root_is_cut_as_it_is(self):
+        self.tree({})                      # its parent is the root already
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
+        self.assertEqual(0x555, self.made("XShapeCombineMask")[0][1][1])
+
+    def test_a_chain_that_never_ends_does_not_hang(self):
+        """A broken server, or a loop. Better a square badge than a frozen
+        application."""
+        self.tree({0x555: 0x556, 0x556: 0x555})
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
+        self.assertLessEqual(len(self.made("XQueryTree")), 8)
+
     def test_it_cuts_the_wrapper_and_not_the_window_inside_it(self):
         """Tk wraps every toplevel in a window of its own and winfo_id is
         the inner one. Cutting the inner window is accepted by X, reports
