@@ -1,0 +1,71 @@
+name: Linux probe
+# Asks whether Comprsly can work on Linux at all, before anyone builds it.
+#
+# There is no Linux product code. This runs one script that answers two
+# questions on a real Ubuntu machine: can we read the focused text box and
+# its position through AT-SPI, and can we put our own window where we want
+# it. If either answer is no, the rest of the Linux work does not start.
+#
+# It deliberately does NOT answer the Wayland question. A runner has no GNOME
+# session, so everything here is X11 under Xvfb, and on Wayland a client
+# cannot place its own window at screen coordinates in any case: that is a
+# design decision of the protocol, taken partly because a borderless window
+# positioned over a password prompt is an attack, which is a fair description
+# of the badge. So Linux support means X11 sessions, and this measures that.
+#
+# It runs on a push of its own branch and nothing else. Not on every push,
+# because the answer does not change when somebody edits the Windows app, and
+# not by hand either: GitHub only offers a workflow_dispatch button once the
+# file is on the default branch, and this file has no business on main. Naming
+# the branch here means pushing it is the whole ceremony, and deleting the
+# branch takes the trigger with it.
+on:
+  push:
+    branches: [frontend/linux-probe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    # A probe that hangs waiting for a window that never opens would
+    # otherwise sit there for six hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The system python, not actions/setup-python: python3-gi is a
+      # distribution package and a pip environment cannot see it.
+      - name: Install the accessibility stack
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core gir1.2-atspi-2.0 \
+            python3-gi gir1.2-gtk-3.0 python3-tk python3-pil \
+            xvfb dbus-x11 x11-utils imagemagick openbox
+          python3 -c "import gi; print('python3-gi ok')"
+
+      - name: Ask the two questions
+        run: |
+          mkdir -p probe-out
+          # openbox because some toolkits do not publish their accessibility
+          # tree until a window manager has mapped the window, and a false
+          # negative here would cost a whole round to explain.
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" \
+            dbus-run-session -- bash -c '
+              gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
+              openbox &
+              sleep 2
+              export GTK_MODULES=gail:atk-bridge
+              export QT_ACCESSIBILITY=1
+              /usr/bin/python3 product/tools/linux_probe.py --out probe-out
+            '
+
+      - name: Keep what it measured
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-probe
+          path: probe-out/
