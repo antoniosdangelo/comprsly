@@ -1,12 +1,10 @@
 name: Build
 
-# Safety: only ever runs on pushes/tags YOU make, or a manual click.
-# Deliberately no `pull_request` / `pull_request_target` trigger — a public
-# repo means anyone can open a PR, and either of those triggers would let a
-# stranger's fork run code in this workflow with access to repo secrets
-# (eventually the SignPath signing token). Build-and-test-only workflows for
-# external PRs, if ever added, must live in a separate workflow file with no
-# secrets access.
+# Safety: never `pull_request_target`. That trigger runs a stranger's fork
+# with this repo's secrets, and this is a public repo. Plain `pull_request`,
+# used below, gives a fork's run no secrets and a read only token, so it can
+# build but not publish or sign. Keep it that way: once a signing token
+# exists, its step must stay off pull requests (gate it like publish is).
 on:
   push:
     branches: [main]
