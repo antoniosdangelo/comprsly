@@ -248,7 +248,20 @@ def classify_mark(out, box, count):
                   "picture badge_art draws" % off)
 
 
-def classify_card(share, anywhere=None, floor=40.0):
+# How much of the card's own rectangle has to change before the card is
+# really there. Far lower than the badge's floor, and for a reason worth
+# writing down: the badge is a solid mark that fills its rectangle, while the
+# card is mostly pale background drawn over a mostly pale text box, so most
+# of its pixels are the same colour as what they replaced. Only its text,
+# borders and buttons differ.
+#
+# Measured: 30.1% for a card that was photographed, read and clicked, and
+# 0.0% for nothing at all. The Mac's card measures 3.2% over a TextEdit
+# window, which is why a floor near the badge's would be wrong on both.
+CARD_IS_DRAWN = 5.0
+
+
+def classify_card(share, anywhere=None, floor=CARD_IS_DRAWN):
     """Is the card really on screen, or did only the app think so.
 
     `anywhere` is how much of the WHOLE screen changed, and it separates two
