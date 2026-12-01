@@ -24,7 +24,7 @@ import os
 import tkinter as tk
 
 import badge_art
-from engine.geometry import _pane_bottom_row, dock_right
+from engine.geometry import BADGE_MIN_SIZE, badge_in_box
 from platform_linux import window
 
 try:
@@ -42,14 +42,13 @@ BADGE_HEAT_MAX = 6
 def badge_rect(text_box, size=BADGE_SIZE, inset=BADGE_INSET):
     """Where the badge goes for a text box at (left, top, right, bottom).
 
-    The bottom row of the box, docked right. Antonio asked for that rule by
-    name on 2026-11-25 after the badge was reported three times for moving
-    around while he typed, and both halves of it are the shared engine's, so
-    this is the same answer Windows and macOS give for the same rectangle.
+    The bottom right corner. Antonio asked for that rule by name on
+    2026-11-25 after the badge was reported three times for moving around
+    while he typed. Shrunk and centred when the box is too short to hold it.
+    The arithmetic is the shared engine's badge_in_box, so this is the same
+    answer macOS gives for the same rectangle.
     """
-    left, _top, right, bottom = text_box
-    row = _pane_bottom_row(left, right, bottom, size)
-    return dock_right(row, size, inset)
+    return badge_in_box(text_box, size, inset, BADGE_MIN_SIZE)
 
 
 def heat_color(count):

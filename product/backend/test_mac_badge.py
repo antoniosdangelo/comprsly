@@ -13,7 +13,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from engine.geometry import _SimpleRect, _pane_bottom_row, dock_right
+from engine.geometry import badge_in_box
 
 
 def box(left, top, right, bottom):
@@ -26,8 +26,7 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
     the pane does not move; the caret's line does."""
 
     def test_it_sits_inside_the_box_at_the_bottom_right(self):
-        row = _pane_bottom_row(100, 500, 400, 38)
-        rect = dock_right(row, 38, 11)
+        rect = badge_in_box(box(100, 0, 500, 400), 38, 11)
         self.assertEqual((451, 351, 489, 389),
                           (rect.left, rect.top, rect.right, rect.bottom))
 
@@ -38,26 +37,84 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
         overlapping the window frame below it, and the lopsided margin shows
         even where it does not overlap anything."""
         box_right, box_bottom, inset = 500, 400, 11
-        rect = dock_right(_pane_bottom_row(100, box_right, box_bottom, 38),
-                          38, inset)
+        rect = badge_in_box(box(100, 0, box_right, box_bottom), 38, inset)
         self.assertEqual(inset, box_right - rect.right)
         self.assertEqual(inset, box_bottom - rect.bottom)
 
     def test_it_is_square(self):
-        rect = dock_right(_pane_bottom_row(0, 300, 200, 38), 38, 11)
-        self.assertEqual(rect.right - rect.left, rect.bottom - rect.top)
+        for height in (200, 49, 34):
+            rect = badge_in_box(box(0, 0, 300, height), 38, 11)
+            self.assertEqual(rect.right - rect.left, rect.bottom - rect.top,
+                             height)
 
     def test_the_inset_is_measured_from_the_right_edge(self):
-        row = _SimpleRect(0, 0, 500, 40)
-        self.assertEqual(500, dock_right(row, 40, 0).right)
-        self.assertEqual(490, dock_right(row, 40, 10).right)
+        self.assertEqual(500, badge_in_box(box(0, 0, 500, 400), 40, 0).right)
+        self.assertEqual(490, badge_in_box(box(0, 0, 500, 400), 40, 10).right)
 
     def test_a_box_narrower_than_the_badge_still_gets_an_answer(self):
         """A one line search field is narrower than the badge is wide. It must
         produce a rectangle rather than raise; placing it well is a question
         for a Mac, placing it at all is this function's job."""
-        rect = dock_right(_pane_bottom_row(0, 20, 30, 38), 38, 11)
-        self.assertEqual(38, rect.right - rect.left)
+        rect = badge_in_box(box(0, 0, 20, 30), 38, 11)
+        self.assertEqual(rect.right - rect.left, rect.bottom - rect.top)
+        self.assertGreater(rect.right - rect.left, 0)
+
+    def test_a_one_line_field_holds_the_whole_badge(self):
+        """The audit's finding, 2026-12-01. A 38 point badge with an 11
+        point gap needs a 60 point box; a search field is about 34 and a URL
+        bar about 28. The old rule stuck the badge 15 and 21 points out of
+        the top, and the bottom gap added that morning made both 11 worse.
+        Every height here has to keep the badge inside the box."""
+        for height in (60, 59, 49, 40, 34, 28, 20, 14):
+            top, bottom = 100, 100 + height
+            rect = badge_in_box(box(0, top, 600, bottom), 38, 11)
+            self.assertGreaterEqual(rect.top, top, "%d tall: pokes out of "
+                                    "the top" % height)
+            self.assertLessEqual(rect.bottom, bottom, "%d tall: pokes out of "
+                                 "the bottom" % height)
+
+    def test_it_does_not_jump_where_the_two_rules_meet(self):
+        """A box growing as you type crosses from the short rule to the
+        corner rule. The badge must move a point, not leap."""
+        corner = badge_in_box(box(0, 100, 600, 160), 38, 11)
+        centred = badge_in_box(box(0, 100, 600, 159), 38, 11)
+        self.assertLessEqual(abs(corner.top - centred.top), 1)
+        self.assertEqual(corner.right - corner.left,
+                         centred.right - centred.left)
+
+    def test_it_never_shrinks_below_the_floor(self):
+        rect = badge_in_box(box(0, 0, 600, 8), 38, 11, min_size=13)
+        self.assertEqual(13, rect.right - rect.left)
+
+
+class TheMacWindowIsTheSizeTheBoxAllows(unittest.TestCase):
+    """MacBadge.show used to choose a size, ask for a rectangle, and build
+    the window at the size it chose. Once badge_rect shrinks a badge to fit
+    a one line field, that builds a 38 point window on a 30 point rectangle
+    and the badge sticks out of the box it was shrunk to fit. Caught by
+    reading show() before the shrink shipped, not after.
+
+    Read as source rather than run, like the rest of this file: building
+    the badge needs a window server, and a Tk root on the macOS runner ends
+    the process rather than raising.
+    """
+
+    def show_source(self):
+        path = os.path.join(HERE, "mac_badge.py")
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read(), filename=path)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == "show":
+                return ast.unparse(node)
+        self.fail("MacBadge.show is gone")
+
+    def test_the_size_comes_from_the_rectangle_after_it_is_placed(self):
+        source = self.show_source()
+        placed = source.index("badge_rect(")
+        sized = source.index("size = rect.right - rect.left")
+        built = source.index("self._build(size")
+        self.assertLess(placed, sized)
+        self.assertLess(sized, built)
 
 
 class TheMacBadgeAsksTheSharedGeometry(unittest.TestCase):
@@ -68,9 +125,9 @@ class TheMacBadgeAsksTheSharedGeometry(unittest.TestCase):
         import mac_badge
         text_box = box(79, 156, 665, 538)
         rect = mac_badge.badge_rect(text_box)
-        expected = dock_right(
-            _pane_bottom_row(79, 665, 538, mac_badge.BADGE_SIZE),
-            mac_badge.BADGE_SIZE, mac_badge.BADGE_INSET)
+        expected = badge_in_box(text_box, mac_badge.BADGE_SIZE,
+                                mac_badge.BADGE_INSET,
+                                mac_badge.BADGE_MIN_SIZE)
         self.assertEqual((expected.left, expected.top, expected.right, expected.bottom),
                           (rect.left, rect.top, rect.right, rect.bottom))
 

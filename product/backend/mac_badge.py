@@ -41,7 +41,7 @@ import os
 import tkinter as tk
 
 import badge_art
-from engine.geometry import _pane_bottom_row, dock_right
+from engine.geometry import badge_in_box
 from platform_mac import window
 
 try:
@@ -60,14 +60,14 @@ BADGE_HEAT_MAX = 6         # count at which the heat ring is fully red
 def badge_rect(text_box, size=BADGE_SIZE, inset=BADGE_INSET):
     """Where the badge goes for a text box at (left, top, right, bottom).
 
-    The bottom row of the box, docked right, which is the rule Antonio asked
-    for by name on 2026-11-25 after the badge was reported three times for
-    moving around while he typed. Both halves are the shared engine's, so
-    this is the same answer Windows gives for the same rectangle.
+    The bottom right corner, which is the rule Antonio asked for by name on
+    2026-11-25 after the badge was reported three times for moving around
+    while he typed, shrunk and centred when the box is too short to hold it.
+    The arithmetic is the shared engine's badge_in_box, so the Mac and Linux
+    give the same answer for the same rectangle. Windows places its badge
+    with its own per site rules in main.py and does not call this.
     """
-    left, _top, right, bottom = text_box
-    row = _pane_bottom_row(left, right, bottom, size)
-    return dock_right(row, size, inset)
+    return badge_in_box(text_box, size, inset, BADGE_MIN_SIZE)
 
 
 def heat_color(count):
@@ -181,6 +181,12 @@ class MacBadge:
         size = BADGE_SIZE if line_h is None else max(BADGE_MIN_SIZE,
                                                      min(int(line_h), BADGE_SIZE))
         rect = badge_rect(text_box, size=size)
+        # The size the box allows, not the size asked for: a one line field
+        # is too short for a full badge and badge_rect shrinks it. Building
+        # the window at the size asked for would put a 38 point window on a
+        # rectangle that is 30, and the badge would still stick out of the
+        # box it was shrunk to fit.
+        size = rect.right - rect.left
         if self.window is None or size != self._size:
             self._destroy()
             self._build(size, rect)
