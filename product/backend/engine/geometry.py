@@ -71,15 +71,28 @@ def _pane_bottom_row(left, right, pane_bottom, line_h):
 
 
 def dock_right(row, size, inset):
-    """A square badge at the right end of a row, `inset` in from its edge.
+    """A square badge in the right hand corner of a row, `inset` in from both
+    of the edges it touches.
 
     _pane_bottom_row says which row; this says where along it. They were one
     step inside main.py's _position_for, which is 200 lines of per-site
     special cases that only Windows has. A Mac needs the plain version of the
     same two sentences, and arithmetic belongs here rather than in a window.
+
+    BOTH edges, since 2026-12-01. It used to inset horizontally and not
+    vertically, so the badge was eleven pixels in from the right and flush
+    against the bottom. Antonio spotted it in a screenshot: a badge sitting
+    exactly on the bottom edge of a text box reads as overlapping the window
+    frame below it, and the lopsided margin is visible even when it does
+    not. The same number for both edges is also simply what a corner inset
+    means.
+
+    Windows is unaffected: main.py uses _pane_bottom_row and then does its
+    own horizontal placement, so it has never called this.
     """
     right = row.right - inset
-    return _SimpleRect(right - size, row.bottom - size, right, row.bottom)
+    bottom = row.bottom - inset
+    return _SimpleRect(right - size, bottom - size, right, bottom)
 
 
 def _heat_color(count, heat_max):

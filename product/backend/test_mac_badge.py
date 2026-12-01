@@ -28,8 +28,20 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
     def test_it_sits_inside_the_box_at_the_bottom_right(self):
         row = _pane_bottom_row(100, 500, 400, 38)
         rect = dock_right(row, 38, 11)
-        self.assertEqual((451, 362, 489, 400),
+        self.assertEqual((451, 351, 489, 389),
                           (rect.left, rect.top, rect.right, rect.bottom))
+
+    def test_the_inset_is_the_same_on_both_edges(self):
+        """It used to be eleven in from the right and flush against the
+        bottom. Antonio spotted it in a Linux screenshot on 2026-12-01: a
+        badge sitting exactly on the bottom edge of a text box reads as
+        overlapping the window frame below it, and the lopsided margin shows
+        even where it does not overlap anything."""
+        box_right, box_bottom, inset = 500, 400, 11
+        rect = dock_right(_pane_bottom_row(100, box_right, box_bottom, 38),
+                          38, inset)
+        self.assertEqual(inset, box_right - rect.right)
+        self.assertEqual(inset, box_bottom - rect.bottom)
 
     def test_it_is_square(self):
         rect = dock_right(_pane_bottom_row(0, 300, 200, 38), 38, 11)
