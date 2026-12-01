@@ -21,6 +21,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    # builds the Windows installer
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: product/build
@@ -80,6 +82,8 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # a download and an upload
+    timeout-minutes: 10
     permissions:
       contents: write
     env:

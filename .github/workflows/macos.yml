@@ -24,6 +24,8 @@ permissions:
 jobs:
   test:
     runs-on: macos-latest
+    # 0.3 min when it works
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,6 +54,9 @@ jobs:
 
   build:
     runs-on: macos-latest
+    # 0.8 min when it does not sign. Signing and notarising is slower, and
+    # notarytool waits on Apple's service, so this one is generous.
+    timeout-minutes: 30
     needs: test
     # The signing gate lives here, not in the steps below, because a step
     # `if` can read the env context but NOT the secrets context. Referencing
@@ -163,6 +168,10 @@ jobs:
   # hand from the Actions tab without pushing anything.
   smoke:
     runs-on: macos-latest
+    # 1.7 min when it works. The attempt that hangs sits at 20 to 27
+    # minutes and is then cancelled with no failing step, which reads as a
+    # mystery rather than as a timeout. This is what makes it say so.
+    timeout-minutes: 15
     needs: build
     strategy:
       fail-fast: false
@@ -217,6 +226,8 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # a download and an upload
+    timeout-minutes: 10
     permissions:
       contents: write
     env:
