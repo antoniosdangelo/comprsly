@@ -73,3 +73,24 @@ jobs:
             product/build/dist/
             product/build/installer-output/ComprslySetup.exe
           retention-days: 14
+
+  # Merge to main = live: the newest build replaces the file behind a fixed
+  # download link (comprsly.com points at it). Never on pull requests.
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: comprsly-build-${{ github.sha }}
+          path: out
+      - name: Publish to the fixed download link
+        run: |
+          gh release view windows >/dev/null 2>&1 || gh release create windows --title "Comprsly for Windows (direct download)" --notes "Newest Windows installer from main. Not signed yet, so Windows may show a SmartScreen warning: click More info, then Run anyway. The Microsoft Store version is signed." --prerelease --target main
+          gh release upload windows out/installer-output/ComprslySetup.exe --clobber

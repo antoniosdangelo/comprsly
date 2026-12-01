@@ -210,3 +210,24 @@ jobs:
           # The verdict table is everything above the first section rule.
           sed -n '1,/^===/p' "$RUNNER_TEMP/smoke/smoke-report.txt"             | sed '$d' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  # Merge to main = live: the newest build replaces the file behind a fixed
+  # download link (comprsly.com points at it). Never on pull requests.
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Comprsly-mac
+          path: out
+      - name: Publish to the fixed download link
+        run: |
+          gh release view mac >/dev/null 2>&1 || gh release create mac --title "Comprsly for Mac (beta)" --notes "Newest Mac build from main. Apple silicon. Not signed by Apple yet: see comprsly.com for how to open it the first time." --prerelease --target main
+          gh release upload mac out/Comprsly-mac.tar.gz --clobber
