@@ -156,7 +156,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut (right-click it →
     GroupDescription: "Shortcuts:"
 
 [Files]
-Source: "dist\Comprsly.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The whole app folder, not a single exe, since 2026-12-01 (see Comprsly.spec).
+; A single exe unpacked itself into %TEMP% every time it started, and a Temp
+; cleanup deleted part of that folder while Comprsly was running. Installed as
+; a folder it runs from {app}, which no cleaner touches. Comprsly.exe stays at
+; {app}\Comprsly.exe, so the Run key, the shortcuts, the taskkill calls and the
+; Store package's ExecutableName all keep pointing at the same file.
+Source: "dist\Comprsly\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Licences and notices travel with the app, which is what Apache 2.0 and the
 ; LGPL both ask for. Also reachable after install, not only during it.
 Source: "..\ACKNOWLEDGEMENTS.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -172,6 +178,10 @@ Source: "{#ModelSourceDir}\*"; DestDir: "{app}\model\qwen2.5-1.5b-instruct-int4-
 #endif
 
 [InstallDelete]
+; The previous version's Python and DLLs, so an upgrade never runs with one
+; version's files mixed into another's. ignoreversion replaces the files a
+; new build still has, but would leave behind any it no longer ships.
+Type: filesandordirs; Name: "{app}\_internal"
 ; Clear out the pre-rename binary and its Startup shortcut so an upgrade
 ; doesn't leave a second, older copy of the app launching itself on login.
 Type: files; Name: "{app}\TokenSaver.exe"

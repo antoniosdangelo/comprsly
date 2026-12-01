@@ -11,6 +11,11 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # Also on pull requests, since 2026-12-01. Before that the Windows build ran
+  # only on a push to main, which meant the first build of any change to the
+  # build itself happened at the moment it was published to users. It builds
+  # here and stops: publish below only runs on a push to main.
+  pull_request:
   workflow_dispatch: {}
 
 # Least-privilege default token. Nothing in this workflow needs write access
@@ -41,8 +46,23 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      - name: Build Comprsly.exe (PyInstaller)
+      - name: Build Comprsly (PyInstaller, a folder rather than one exe)
         run: pyinstaller Comprsly.spec --noconfirm
+
+      # The bug this layout exists to end: a single exe unpacked itself into
+      # %TEMP% and a Temp cleanup deleted its Tcl folder while it ran, so the
+      # next window failed with "Tcl data directory ... not found". In the
+      # folder build that data is installed once and stays put, so its being
+      # there is the thing worth checking, not just that something built.
+      - name: The app and its Tcl data are in the folder that gets installed
+        shell: pwsh
+        run: |
+          $app = "dist\Comprsly"
+          foreach ($path in @("$app\Comprsly.exe", "$app\_internal\_tcl_data", "$app\_internal\_tk_data")) {
+            if (-not (Test-Path $path)) { throw "missing from the folder build: $path" }
+            Write-Host "present: $path"
+          }
+          if (Test-Path "dist\Comprsly.exe") { throw "a single exe was built as well as the folder" }
 
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress

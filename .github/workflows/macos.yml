@@ -157,10 +157,16 @@ jobs:
   # Screen Recording, so there is nothing here that should legitimately be
   # refused, and a run that goes quiet is the thing worth catching.
   #
-  # THREE TIMES, because the thing being proven is that the Mac app behaves,
-  # and a UI driven across process boundaries fails intermittently or not at
-  # all. One green run proves less than three. fail-fast is off so a flaky
-  # attempt does not hide the other two, and each uploads its own report.
+  # ONCE, since 2026-12-01, Antonio's call. It ran three times, on the
+  # reasoning that a UI driven across process boundaries fails intermittently
+  # and one green run proves less than three. What it cost in practice was
+  # GitHub's Mac capacity: three smoke jobs plus a test and a build is five
+  # Macs per pull request, from a pool GitHub itself reports as "capacity
+  # constrained", and an attempt that waited twenty minutes and was then
+  # cancelled with "The job was not acquired by Runner" read as a failure on
+  # every branch, main included. A flaky result is now a rerun rather than a
+  # vote. The matrix stays, at one entry, so the job and artifact names do not
+  # change and a second attempt is a one character edit if it is ever wanted.
   #
   # Runs on pull requests too, which is what Antonio asked for: the point is
   # to see the Mac behave before a branch is merged, and a skipped job shows
@@ -176,7 +182,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1, 2, 3]
+        attempt: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -228,11 +234,10 @@ jobs:
   # draw its badge or apply a fix would still have gone to users: the smoke
   # is the only thing in here that opens the app and watches it work.
   #
-  # The cost, stated plainly: the smoke runs three times and `needs` waits
-  # for all three, so one attempt that GitHub cancels for lack of a Mac
-  # (which it reports as "The job was not acquired by Runner") holds the
-  # release back. That is the safe way round, a late download rather than a
-  # broken one, and it goes away if the smoke is cut to a single attempt.
+  # The cost, stated plainly: if GitHub cancels the smoke for lack of a Mac
+  # (which it reports as "The job was not acquired by Runner"), the release
+  # waits for a rerun instead of going out. That is the safe way round, a
+  # late download rather than a broken one.
   publish:
     needs: [build, smoke]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

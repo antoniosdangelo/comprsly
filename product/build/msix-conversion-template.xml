@@ -11,11 +11,11 @@
     </Settings>
 
     <SaveLocation
-        PackagePath="C:\Dev\Claude Code\Projects\Comprsly\desktop\installer-output\ComprslyStore.msix"
-        TemplatePath="C:\Dev\Claude Code\Projects\Comprsly\desktop\msix-conversion-template-generated.xml" />
+        PackagePath="C:\Dev\Claude Code\Projects\Comprsly\comprsly\product\build\installer-output\ComprslyStore.msix"
+        TemplatePath="C:\Dev\Claude Code\Projects\Comprsly\comprsly\product\build\msix-conversion-template-generated.xml" />
 
     <Installer
-        Path="C:\Dev\Claude Code\Projects\Comprsly\desktop\installer-output\ComprslySetup.exe"
+        Path="C:\Dev\Claude Code\Projects\Comprsly\comprsly\product\build\installer-output\ComprslySetup.exe"
         Arguments="/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
         InstallLocation="C:\Users\anton\AppData\Local\Comprsly" />
 
