@@ -72,7 +72,9 @@ class AShortBoxHoldsTheWholeBadge(unittest.TestCase):
                                  "%d tall: out of the bottom" % height)
 
     def test_it_keeps_the_same_margin_the_mac_and_linux_do(self):
-        rect = box(100, 44)
+        # Relative to the badge, which is 58 on a laptop and about 38 on a
+        # monitor (CI's runner): a fixed 44 is only short on one of them.
+        rect = box(100, FULL - 14)
         size, _x, y = place(rect)
         self.assertEqual(SHORT_BOX_MARGIN, y - rect.top)
         self.assertEqual(SHORT_BOX_MARGIN, rect.bottom - (y + size))
