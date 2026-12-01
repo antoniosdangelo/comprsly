@@ -149,3 +149,112 @@ class WhichSessionThisIs(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheShapeCallWithAFakeXServer(unittest.TestCase):
+    """The part that killed the app, exercised where there is no X at all.
+
+    The first Linux run died twice over: the smoke job got BadWindow from
+    the SHAPE request and the test job segfaulted. Both were in this one
+    function, and every test above passed, because on a machine with no X
+    the function returns at its first line and nothing underneath it is
+    ever run. So the library gets faked and the logic gets tested.
+    """
+
+    class FakeLib(object):
+        def __init__(self, parent, name):
+            self.parent, self.name = parent, name
+
+        def __getattr__(self, call):
+            def record(*args):
+                self.parent.calls.append((call, args))
+                return self.parent.answers.get(call, 1)
+            return record
+
+    def setUp(self):
+        self.calls = []
+        self.answers = {"XOpenDisplay": 0x7f00, "XSetErrorHandler": 0x1234,
+                        "XShapeQueryExtension": 1,
+                        "XCreatePixmapFromBitmapData": 0xabc}
+        self.was = window._SHAPE
+        window._SHAPE = (self.FakeLib(self, "x11"), self.FakeLib(self, "ext"))
+        self.addCleanup(setattr, window, "_SHAPE", self.was)
+        self.image = an_image(8, 8, [(x, y) for x in range(8) for y in range(8)])
+
+    def a_window(self, window_id=0x555):
+        test = self
+
+        class FakeTk(object):
+            def update_idletasks(self):
+                test.calls.append(("update_idletasks", ()))
+
+            def winfo_id(self):
+                return window_id
+        return FakeTk()
+
+    def made(self, name):
+        return [c for c in self.calls if c[0] == name]
+
+    def test_the_happy_path_shapes_the_window_tk_really_has(self):
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
+        shaped = self.made("XShapeCombineMask")
+        self.assertEqual(1, len(shaped))
+        self.assertEqual(0x555, shaped[0][1][1])
+
+    def test_tk_is_flushed_before_another_connection_asks(self):
+        """The BadWindow of 2026-12-01: Tk had made the window and not yet
+        told the server, so the second connection asked about a window that
+        did not exist there."""
+        window.cut_to_shape(self.a_window(), self.image)
+        order = [c[0] for c in self.calls]
+        self.assertLess(order.index("update_idletasks"),
+                        order.index("XShapeCombineMask"))
+
+    def test_a_window_tk_has_not_made_is_not_shaped(self):
+        self.assertFalse(window.cut_to_shape(self.a_window(0), self.image))
+        self.assertEqual([], self.made("XShapeCombineMask"))
+        self.assertEqual([], self.made("XOpenDisplay"))
+
+    def test_an_x_server_without_shape_is_not_an_error(self):
+        self.answers["XShapeQueryExtension"] = 0
+        self.assertFalse(window.cut_to_shape(self.a_window(), self.image))
+        self.assertEqual([], self.made("XCreatePixmapFromBitmapData"))
+        self.assertEqual(1, len(self.made("XCloseDisplay")))
+
+    def test_an_error_from_x_means_it_did_not_work(self):
+        """The handler records rather than exits, so the answer has to be
+        read back. Returning True here is how a square badge gets reported
+        as a round one."""
+        def explode(*_args):
+            window._errors.append(1)
+            return 1
+        window._SHAPE[0].XSync = explode
+        self.assertFalse(window.cut_to_shape(self.a_window(), self.image))
+
+    def test_an_error_from_a_previous_call_is_not_counted(self):
+        window._errors.append(1)
+        self.assertTrue(window.cut_to_shape(self.a_window(), self.image))
+
+    def test_the_pixmap_is_freed_and_the_display_closed(self):
+        window.cut_to_shape(self.a_window(), self.image)
+        self.assertEqual(1, len(self.made("XFreePixmap")))
+        self.assertEqual(1, len(self.made("XCloseDisplay")))
+
+    def test_tk_gets_its_error_handler_back(self):
+        """Process wide, and Tk's. Keeping it would mean Comprsly quietly
+        swallowing every X error in the application from then on."""
+        window.cut_to_shape(self.a_window(), self.image)
+        handlers = self.made("XSetErrorHandler")
+        self.assertEqual(2, len(handlers), "taken and not given back")
+        self.assertEqual(0x1234, handlers[1][1][0])
+
+    def test_the_display_is_closed_even_when_the_pixmap_fails(self):
+        self.answers["XCreatePixmapFromBitmapData"] = 0
+        self.assertFalse(window.cut_to_shape(self.a_window(), self.image))
+        self.assertEqual(1, len(self.made("XCloseDisplay")))
+        self.assertEqual([], self.made("XFreePixmap"))
+
+    def test_a_display_that_will_not_open_is_not_a_crash(self):
+        self.answers["XOpenDisplay"] = 0
+        self.assertFalse(window.cut_to_shape(self.a_window(), self.image))
+        self.assertEqual([], self.made("XSetErrorHandler"))

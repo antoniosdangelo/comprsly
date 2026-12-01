@@ -50,7 +50,28 @@ BADGE_WINDOW_TITLE = "Comprsly badge"
 # Windows colour key uses, so a square badge is at least the right colour.
 OPAQUE_BACKGROUND = "#0b0b0d"
 
-_SHAPE = None          # the loaded libXext, False once we know there is none
+_SHAPE = None          # the loaded libraries, False once we know there are none
+
+# Xlib's default error handler calls exit(). Not raises, not returns: exits.
+# So a protocol error in here takes Comprsly with it, which is what happened
+# on 2026-12-01: the badge asked to be cut to shape, X answered BadWindow,
+# and the app was gone before it could say where it had drawn anything. A
+# worse badge is acceptable, a dead app is not.
+#
+# So the shape work runs with our own handler installed, which records the
+# error instead of exiting, and puts the previous one back afterwards. The
+# handler is process wide and Tk installs its own, which is why it is
+# borrowed for as short a time as possible and always given back.
+_HANDLER = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+_errors = []
+
+
+def _record(_display, _event):
+    _errors.append(1)
+    return 0
+
+
+_SWALLOW = _HANDLER(_record)       # kept referenced, or ctypes frees it
 
 
 def _libs():
@@ -62,19 +83,57 @@ def _libs():
         try:
             x11 = ctypes.CDLL(ctypes.util.find_library("X11"))
             ext = ctypes.CDLL(ctypes.util.find_library("Xext"))
-            # XCreatePixmapFromBitmapData returns a Pixmap (an XID), which is
-            # pointer sized on the wire but a long here. Saying so stops
-            # ctypes truncating it to int on 64 bit.
-            # Every one of these returns a pointer or an XID, which is 64 bit
-            # here and which ctypes truncates to a C int unless told.
+            # Every argument and result spelled out. ctypes passes an
+            # unspelled Python int as a C int, so a Display * is truncated
+            # to 32 bits on the way in and the call lands on nothing: the
+            # first Linux test job died with a segmentation fault rather
+            # than an error, which is the signature of precisely that.
+            x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
             x11.XOpenDisplay.restype = ctypes.c_void_p
+            x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+            x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
             x11.XDefaultRootWindow.restype = ctypes.c_ulong
+            x11.XCreatePixmapFromBitmapData.argtypes = [
+                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p,
+                ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong,
+                ctypes.c_ulong, ctypes.c_uint]
             x11.XCreatePixmapFromBitmapData.restype = ctypes.c_ulong
+            x11.XFreePixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            # Taken and given back as a plain pointer, so the previous
+            # handler can be restored whatever it was.
+            x11.XSetErrorHandler.argtypes = [ctypes.c_void_p]
+            x11.XSetErrorHandler.restype = ctypes.c_void_p
+            x11.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            x11.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            ext.XShapeQueryExtension.argtypes = [
+                ctypes.c_void_p, ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int)]
+            ext.XShapeCombineMask.argtypes = [
+                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
+                ctypes.c_int, ctypes.c_ulong, ctypes.c_int]
             _SHAPE = (x11, ext)
         except Exception:
             _SHAPE = False
             return None, None
     return _SHAPE
+
+
+def _window_id(win):
+    """Tk's X window id, once the server has really heard of it, or 0.
+
+    winfo_id() answers out of Tk's own bookkeeping, and Tk buffers its
+    requests, so the window can exist for Tk and not yet for the server.
+    Another connection asking about it then gets BadWindow, which is the
+    error the first Linux run died on. update_idletasks() makes Tk create
+    the window and flush; it is the half of update() that does not process
+    events, so it cannot reenter the application.
+    """
+    try:
+        win.update_idletasks()
+        return int(win.winfo_id())
+    except Exception:
+        return 0
 
 
 def _bitmap_from_alpha(image, threshold=128):
@@ -99,40 +158,59 @@ def _bitmap_from_alpha(image, threshold=128):
 
 
 def cut_to_shape(win, image):
-    """Cut `win` down to where `image` is opaque. True when X accepted it."""
+    """Cut `win` down to where `image` is opaque. True when X accepted it.
+
+    Never raises, and never lets X end the process.
+    """
     x11, ext = _libs()
     if x11 is None or image is None:
         return False
+    window_id = _window_id(win)
+    if not window_id:
+        return False
     try:
-        window_id = ctypes.c_ulong(win.winfo_id())
+        data, width, height = _bitmap_from_alpha(image)
     except Exception:
         return False
+
     # A second connection to the same server. Window ids live in the server,
     # not in a connection, so a shape set from here applies to Tk's window;
     # Tk hands out no pointer to its own display.
     display = x11.XOpenDisplay(None)
     if not display:
         return False
+    previous = x11.XSetErrorHandler(ctypes.cast(_SWALLOW, ctypes.c_void_p))
+    del _errors[:]
+    mask = 0
     try:
-        data, width, height = _bitmap_from_alpha(image)
+        event, error = ctypes.c_int(0), ctypes.c_int(0)
+        if not ext.XShapeQueryExtension(display, ctypes.byref(event),
+                                        ctypes.byref(error)):
+            return False                  # an X server without SHAPE
         buffer = ctypes.create_string_buffer(data, len(data))
         root = x11.XDefaultRootWindow(display)
-        mask = x11.XCreatePixmapFromBitmapData(
-            display, ctypes.c_ulong(root), buffer,
-            ctypes.c_uint(width), ctypes.c_uint(height),
-            ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_uint(1))
+        mask = x11.XCreatePixmapFromBitmapData(display, root, buffer,
+                                               width, height, 1, 0, 1)
         if not mask:
             return False
         # ShapeBounding = 0, ShapeSet = 0.
-        ext.XShapeCombineMask(display, window_id, ctypes.c_int(0),
-                              ctypes.c_int(0), ctypes.c_int(0),
-                              ctypes.c_ulong(mask), ctypes.c_int(0))
-        x11.XFreePixmap(display, ctypes.c_ulong(mask))
-        x11.XFlush(display)
-        return True
+        ext.XShapeCombineMask(display, window_id, 0, 0, 0, mask, 0)
+        # Synchronous on purpose. An asynchronous protocol error surfaces
+        # later, in the middle of something else, and the caller would have
+        # been told the badge was shaped when it was not.
+        x11.XSync(display, 0)
+        return not _errors
     except Exception:
         return False
     finally:
+        if mask:
+            try:
+                x11.XFreePixmap(display, mask)
+                x11.XSync(display, 0)
+            except Exception:
+                pass
+        if previous:
+            x11.XSetErrorHandler(previous)
         x11.XCloseDisplay(display)
 
 
