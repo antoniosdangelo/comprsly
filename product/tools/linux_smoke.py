@@ -261,6 +261,17 @@ def smoke(r, args):
     r.note("  DISPLAY=%r  WAYLAND_DISPLAY=%r"
            % (os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")))
     r.note("  screen: %s" % run("xdpyinfo | grep dimensions"))
+    # Printed because "the badge came out square" has two causes and only
+    # one of them is a bug. Asked of the X server twice, once through the
+    # product's own code and once through a tool that knows nothing about
+    # it, so a disagreement between them is visible rather than assumed
+    # away.
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "backend"))
+    from platform_linux import window as linux_window
+    r.note("  SHAPE, asked by the product: %s" % linux_window.shape_available())
+    r.note("  SHAPE, asked by xdpyinfo   : %s"
+           % ("yes" if "SHAPE" in (run("xdpyinfo -queryExtensions | grep -i shape")
+                                   or "") else "no"))
 
     r.section("2. A text box with mistakes in it")
     target = start_target(r)

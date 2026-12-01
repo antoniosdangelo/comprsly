@@ -310,6 +310,18 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         self.assertEqual(1, len(self.made("XCloseDisplay")))
         self.assertEqual([], self.made("XFreePixmap"))
 
+    def test_it_can_say_whether_the_server_offers_shape_at_all(self):
+        """Two causes of a square badge, one of them not a bug. The report
+        prints this so the next person does not have to guess which."""
+        self.assertTrue(window.shape_available())
+        self.answers["XShapeQueryExtension"] = 0
+        self.assertFalse(window.shape_available())
+
+    def test_asking_about_shape_gives_tk_its_handler_back_too(self):
+        window.shape_available()
+        self.assertEqual(2, len(self.made("XSetErrorHandler")))
+        self.assertEqual(1, len(self.made("XCloseDisplay")))
+
     def test_a_display_that_will_not_open_is_not_a_crash(self):
         self.answers["XOpenDisplay"] = 0
         self.assertFalse(window.cut_to_shape(self.a_window(), self.image))

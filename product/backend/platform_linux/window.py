@@ -159,6 +159,34 @@ def _window_id(win):
     return outer or inner
 
 
+def shape_available():
+    """Does this X server offer the SHAPE extension at all.
+
+    Asked for the report rather than for the product, which finds out by
+    trying. Worth printing, because "the badge came out square" has two very
+    different causes and only one of them is a bug: a server without SHAPE
+    gives a square badge and there is nothing to fix, while a server with it
+    giving a square badge means we cut the wrong window.
+    """
+    x11, ext = _libs()
+    if x11 is None:
+        return None
+    display = x11.XOpenDisplay(None)
+    if not display:
+        return None
+    previous = x11.XSetErrorHandler(ctypes.cast(_SWALLOW, ctypes.c_void_p))
+    try:
+        event, error = ctypes.c_int(0), ctypes.c_int(0)
+        return bool(ext.XShapeQueryExtension(display, ctypes.byref(event),
+                                             ctypes.byref(error)))
+    except Exception:
+        return None
+    finally:
+        if previous:
+            x11.XSetErrorHandler(previous)
+        x11.XCloseDisplay(display)
+
+
 def _outermost(x11, display, window_id):
     """The window actually on screen, walking up from Tk's inner one.
 
