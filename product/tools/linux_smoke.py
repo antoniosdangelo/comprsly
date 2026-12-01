@@ -204,6 +204,118 @@ def classify_shape(corner, centre, rung):
                      % (rung, centre, corner))
 
 
+# How far the badge on screen may sit from the artwork the product draws,
+# averaged over the pixels the artwork makes solid. Measured 2026-12-01 on a
+# run where Pillow's Tk bridge was missing and the badge quietly drew the
+# letter C instead of the mark: 71.7. A badge that really is the artwork is
+# near zero, differing only where antialiasing met a different background.
+BADGE_IS_THE_MARK = 30.0
+
+
+def classify_mark(out, box, count):
+    """Is the badge the product's own artwork, or the fallback letter.
+
+    The badge falls back to drawing a C in text when Pillow's Tk bridge is
+    missing, which on Debian is a separate package. That fallback is the
+    right behaviour and the wrong picture, and every other measurement in
+    this run passes while it is happening: the shape is cut from the
+    artwork's alpha either way, so a fallback badge is still round, still
+    the right size, still in the right place. Only the picture differs, so
+    only the picture can catch it.
+    """
+    try:
+        from PIL import Image, ImageChops, ImageStat
+        import badge_art, linux_badge
+        linux_badge.configure_art()
+        art = badge_art.make_heat_badge_image(box[2] - box[0], count,
+                                              checked=True)
+        if art is None:
+            return BLOCKED, "the artwork is missing from this checkout"
+        with Image.open(os.path.join(out, "badge-drawn.png")) as shot:
+            drawn = shot.convert("RGB").crop(box)
+        solid = art.convert("RGBA").split()[3].point(
+            lambda v: 255 if v > 200 else 0)
+        gap = ImageChops.difference(art.convert("RGB"), drawn)
+        off = sum(ImageStat.Stat(gap, solid).mean) / 3.0
+    except Exception as exc:
+        return BLOCKED, "could not compare the badge with the artwork: %s" % exc
+    if off > BADGE_IS_THE_MARK:
+        return FAILED, ("the badge on screen is %.1f away from the artwork, "
+                        "so it is drawing the fallback letter rather than "
+                        "the mark. Pillow's Tk bridge is probably missing: "
+                        "python3-pil.imagetk" % off)
+    return PASS, ("it is the product's own artwork, %.1f away from the "
+                  "picture badge_art draws" % off)
+
+
+# How much of the card's own rectangle has to change before the card is
+# really there. Far lower than the badge's floor, and for a reason worth
+# writing down: the badge is a solid mark that fills its rectangle, while the
+# card is mostly pale background drawn over a mostly pale text box, so most
+# of its pixels are the same colour as what they replaced. Only its text,
+# borders and buttons differ.
+#
+# Measured: 30.1% for a card that was photographed, read and clicked, and
+# 0.0% for nothing at all. The Mac's card measures 3.2% over a TextEdit
+# window, which is why a floor near the badge's would be wrong on both.
+CARD_IS_DRAWN = 5.0
+
+
+def classify_card(share, anywhere=None, floor=CARD_IS_DRAWN):
+    """Is the card really on screen, or did only the app think so.
+
+    `anywhere` is how much of the WHOLE screen changed, and it separates two
+    failures that look identical in the rectangle alone. A card drawn in the
+    wrong place leaves the rest of the screen busy; a run that photographed
+    the wrong moment leaves the screen byte for byte the same, and that is
+    this run's fault rather than the product's. Measured 2026-12-01, when
+    the app's output sat in a pipe buffer until it had already exited and
+    the report blamed the card for it.
+    """
+    if share is None:
+        return BLOCKED, "no screenshot to measure the card in"
+    if anywhere is not None and anywhere <= 0.0:
+        return BLOCKED, ("nothing anywhere on the screen changed between the "
+                         "two photographs, so this run caught the wrong "
+                         "moment rather than the card failing to draw")
+    if share < floor:
+        return FAILED, ("only %.1f%% of the card's own rectangle changed, so "
+                        "it is somewhere else or nowhere" % share)
+    return PASS, "the card is on screen: %.1f%% of its rectangle changed" % share
+
+
+def classify_button(geometry, point):
+    """Is the Apply button the app reported actually on the card it drew.
+
+    Measured on Windows before any of this: with idle tasks alone, Tk
+    answers 1x1 at +0+0 for a button inside a fixed width holder, so a
+    position printed too early sends the click to the corner of the screen.
+    Clicking somewhere nobody asked for is also the one thing in here that
+    could do something unrelated, so an impossible position stops the click
+    rather than being clicked anyway.
+    """
+    if point is None:
+        return FAILED, "the app never printed an Apply button position"
+    if geometry is None:
+        return FAILED, "no card geometry to check the button against"
+    x, y = point
+    left, top, width, height = geometry
+    if not (left <= x <= left + width and top <= y <= top + height):
+        return FAILED, ("the Apply button is at (%d, %d), outside the card "
+                        "at %s" % (x, y, geometry))
+    return PASS, "the Apply button is at (%d, %d), inside the card" % (x, y)
+
+
+def parse_geometry(text):
+    """Tk's WxH+X+Y into (left, top, width, height), or None."""
+    try:
+        size, x, y = text.split("+")
+        w, h = size.split("x")
+        return (int(x), int(y), int(w), int(h))
+    except Exception:
+        return None
+
+
 def said(lines, prefix):
     """The value the app printed after `prefix`, or None."""
     for line in lines:
@@ -221,7 +333,7 @@ def run_badge(out, label, prefer=None):
     if prefer:
         env["COMPRSLY_BADGE_TRANSPARENCY"] = prefer
     app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
-    proc = subprocess.Popen([sys.executable, app, "--badge-once",
+    proc = subprocess.Popen([sys.executable, "-u", app, "--badge-once",
                              "--seconds", "5"],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, env=env)
@@ -334,6 +446,8 @@ def smoke(r, args):
         r.note("  the middle changed %.1f%%" % middle)
         r.verdict("the badge is the mark, not a box",
                   *classify_shape(corner, middle, rung))
+        r.verdict("the badge is the real artwork",
+                  *classify_mark(out, box, len(found)))
 
         r.section("7. The other rung, measured on purpose")
         r.note("  Forced, so one run says what both look like. A machine")
@@ -355,13 +469,107 @@ def smoke(r, args):
                       "a square badge is still a badge somebody can click"
                       if share2 >= 40.0
                       else "forcing the fallback drew %.1f%%" % share2)
+        r.section("8. The real review card, and a click on its own Apply button")
+        r.note("  The card is review_card.py, the same class Windows has shown")
+        r.note("  since July. Linux answers a handful of questions for it and")
+        r.note("  draws none of it, so what is in the screenshot is the")
+        r.note("  product's card rather than something written to look like it.")
+        # The target has to still be there. The first run of this section
+        # was placed after the window was torn down, and the report said
+        # "no focused text box to open a card on", which reads as the
+        # product failing rather than as the run shooting its own foot.
+        if target.poll() is not None:
+            r.verdict("the target window is still open", FAILED,
+                      "it exited before the card could be opened, so this "
+                      "section measured nothing about the card")
+            return 1
+        before = os.path.join(out, "card-before.png")
+        after = os.path.join(out, "card-open.png")
+        shot(before)
+        app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
+        # -u, and the reason is worth a sentence. Python block buffers
+        # stdout when it is a pipe rather than a terminal, so the app's
+        # lines sat in its buffer until it exited thirty seconds later.
+        # This section waits to READ the card's position before
+        # photographing the screen, so it was photographing a card that had
+        # already gone: two byte identical screenshots and a verdict of
+        # "0.0% of the card's rectangle changed", which reads as the card
+        # never being drawn. Measured 2026-12-01.
+        proc = subprocess.Popen(["/usr/bin/python3", "-u", app, "--card-once",
+                                 "--seconds", "30"],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True)
+        lines, geometry, button = [], None, None
+        deadline = time.time() + 40
+        while time.time() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            lines.append(line.rstrip())
+            if line.startswith("tk says the card is at:"):
+                geometry = parse_geometry(line.split(":", 1)[1].strip())
+            if line.startswith("apply button centre:"):
+                button = line.split(":", 1)[1].strip()
+                break
+        time.sleep(1.5)
+        shot(after)
+        r.note()
+        for line in lines:
+            r.note("    %s" % line)
+
+        share = anywhere = None
+        if geometry:
+            left, top, width, height = geometry
+            share = changed(before, after,
+                            (left, top, left + width, top + height))
+            from PIL import Image
+            with Image.open(before) as whole:
+                anywhere = changed(before, after,
+                                   (0, 0, whole.width, whole.height))
+            r.note("  %.1f%% of the card's rectangle changed, and %.1f%% of "
+                   "the whole screen" % (share, anywhere))
+        r.verdict("the review card draws", *classify_card(share, anywhere))
+
+        point = None
+        if button:
+            try:
+                point = tuple(int(n) for n in button.split(","))
+            except ValueError:
+                point = None
+        state, why = classify_button(geometry, point)
+        r.verdict("the card reports where its Apply button is", state, why)
+
+        if state == PASS:
+            r.note()
+            r.note("  clicking Apply at (%d, %d), as a real pointer event rather"
+                   % point)
+            r.note("  than by calling anything inside the app.")
+            run("xdotool mousemove %d %d click 1" % point)
+        try:
+            tail = proc.communicate(timeout=45)[0] or ""
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            tail = ""
+        tail_lines = [l.rstrip() for l in tail.splitlines()]
+        if tail_lines:
+            r.note()
+            r.note("  and after the click:")
+            for line in tail_lines:
+                r.note("    %s" % line)
+        lines += tail_lines
+        applied = said(lines, "applied:")
+        r.verdict("the card's Apply button works",
+                  PASS if applied and applied != "None" else FAILED,
+                  "Apply ran and wrote the text back by %s" % applied
+                  if applied and applied != "None"
+                  else "the card never reported applying anything")
+
     finally:
         target.terminate()
 
-    r.section("8. What this run does not cover")
+    r.section("9. What this run does not cover")
     r.note("  [NOT COVERED] Wayland: it cannot run here, and a client")
     r.note("                cannot place its own window there anyway")
-    r.note("  [NOT COVERED] the review card, which is the next pair")
     r.note("  [NOT COVERED] Electron, Qt and Java applications")
     r.note("  [NOT COVERED] spelling: Linux has no checker yet, so only the")
     r.note("                built-in list of common typos is in play")

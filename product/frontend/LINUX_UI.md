@@ -90,9 +90,33 @@ the window alone. `mac_badge.py` still binds both, where the second card
 opens on top of the first; it is latent rather than harmless and belongs in
 a macOS branch rather than this one.
 
+## The review card
+
+Shared, not rewritten: `review_card.py` is the same 1,450 lines Windows has
+shown since July. `linux_card.py` answers the questions it asks and draws
+none of it. Four of those answers differ from the other two platforms:
+
+| | Windows | macOS | Linux |
+|---|---|---|---|
+| the ring around the badge | punched with a colour key | plain corner | plain corner |
+| buttons | real, colour kept | painted by hand, Aqua eats the colour | real, colour kept |
+| sizes | design pixels | points, 560 becomes 373 | design pixels |
+| not taking the keyboard | WS_EX_NOACTIVATE | non-activating panel | overrideredirect |
+
+The ring could in principle be cut with SHAPE, the way the badge is, but the
+card is a rounded rectangle with a bite out of one corner rather than a mark
+on a square, and that is not worth the complication until somebody misses it.
+
+Apply writes to the element the card was opened on rather than to whatever
+has the caret by then, which is the same decision macOS made for the same
+reason: the user may have clicked elsewhere. Unlike macOS there is no
+clipboard fallback to maintain, because AT-SPI either accepts the write or
+says no.
+
 ## What is not covered yet
 
-- The review card, which is the next pair.
+- The local model, so the card shows step one alone, as Windows does with
+  the AI switched off.
 - Electron, Qt and Java applications. Each publishes its accessibility tree
   differently and VS Code needs `--force-renderer-accessibility` before it
   publishes one at all. GTK is the easy case, so a pass there is a floor.
