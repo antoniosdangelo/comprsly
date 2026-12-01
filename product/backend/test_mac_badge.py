@@ -203,3 +203,51 @@ class ItDrawsTheProductsBadgeAndNotAStandIn(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class OneClickIsOneClick(unittest.TestCase):
+    """Binding the window and the label both makes Tk run two bindings for
+    one click: the widget's own, then its toplevel's. The badge then opens
+    two review cards, one on top of the other.
+
+    Measured on Linux 2026-12-01, where the same two lines had been copied.
+    On the Mac it had been there since the badge was written and nobody saw
+    it, because a second card looks exactly like the first.
+
+    Read as source rather than run, like the rest of this file: building the
+    badge needs a window server, and a Tk root on the macOS runner ends the
+    process rather than raising.
+    """
+
+    def clicks_bound(self):
+        path = os.path.join(HERE, "mac_badge.py")
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read(), filename=path)
+        found = []
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "bind"
+                    and node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and node.args[0].value == "<ButtonRelease-1>"):
+                target = node.func.value
+                found.append(target.id if isinstance(target, ast.Name)
+                             else ast.unparse(target))
+        return found
+
+    def test_the_badge_binds_the_click_exactly_once(self):
+        self.assertEqual(["win"], self.clicks_bound())
+
+    def test_it_is_not_bound_in_a_loop_over_widgets(self):
+        """The shape the bug had: `for widget in (win, label)`. One binding
+        today could become two again the same way."""
+        path = os.path.join(HERE, "mac_badge.py")
+        with open(path, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read(), filename=path)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.For):
+                continue
+            body = ast.unparse(node)
+            self.assertNotIn("<ButtonRelease-1>", body,
+                             "the click is bound inside a loop again")
