@@ -141,8 +141,16 @@ class MacBadge:
                              highlightthickness=0, cursor="hand2")
         label.pack()
         if self.on_click is not None:
-            for widget in (win, label):
-                widget.bind("<ButtonRelease-1>", lambda _e: self.on_click())
+            # The window alone, not the window AND the label. Tk runs a
+            # widget's own bindings and then its toplevel's, so binding both
+            # means one click on the mark calls back twice and a second
+            # review card opens on top of the first. Measured on Linux
+            # 2026-12-01, where the same two lines were written; the Mac had
+            # it from the start and nobody noticed, because the card it
+            # opens twice looks like the card it opens once. The window is
+            # the right one of the two because it catches a click anywhere
+            # in the badge, label or not.
+            win.bind("<ButtonRelease-1>", lambda _e: self.on_click())
 
         self.window = win
         self._label = label
