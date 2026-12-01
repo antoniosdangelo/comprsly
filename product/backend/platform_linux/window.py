@@ -120,20 +120,37 @@ def _libs():
 
 
 def _window_id(win):
-    """Tk's X window id, once the server has really heard of it, or 0.
+    """The outermost X window Tk made for this toplevel, or 0.
 
-    winfo_id() answers out of Tk's own bookkeeping, and Tk buffers its
-    requests, so the window can exist for Tk and not yet for the server.
-    Another connection asking about it then gets BadWindow, which is the
-    error the first Linux run died on. update_idletasks() makes Tk create
-    the window and flush; it is the half of update() that does not process
-    events, so it cannot reenter the application.
+    Two different corrections live here, both learned from a failed run.
+
+    The flush: winfo_id() answers out of Tk's own bookkeeping, and Tk buffers
+    its requests, so the window can exist for Tk and not yet for the server.
+    Another connection asking about it then gets BadWindow, which is what the
+    first Linux run died on. update_idletasks() makes Tk create the window
+    and flush, and is the half of update() that does not process events, so
+    it cannot reenter the application.
+
+    The frame: Tk wraps each toplevel in a window of its own, and winfo_id()
+    is the INNER one. Shaping the inner window is accepted by X, reports
+    success and does nothing anybody can see, because the wrapper around it
+    is still a full square and still paints. That is exactly what the second
+    run measured: "transparency: shaped" and corners that changed 100%. The
+    badge is always overrideredirect, so no window manager has reparented it
+    and wm_frame() is Tk's own wrapper rather than somebody else's frame,
+    which makes it ours to cut.
     """
     try:
         win.update_idletasks()
-        return int(win.winfo_id())
+        inner = int(win.winfo_id())
     except Exception:
         return 0
+    try:
+        frame = win.wm_frame()
+        outer = int(frame, 16) if frame else 0
+    except Exception:
+        outer = 0
+    return outer or inner
 
 
 def _bitmap_from_alpha(image, threshold=128):
@@ -247,11 +264,19 @@ def keep_on_top(win):
 
 
 def describe_native(win):
-    """What X thinks of this window, for the smoke report."""
+    """What X thinks of this window, for the smoke report.
+
+    Both ids, because the difference between them is a whole class of bug:
+    a shape applied to the inner one is accepted and invisible.
+    """
     try:
-        return "id=0x%x mapped=%s viewable=%s geometry=%s" % (
-            win.winfo_id(), win.winfo_ismapped(), win.winfo_viewable(),
-            win.winfo_geometry())
+        frame = win.wm_frame()
+    except Exception:
+        frame = "?"
+    try:
+        return "inner=0x%x frame=%s mapped=%s viewable=%s geometry=%s" % (
+            win.winfo_id(), frame, win.winfo_ismapped(),
+            win.winfo_viewable(), win.winfo_geometry())
     except Exception as exc:
         return "could not ask: %s" % exc
 

@@ -181,7 +181,10 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         self.addCleanup(setattr, window, "_SHAPE", self.was)
         self.image = an_image(8, 8, [(x, y) for x in range(8) for y in range(8)])
 
-    def a_window(self, window_id=0x555):
+    def a_window(self, window_id=0x555, frame=None):
+        """A stand in for a Tk toplevel. `frame` is the wrapper Tk puts
+        around it, which is a different X window from winfo_id and is the
+        one that actually appears on screen."""
         test = self
 
         class FakeTk(object):
@@ -190,6 +193,9 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
 
             def winfo_id(self):
                 return window_id
+
+            def wm_frame(self):
+                return frame
         return FakeTk()
 
     def made(self, name):
@@ -200,6 +206,23 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         shaped = self.made("XShapeCombineMask")
         self.assertEqual(1, len(shaped))
         self.assertEqual(0x555, shaped[0][1][1])
+
+    def test_it_cuts_the_wrapper_and_not_the_window_inside_it(self):
+        """Tk wraps every toplevel in a window of its own and winfo_id is
+        the inner one. Cutting the inner window is accepted by X, reports
+        success, and changes nothing anybody can see, because the wrapper
+        around it is still a full square and still paints. Measured on the
+        runner 2026-12-01: "shaped", and corners that changed 100%."""
+        self.assertTrue(window.cut_to_shape(
+            self.a_window(0x555, frame="0xaaa"), self.image))
+        self.assertEqual(0xaaa, self.made("XShapeCombineMask")[0][1][1])
+
+    def test_without_a_wrapper_it_cuts_the_window_itself(self):
+        """wm_frame can answer nothing, and an answer of nothing is not a
+        reason to give up on a badge."""
+        self.assertTrue(window.cut_to_shape(
+            self.a_window(0x555, frame=""), self.image))
+        self.assertEqual(0x555, self.made("XShapeCombineMask")[0][1][1])
 
     def test_tk_is_flushed_before_another_connection_asks(self):
         """The BadWindow of 2026-12-01: Tk had made the window and not yet
