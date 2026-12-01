@@ -1,11 +1,11 @@
 """Comprsly on Linux: watch the focused text box, draw the badge on it.
 
-The Linux twin of main_mac.py, and deliberately smaller than it. The review
-card is not wired up here: that is the next pair. What this does is the half
-that has to work first, which is seeing the box and putting the badge on it.
+The Linux twin of main_mac.py. It watches the focused text box, draws the
+badge on it, and opens the review card when the badge is clicked.
 
     python3 main_linux.py --check          say what works and what does not
     python3 main_linux.py --badge-once     draw the badge, report, exit
+    python3 main_linux.py --card-once      open the review card, report, exit
     python3 main_linux.py                  watch, which is the product
 
 Why there is no Wayland path
@@ -22,9 +22,10 @@ import argparse
 import sys
 
 import linux_badge
+import linux_card
 import suggestion_engine
 import platform_linux
-from platform_linux import accessibility, paths
+from platform_linux import accessibility, paths, window
 
 POLL_SECONDS = 0.7          # the cadence Windows and macOS both use
 MIN_TEXT_LENGTH_TO_ANALYZE = 20
@@ -148,6 +149,74 @@ def badge_once(seconds=6.0):
     return 0
 
 
+def card_once(seconds=None):
+    """Open the review card on whatever is focused, report, and exit.
+
+    What the smoke run drives. Prints lines the run reads back, the same
+    arrangement main_mac.py uses, and exits 5 when the card was shown but
+    never clicked so a run that quietly did nothing is not a pass.
+    """
+    import tkinter as tk
+
+    found = _focused_box()
+    if found is None:
+        print("no focused text box to open a card on")
+        return 4
+    element, rect, text = found
+    analysis = suggestion_engine.analyze_in_its_own_language(text)
+    if not analysis["suggestions"]:
+        print("nothing to fix in %d character(s), so there is no card"
+              % len(text))
+        return 4
+    print("text box at: %s holding %d character(s)" % (rect, len(text)))
+    print("the rules find: %d fix(es)" % len(analysis["suggestions"]))
+
+    root = tk.Tk()
+    root.withdraw()
+    linux_badge.configure_art()
+    linux_card.configure(root)
+    applied = []
+
+    def done(text_after, how):
+        applied.append(how)
+        print("applied: %s" % how)
+        print("the text is now: %s" % text_after)
+        root.after(300, root.quit)
+
+    card = linux_card.LinuxCard(root, on_applied=done)
+    card.open_on(element, rect, text, analysis)
+    report_card(card)
+    root.after(int((seconds or 20) * 1000), root.quit)
+    root.mainloop()
+    card.dismiss()
+    return 0 if applied else 5
+
+
+def report_card(card):
+    """Print where the card is and where its Apply button is.
+
+    A full update(), not update_idletasks(). Measured on Windows before any
+    of this reached a Mac: with idle tasks alone a button inside a fixed
+    width holder answers 1x1 at +0+0, so a position printed too early sends
+    the smoke run's click to the corner of the screen.
+    """
+    win = card.window
+    if win is None:
+        print("the card did not open")
+        return
+    win.update()
+    print("tk says the card is at: %s" % win.winfo_geometry())
+    print("x says: %s" % window.describe_native(win))
+    button = getattr(card.popup, "_apply_btn", None)
+    if button is None:
+        print("there is no apply button")
+        return
+    print("apply button says: %s" % button.cget("text"))
+    print("apply button centre: %d,%d"
+          % (button.winfo_rootx() + button.winfo_width() // 2,
+             button.winfo_rooty() + button.winfo_height() // 2))
+
+
 def watch(seconds=None):
     """The product: follow the focused text box and keep the badge on it."""
     import tkinter as tk
@@ -155,20 +224,34 @@ def watch(seconds=None):
     root = tk.Tk()
     root.withdraw()
     linux_badge.configure_art()
-    badge = linux_badge.LinuxBadge(root)
-    state = {"where": None}
+    linux_card.configure(root)
+    card = linux_card.LinuxCard(root)
+    state = {"where": None, "box": None}
+
+    def open_card():
+        box = state["box"]
+        if box is not None:
+            card.open_on(box[0], box[1], box[2])
+
+    badge = linux_badge.LinuxBadge(root, on_click=open_card)
 
     def tick():
-        found = _focused_box()
-        if found is None:
-            badge.hide()
-            state["where"] = None
-        else:
-            _element, rect, text = found
-            count, checked = suggestion_count(text)
-            if (rect, count, checked) != state["where"]:
-                badge.show(rect, count, checked)
-                state["where"] = (rect, count, checked)
+        # While the card is up, leave everything alone: re-reading the
+        # focused element would find our own card and the badge would go
+        # out from under the user mid-click. The Mac learned this one the
+        # hard way on 2026-11-28.
+        if card.window is None:
+            found = _focused_box()
+            if found is None:
+                badge.hide()
+                state["where"] = state["box"] = None
+            else:
+                element, rect, text = found
+                count, checked = suggestion_count(text)
+                state["box"] = (element, rect, text)
+                if (rect, count, checked) != state["where"]:
+                    badge.show(rect, count, checked)
+                    state["where"] = (rect, count, checked)
         root.after(int(POLL_SECONDS * 1000), tick)
 
     root.after(0, tick)
@@ -185,6 +268,8 @@ def main(argv=None):
                         help="say what works here and what does not")
     parser.add_argument("--badge-once", action="store_true",
                         help="draw the badge once, report, and exit")
+    parser.add_argument("--card-once", action="store_true",
+                        help="open the review card once, report, and exit")
     parser.add_argument("--seconds", type=float, default=0.0,
                         help="how long to stay up; 0 means until you quit")
     args = parser.parse_args(argv)
@@ -203,6 +288,8 @@ def main(argv=None):
     configure_storage()
     if args.badge_once:
         return badge_once(args.seconds or 6.0)
+    if args.card_once:
+        return card_once(args.seconds or 20.0)
     # Zero means forever, which is what the product does. Only the smoke run
     # asks for a number, and it would be a poor product that stopped watching
     # after six seconds because that was a convenient default for a test.

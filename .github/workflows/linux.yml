@@ -61,7 +61,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             at-spi2-core gir1.2-atspi-2.0 \
             python3-gi gir1.2-gtk-3.0 python3-tk python3-pil \
-            xvfb dbus-x11 x11-utils imagemagick openbox
+            xvfb dbus-x11 x11-utils imagemagick openbox xdotool
       - name: Drive it, measure it, write down what happened
         run: |
           mkdir -p smoke-out

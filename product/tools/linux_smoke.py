@@ -204,6 +204,48 @@ def classify_shape(corner, centre, rung):
                      % (rung, centre, corner))
 
 
+def classify_card(share, floor=40.0):
+    """Is the card really on screen, or did only the app think so."""
+    if share is None:
+        return BLOCKED, "no screenshot to measure the card in"
+    if share < floor:
+        return FAILED, ("only %.1f%% of the card's own rectangle changed, so "
+                        "it is somewhere else or nowhere" % share)
+    return PASS, "the card is on screen: %.1f%% of its rectangle changed" % share
+
+
+def classify_button(geometry, point):
+    """Is the Apply button the app reported actually on the card it drew.
+
+    Measured on Windows before any of this: with idle tasks alone, Tk
+    answers 1x1 at +0+0 for a button inside a fixed width holder, so a
+    position printed too early sends the click to the corner of the screen.
+    Clicking somewhere nobody asked for is also the one thing in here that
+    could do something unrelated, so an impossible position stops the click
+    rather than being clicked anyway.
+    """
+    if point is None:
+        return FAILED, "the app never printed an Apply button position"
+    if geometry is None:
+        return FAILED, "no card geometry to check the button against"
+    x, y = point
+    left, top, width, height = geometry
+    if not (left <= x <= left + width and top <= y <= top + height):
+        return FAILED, ("the Apply button is at (%d, %d), outside the card "
+                        "at %s" % (x, y, geometry))
+    return PASS, "the Apply button is at (%d, %d), inside the card" % (x, y)
+
+
+def parse_geometry(text):
+    """Tk's WxH+X+Y into (left, top, width, height), or None."""
+    try:
+        size, x, y = text.split("+")
+        w, h = size.split("x")
+        return (int(x), int(y), int(w), int(h))
+    except Exception:
+        return None
+
+
 def said(lines, prefix):
     """The value the app printed after `prefix`, or None."""
     for line in lines:
@@ -358,10 +400,80 @@ def smoke(r, args):
     finally:
         target.terminate()
 
-    r.section("8. What this run does not cover")
+    r.section("8. The real review card, and a click on its own Apply button")
+    r.note("  The card is review_card.py, the same class Windows has shown")
+    r.note("  since July. Linux answers a handful of questions for it and")
+    r.note("  draws none of it, so what is in the screenshot is the")
+    r.note("  product's card rather than something written to look like it.")
+    before = os.path.join(out, "card-before.png")
+    after = os.path.join(out, "card-open.png")
+    shot(before)
+    app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
+    proc = subprocess.Popen(["/usr/bin/python3", app, "--card-once",
+                             "--seconds", "30"],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True)
+    lines, geometry, button = [], None, None
+    deadline = time.time() + 40
+    while time.time() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            break
+        lines.append(line.rstrip())
+        if line.startswith("tk says the card is at:"):
+            geometry = parse_geometry(line.split(":", 1)[1].strip())
+        if line.startswith("apply button centre:"):
+            button = line.split(":", 1)[1].strip()
+            break
+    time.sleep(1.5)
+    shot(after)
+    r.note()
+    for line in lines:
+        r.note("    %s" % line)
+
+    share = None
+    if geometry:
+        left, top, width, height = geometry
+        share = changed(before, after, (left, top, left + width, top + height))
+    r.verdict("the review card draws", *classify_card(share))
+
+    point = None
+    if button:
+        try:
+            point = tuple(int(n) for n in button.split(","))
+        except ValueError:
+            point = None
+    state, why = classify_button(geometry, point)
+    r.verdict("the card reports where its Apply button is", state, why)
+
+    if state == PASS:
+        r.note()
+        r.note("  clicking Apply at (%d, %d), as a real pointer event rather"
+               % point)
+        r.note("  than by calling anything inside the app.")
+        run("xdotool mousemove %d %d click 1" % point)
+    try:
+        tail = proc.communicate(timeout=45)[0] or ""
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        tail = ""
+    tail_lines = [l.rstrip() for l in tail.splitlines()]
+    if tail_lines:
+        r.note()
+        r.note("  and after the click:")
+        for line in tail_lines:
+            r.note("    %s" % line)
+    lines += tail_lines
+    applied = said(lines, "applied:")
+    r.verdict("the card's Apply button works",
+              PASS if applied and applied != "None" else FAILED,
+              "Apply ran and wrote the text back by %s" % applied
+              if applied and applied != "None"
+              else "the card never reported applying anything")
+
+    r.section("9. What this run does not cover")
     r.note("  [NOT COVERED] Wayland: it cannot run here, and a client")
     r.note("                cannot place its own window there anyway")
-    r.note("  [NOT COVERED] the review card, which is the next pair")
     r.note("  [NOT COVERED] Electron, Qt and Java applications")
     r.note("  [NOT COVERED] spelling: Linux has no checker yet, so only the")
     r.note("                built-in list of common typos is in play")

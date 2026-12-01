@@ -198,6 +198,75 @@ def write_text(element, new_text):
     return "accessibility" if read_text(element) == new_text else None
 
 
+# What AT-SPI calls a top level window. The card stays inside the window it
+# belongs to, not merely inside the screen, which is the side by side bug
+# Windows hit on 2026-07-25.
+WINDOW_ROLES = {"frame", "window", "dialog", "application"}
+
+
+def window_rect_at(x, y):
+    """(left, top, right, bottom) of the window under this point, or None.
+
+    The Linux answer to main.py's _host_window_rect, which is WindowFromPoint
+    plus GetAncestor on Windows and AXUIElementCopyElementAtPosition on a
+    Mac. AT-SPI has no "what is at this point" that works across every
+    application, so this asks each application for its own top level windows
+    and takes the first whose rectangle contains the point.
+
+    shortcut: first match rather than topmost. AT-SPI does not order
+    applications by stacking, so two overlapping windows at the same point
+    are a coin toss. Upgrade when a card is reported opening against the
+    wrong window; it would need the X stacking order to do better.
+    """
+    Atspi = _atspi()
+    if Atspi is None:
+        return None
+    try:
+        desktop = Atspi.get_desktop(0)
+        apps = desktop.get_child_count()
+    except Exception:
+        return None
+    for i in range(apps):
+        try:
+            app = desktop.get_child_at_index(i)
+            if app is None:
+                continue
+            for j in range(Atspi.Accessible.get_child_count(app)):
+                frame = Atspi.Accessible.get_child_at_index(app, j)
+                if frame is None:
+                    continue
+                if Atspi.Accessible.get_role_name(frame) not in WINDOW_ROLES:
+                    continue
+                rect = element_rect(frame)
+                if rect and rect[0] <= x < rect[2] and rect[1] <= y < rect[3]:
+                    return rect
+        except Exception:
+            continue
+    return None
+
+
+def element_window_rect(element):
+    """The rectangle of the window `element` lives in, or None.
+
+    Walks up rather than searching by point, so it cannot pick the wrong
+    window when two overlap.
+    """
+    Atspi = _atspi()
+    if Atspi is None or element is None:
+        return None
+    node = element
+    for _ in range(MAX_DEPTH):
+        try:
+            if Atspi.Accessible.get_role_name(node) in WINDOW_ROLES:
+                return element_rect(node)
+            node = Atspi.Accessible.get_parent(node)
+        except Exception:
+            return None
+        if node is None:
+            return None
+    return None
+
+
 def focused_pid(trace=None):
     """The process id behind the focused element, or None."""
     Atspi = _atspi()
