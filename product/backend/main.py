@@ -63,7 +63,7 @@ except Exception as _uia_e:  # pragma: no cover - only trips on a broken host
 # defined here; they are imported back under their original names so every
 # call site in this file is untouched, and so is the behaviour.
 from engine import geometry as _geometry
-from engine.geometry import _SimpleRect, _pane_bottom_row
+from engine.geometry import SHORT_BOX_MARGIN, _SimpleRect, _pane_bottom_row
 from engine.storage import (
     _write_json_atomically, load_settings, save_settings,
     load_history, append_history, save_badge_position,
@@ -6426,9 +6426,35 @@ class PersistentBadge:
 
     def _size_for_rect(self, rect):
         line_h = getattr(rect, "line_h", None)
-        if line_h is None:
-            return BADGE_ICON_SIZE
-        return max(self.MIN_SIZE, min(int(line_h), BADGE_ICON_SIZE))
+        if line_h is not None:
+            return max(self.MIN_SIZE, min(int(line_h), BADGE_ICON_SIZE))
+        # A box too short for the badge, which is what a collapsed one line
+        # composer is: about 44 px against a 58 px badge on a laptop. The
+        # badge used to be drawn at full size anyway and centred, so it stuck
+        # out 7 px above and 7 below, and 14 each way on a 30 px box (measured
+        # 2026-12-01). Clamping where it sits cannot fix that, since a badge
+        # taller than its box sticks out wherever it is put; it has to shrink,
+        # exactly as a terminal row already makes it. The margin is the one
+        # the Mac and Linux badges use, so all three keep the same gap.
+        #
+        # Only when the badge genuinely does not fit. A box that already holds
+        # it keeps it at full size exactly where it was, which
+        # test_vscode_surface promises for browser chats and which matters
+        # more than a uniform margin on a product that has shipped.
+        #
+        # Not for the toolbar row layouts, which are tuned per site and
+        # already clamp to their own box, and not below 100 px wide, where
+        # the "box" is a caret point rather than a real field.
+        #
+        # shortcut: at exactly one pixel short of the badge the size steps
+        # down by twice the margin. Composers grow a whole line at a time, so
+        # nobody sees it; taper the margin if somebody ever does.
+        if (getattr(rect, "toolbar_row_top", None) is None
+                and rect.right - rect.left >= 100):
+            height = rect.bottom - rect.top
+            if height < BADGE_ICON_SIZE:
+                return max(self.MIN_SIZE, height - 2 * SHORT_BOX_MARGIN)
+        return BADGE_ICON_SIZE
 
     def _apply_size(self, size):
         """A size change has to rebuild the window: the image is baked, and
