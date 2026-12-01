@@ -6427,7 +6427,12 @@ class PersistentBadge:
     def _size_for_rect(self, rect):
         line_h = getattr(rect, "line_h", None)
         if line_h is not None:
-            return max(self.MIN_SIZE, min(int(line_h), BADGE_ICON_SIZE))
+            # A terminal's bottom row, less a small gap above and below.
+            # Filling the row exactly put the badge's edge on the pane's own
+            # edge, so in a split layout it touched the divider and read as
+            # spilling into the terminal below (Antonio, 2026-12-01).
+            return max(self.MIN_SIZE,
+                       min(int(line_h) - 2 * SHORT_BOX_MARGIN, BADGE_ICON_SIZE))
         # A box too short for the badge, which is what a collapsed one line
         # composer is: about 44 px against a 58 px badge on a laptop. The
         # badge used to be drawn at full size anyway and centred, so it stuck
