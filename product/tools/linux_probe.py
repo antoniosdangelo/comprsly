@@ -92,10 +92,14 @@ class Report(object):
         self.note("  [%s] %s: %s" % (state, what, why))
 
     def save(self, path):
+        # The verdict goes IN the file, not only in the log: the artifact is
+        # what somebody reads a week later, and a report that does not say
+        # how it ended makes them go looking.
+        self.note()
+        self.note("worst verdict: %s" % self.worst)
         io.open(path, "w", encoding="utf-8", newline="\n").write(
             "\n".join(self.lines) + "\n")
-        self.note()
-        self.note("wrote %s (worst verdict: %s)" % (path, self.worst))
+        print("wrote %s" % path, flush=True)
 
 
 def run(command, timeout=20):
@@ -170,6 +174,24 @@ def atspi():
         return None, str(exc)
 
 
+# Every interface call below names its interface class: Atspi.Text.get_text(
+# box, ...) rather than box.get_text(...). Run 1 died on exactly that, with
+# "Atspi.Accessible.get_text() takes exactly 1 argument (3 given)". The object
+# get_text_iface() hands back is still an Atspi.Accessible, so an unqualified
+# method name resolves on Accessible, where get_text is the old accessor for
+# the interface itself and takes nothing. Naming the class is not style here,
+# it is the difference between reading someone's text and a TypeError.
+
+
+def interfaces_of(Atspi, node):
+    """What this thing can do, for the report. If Text is missing from this
+    list the approach is wrong, not the call."""
+    try:
+        return sorted(Atspi.Accessible.get_interfaces(node))
+    except Exception as exc:
+        return ["could not ask: %s" % exc]
+
+
 def focused_text_box(Atspi):
     """The focused thing with text in it, found the way the product would.
 
@@ -214,7 +236,24 @@ def main():
     args = parser.parse_args()
     os.makedirs(args.out, exist_ok=True)
     r = Report()
+    try:
+        return probe(r, args)
+    except Exception:
+        # Run 1 died on a TypeError and took the report with it, so
+        # everything it had already measured was lost and the artifact held
+        # nothing. A probe whose job is to report has to report even when it
+        # is the thing that broke.
+        import traceback
+        r.verdict("the probe itself ran", FAILED,
+                  "it crashed partway, traceback below")
+        for line in traceback.format_exc().splitlines():
+            r.note("    %s" % line)
+        return 1
+    finally:
+        r.save(os.path.join(args.out, "linux-probe.txt"))
 
+
+def probe(r, args):
     r.section("1. The machine this ran on")
     r.note("  " + (run("lsb_release -ds") or "unknown distribution"))
     r.note("  kernel: %s" % run("uname -r"))
@@ -233,7 +272,6 @@ def main():
     if Atspi is None:
         r.verdict("the accessibility bus answers", FAILED,
                   "Atspi would not load: %s" % why)
-        r.save(os.path.join(args.out, "linux-probe.txt"))
         return 1
     r.verdict("the accessibility bus answers", PASS,
               "Atspi loaded and the desktop has %d application(s)"
@@ -246,7 +284,6 @@ def main():
     if target is None:
         r.verdict("the target window opens", FAILED,
                   "the GTK window never reported itself ready")
-        r.save(os.path.join(args.out, "linux-probe.txt"))
         return 1
     r.verdict("the target window opens", PASS, "GTK 3, in its own process")
 
@@ -258,14 +295,13 @@ def main():
                       "nothing in the tree is both focused and has text; "
                       "either accessibility is off in the toolkit or the "
                       "window never took focus")
-            r.save(os.path.join(args.out, "linux-probe.txt"))
             return 1
         role = box.get_role_name()
         r.verdict("the focused text box is found", PASS,
                   "a %s in %r" % (role, app_name))
 
-        text_iface = box.get_text_iface()
-        read = text_iface.get_text(0, text_iface.get_character_count())
+        r.note("  it offers: %s" % ", ".join(interfaces_of(Atspi, box)))
+        read = Atspi.Text.get_text(box, 0, -1)      # -1 is "to the end"
         r.note("  it reads: %r" % read)
         r.verdict("its text is readable",
                   PASS if read == TYPED else FAILED,
@@ -273,7 +309,7 @@ def main():
                   else "expected %r" % TYPED)
 
         r.section("5. Does it know where it is on screen")
-        extents = box.get_extents(Atspi.CoordType.SCREEN)
+        extents = Atspi.Component.get_extents(box, Atspi.CoordType.SCREEN)
         got = (extents.x, extents.y, extents.width, extents.height)
         r.note("  AT-SPI says the box is at %s" % (got,))
         r.note("  the window was put at %s" % (WINDOW_AT,))
@@ -296,15 +332,15 @@ def main():
                       % (got[2], got[3], got[0], got[1]))
 
         r.section("6. Can Comprsly write the correction back")
-        editable = box.get_editable_text_iface()
+        editable = Atspi.Accessible.get_editable_text_iface(box)
         if editable is None:
             r.verdict("the text can be replaced", FAILED,
                       "no editable text interface, so Apply would have "
                       "nothing to write through")
         else:
             fixed = "I think we should fix the readme and move on"
-            ok = editable.set_text_contents(fixed)
-            back = text_iface.get_text(0, text_iface.get_character_count())
+            ok = Atspi.EditableText.set_text_contents(box, fixed)
+            back = Atspi.Text.get_text(box, 0, -1)
             r.verdict("the text can be replaced",
                       PASS if back == fixed else FAILED,
                       "the box now holds what was written to it"
@@ -332,7 +368,6 @@ def main():
     r.note("  [NOT COVERED] a real desktop, a real user, and a window")
     r.note("                manager anyone actually runs")
 
-    r.save(os.path.join(args.out, "linux-probe.txt"))
     return 0 if r.worst in (PASS, UNKNOWN) else 1
 
 
