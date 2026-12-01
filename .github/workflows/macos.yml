@@ -222,8 +222,19 @@ jobs:
 
   # Merge to main = live: the newest build replaces the file behind a fixed
   # download link (comprsly.com points at it). Never on pull requests.
+  #
+  # Waits for the smoke run as well as the build, since 2026-12-01. It used to
+  # wait for the build alone, so a Mac download that compiled but could not
+  # draw its badge or apply a fix would still have gone to users: the smoke
+  # is the only thing in here that opens the app and watches it work.
+  #
+  # The cost, stated plainly: the smoke runs three times and `needs` waits
+  # for all three, so one attempt that GitHub cancels for lack of a Mac
+  # (which it reports as "The job was not acquired by Runner") holds the
+  # release back. That is the safe way round, a late download rather than a
+  # broken one, and it goes away if the smoke is cut to a single attempt.
   publish:
-    needs: build
+    needs: [build, smoke]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # a download and an upload
