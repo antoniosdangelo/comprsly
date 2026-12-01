@@ -98,6 +98,13 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
     def test_a_windows_without_comtypes_still_loads(self):
         self.assertIsNone(self.speller_on("win32", missing=("winspell",)))
 
+    def test_linux_has_none_on_purpose(self):
+        """Not an oversight and not an accident of the import failing: Linux
+        is named in the choice so that it cannot quietly start reaching for
+        the Windows checker the day somebody installs comtypes there."""
+        fake = self.stand_in("winspell")
+        self.assertIsNone(self.speller_on("linux", offer=fake))
+
     def test_and_this_machine_really_got_the_right_one(self):
         """The stand-ins above prove the choice; this proves the thing
         chosen is really importable here. Skipped where it is not, which is

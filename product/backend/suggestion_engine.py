@@ -25,9 +25,10 @@ import language as _language
 # The machine's own spell checker, under one name because the rules below
 # ask it the same three questions whatever it is: is it available, is this
 # word correct, and what is wrong with this text. Windows answers through
-# COM (speller.py) and macOS through NSSpellChecker (macspell.py).
+# COM (winspell.py) and macOS through NSSpellChecker (macspell.py). Linux has
+# none yet.
 #
-# Chosen by platform rather than by trying both imports, because an import
+# Chosen by platform rather than by trying every import, because an import
 # that happens to succeed on the wrong operating system fails later, at the
 # first call, where it reads as "the spell checker stopped working".
 if sys.platform == "darwin":
@@ -35,6 +36,12 @@ if sys.platform == "darwin":
         import macspell as speller
     except ImportError:          # a Mac without pyobjc, or before it exists
         speller = None
+elif sys.platform.startswith("linux"):
+    # Deliberately none. Linux spelling is hunspell through enchant when it
+    # is wanted, and nobody has asked for it. Meanwhile the 75 entry override
+    # table still runs, which is exactly how a Mac fixed "teh" for months
+    # before macspell existed, so Linux is not starting from nothing.
+    speller = None
 else:
     try:
         import winspell as speller
