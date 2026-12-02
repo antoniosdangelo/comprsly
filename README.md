@@ -68,7 +68,7 @@ More detail, including how to package the installer, is in [CONTRIBUTING.md](CON
 - [x] R10 · A bigger, easier to see terminal badge and an optional desktop shortcut (S)
 - [ ] R11 · Comprsly for Linux as a single download (M)
 - [ ] R12 · Spanish language support (M)
-- [ ] R13 · The Microsoft Store version catches up with the newest release (S)
+- [x] R13 · The Microsoft Store version catches up with the newest release (S)
 - [ ] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
 

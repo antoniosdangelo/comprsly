@@ -1,0 +1,56 @@
+# When a pull request merges into main: tick the items in its "Roadmap: R7, R9" line in every open issue
+# whose title starts with "Roadmap", and point "Up next:" at the first item still unticked.
+# Same file in every repo. Uses only the built in GITHUB_TOKEN.
+# Run it by hand (Actions > Roadmap > Run workflow, or: gh workflow run roadmap.yml -f pr=12) for a merge it
+# missed, for example the merge that first added this file, which runs before GitHub knows the workflow.
+name: Roadmap
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of a pull request already merged into main
+        required: true
+
+permissions:
+  issues: write
+  pull-requests: read
+
+jobs:
+  tick:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            let pr = context.payload.pull_request;
+            if (context.eventName === 'workflow_dispatch') {
+              pr = (await github.rest.pulls.get({ ...context.repo, pull_number: Number(context.payload.inputs.pr) })).data;
+              if (!pr.merged_at || pr.base.ref !== 'main') return core.setFailed(`#${pr.number} is not merged into main.`);
+            }
+            const line = (pr.body || '').match(/^Roadmap:\s*(.+)$/mi);
+            if (!line) return core.info('No Roadmap line in this pull request.');
+            const ids = new Set((line[1].match(/\b[A-Z]\d+\b/g) || []));
+            if (!ids.size) return;
+            const issues = await github.paginate(github.rest.issues.listForRepo, { ...context.repo, state: 'open', per_page: 100 });
+            for (const issue of issues.filter(i => !i.pull_request && /^Roadmap\b/.test(i.title))) {
+              const item = /^(\s*-\s*\[)([ xX])(\]\s*([A-Z]\d+)\b.*)$/;
+              let changed = false;
+              const lines = (issue.body || '').split('\n').map(l => {
+                const m = l.match(item);
+                if (m && m[2] === ' ' && ids.has(m[4])) { changed = true; return m[1] + 'x' + m[3]; }
+                return l;
+              });
+              const next = lines.map(l => l.match(item)).find(m => m && m[2] === ' ');
+              const upNext = 'Up next: ' + (next ? next[4] : 'all done');
+              let body = lines.join('\n');
+              const updated = /^Up next:.*$/m.test(body) ? body.replace(/^Up next:.*$/m, upNext) : body.trimEnd() + '\n\n' + upNext;
+              if (changed || updated !== body) {
+                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, body: updated });
+                core.info(`Updated #${issue.number}: ${[...ids].join(', ')}; ${upNext}`);
+              }
+            }
