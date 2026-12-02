@@ -5356,12 +5356,16 @@ class _BadgeRect:
     other just because they share an app_label."""
     __slots__ = ("left", "top", "right", "bottom", "toolbar_left",
                  "toolbar_row_top", "toolbar_row_bottom", "toolbar_extra_gap",
-                 "toolbar_row_vshift")
+                 "toolbar_row_vshift", "line_h")
 
     def __init__(self, left, top, right, bottom, toolbar_left=None,
                  toolbar_row_top=None, toolbar_row_bottom=None,
-                 toolbar_extra_gap=0, toolbar_row_vshift=0):
+                 toolbar_extra_gap=0, toolbar_row_vshift=0, line_h=None):
         self.left, self.top, self.right, self.bottom = left, top, right, bottom
+        # A terminal row's height (see _terminal_badge_rect). Until
+        # 2026-12-01 it was dropped right here, so no terminal badge was
+        # ever sized by its row in the real app, only in the tests.
+        self.line_h = line_h
         self.toolbar_left = toolbar_left
         self.toolbar_row_top = toolbar_row_top
         self.toolbar_row_bottom = toolbar_row_bottom
@@ -6431,8 +6435,13 @@ class PersistentBadge:
             # Filling the row exactly put the badge's edge on the pane's own
             # edge, so in a split layout it touched the divider and read as
             # spilling into the terminal below (Antonio, 2026-12-01).
+            #
+            # One row tall was 13 px on a monitor, far too small to see
+            # (Antonio, 2026-12-01), so it is a row and a half: it reaches up
+            # into the right end of the row above, which is nearly always
+            # empty. _position_for keeps its bottom off the pane edge.
             return max(self.MIN_SIZE,
-                       min(int(line_h) - 2 * SHORT_BOX_MARGIN, BADGE_ICON_SIZE))
+                       min(round(int(line_h) * 1.5), BADGE_ICON_SIZE))
         # A box too short for the badge, which is what a collapsed one line
         # composer is: about 44 px against a 58 px badge on a laptop. The
         # badge used to be drawn at full size anyway and centred, so it stuck
@@ -6714,6 +6723,10 @@ class PersistentBadge:
                 # just for the other edge.
                 top_bound = rect.top - max(0, vshift)
                 by = max(top_bound, min(by, rect.bottom - self._size))
+            elif getattr(rect, "line_h", None) is not None:
+                # A terminal badge is taller than its row: sit on the row
+                # and grow upward, the gap kept from the pane edge below.
+                by = rect.bottom - SHORT_BOX_MARGIN - self._size
             else:
                 by = rect.top + box_h // 2 - self._size // 2
         else:
@@ -8851,7 +8864,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                                         else GROK_SINGLE_LINE_VSHIFT if (app_label == "Grok" and toolbar_left is not None
                                                                                           and (raw_rect.bottom - raw_rect.top) <= GROK_SINGLE_LINE_MAX_HEIGHT)
                                                         else COPILOT_VSHIFT if (app_label == "Copilot" and toolbar_left is not None)
-                                                        else 0))
+                                                        else 0),
+                                   line_h=getattr(raw_rect, "line_h", None))
                 # Plain tuple, not the Rect object itself: don't assume it
                 # implements __eq__ the way a bare tuple reliably does,
                 # that assumption would either miss real changes or log
