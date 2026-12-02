@@ -54,6 +54,26 @@ python -m unittest discover -s product/backend -p "test_*.py"
 
 More detail, including how to package the installer, is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Roadmap
+
+- [x] R1 · Fixes spelling and grammar and shortens prompts on your PC, nothing leaves your machine (L)
+- [x] R2 · A badge in the box you type in, one click to review the changes (M)
+- [x] R3 · Works with Claude Code in the terminal (M)
+- [x] R4 · Works with Copilot CLI (S)
+- [x] R5 · Works with Codex CLI and Gemini CLI (M)
+- [x] R6 · Windows installer with a download link that always has the newest version (M)
+- [x] R7 · Comprsly for Mac (L)
+- [x] R8 · Installs as a folder, so cleaning temp files can no longer break it (S)
+- [x] R9 · The badge stays inside short and collapsed text boxes (S)
+- [x] R10 · A bigger, easier to see terminal badge and an optional desktop shortcut (S)
+- [ ] R11 · Comprsly for Linux as a single download (M)
+- [ ] R12 · Spanish language support (M)
+- [ ] R13 · The Microsoft Store version catches up with the newest release (S)
+- [ ] R14 · Uses less memory when you are not typing (S)
+- [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
+
+Up next: R11
+
 ## Help
 
 **The badge does not appear.** Check that **AI chat apps** is on in Settings, General, and that you are in one of the apps listed above. The badge only shows once there is text in the box, and in a terminal only when an AI CLI is running.
