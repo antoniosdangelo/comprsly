@@ -123,11 +123,13 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
             return None
         canvas.alpha_composite(logo, (0, 0))
         # The mark is a dark disc, so on a dark terminal or dark chat it all
-        # but vanished and only the white "C" showed (2026-12-01). A faint
-        # light rim gives it an edge there and is invisible on a light page.
+        # but vanished and only the white "C" showed (2026-12-01). A mid
+        # grey rim gives it an edge there and barely shows on a light page.
+        # Opaque on purpose: Windows deletes anything under
+        # BADGE_ALPHA_CUTOFF, which erased a faint white one.
         rim = 1 if size < 36 else 2
         ImageDraw.Draw(canvas).ellipse(
-            (0, 0, size - 1, size - 1), outline=(255, 255, 255, 110), width=rim)
+            (0, 0, size - 1, size - 1), outline=(120, 120, 126, 255), width=rim)
         if checked:
             # A terminal row makes the badge 13 to 17 px, where a 9 px dot in
             # a 2 px ring covered the whole mark and the logo vanished

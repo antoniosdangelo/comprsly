@@ -163,5 +163,17 @@ class ATerminalSizedBadgeStillShowsTheLogo(unittest.TestCase):
                             "%d px: the dot hides the logo" % size)
 
 
+@unittest.skipIf(Image is None, "Pillow is not installed on this machine")
+class TheRimSurvivesTheWindowsColourKey(unittest.TestCase):
+    def test_the_rim_is_still_there_after_flattening(self):
+        """A faint rim was deleted by the colour key and never reached the
+        screen (2026-12-01). Its top edge, mid width, must be drawn."""
+        for size in (26, 38, 58):
+            img = badge_art.make_heat_badge_image(size, 0, key_color=KEY)
+            self.assertNotEqual(badge_art.hex_to_rgb(KEY),
+                                img.getpixel((size // 2, 0)),
+                                "%d px: no rim at the top" % size)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
