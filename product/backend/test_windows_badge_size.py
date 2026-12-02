@@ -115,6 +115,15 @@ class EveryBoxThatAlreadyFitIsUntouched(unittest.TestCase):
                              "%d row: not sitting just above the pane edge"
                              % line_h)
 
+    def test_the_rect_the_watch_loop_builds_keeps_the_row_height(self):
+        """The real app rebuilds the terminal row as a _BadgeRect before it
+        sizes the badge. That copy dropped line_h, so the terminal rules
+        above never ran outside these tests (found live, 2026-12-01)."""
+        rect = app._BadgeRect(100, 583, 900, 600, line_h=17)
+        size, _x, y = place(rect)
+        self.assertEqual(min(26, FULL), size)
+        self.assertEqual(SHORT_BOX_MARGIN, 600 - (y + size))
+
     def test_the_toolbar_row_layouts_are_left_to_their_own_rules(self):
         """Tuned per site and already clamped to their box; this change does
         not reach them, even when the box is short."""

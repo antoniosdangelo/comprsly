@@ -5356,12 +5356,16 @@ class _BadgeRect:
     other just because they share an app_label."""
     __slots__ = ("left", "top", "right", "bottom", "toolbar_left",
                  "toolbar_row_top", "toolbar_row_bottom", "toolbar_extra_gap",
-                 "toolbar_row_vshift")
+                 "toolbar_row_vshift", "line_h")
 
     def __init__(self, left, top, right, bottom, toolbar_left=None,
                  toolbar_row_top=None, toolbar_row_bottom=None,
-                 toolbar_extra_gap=0, toolbar_row_vshift=0):
+                 toolbar_extra_gap=0, toolbar_row_vshift=0, line_h=None):
         self.left, self.top, self.right, self.bottom = left, top, right, bottom
+        # A terminal row's height (see _terminal_badge_rect). Until
+        # 2026-12-01 it was dropped right here, so no terminal badge was
+        # ever sized by its row in the real app, only in the tests.
+        self.line_h = line_h
         self.toolbar_left = toolbar_left
         self.toolbar_row_top = toolbar_row_top
         self.toolbar_row_bottom = toolbar_row_bottom
@@ -8860,7 +8864,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                                         else GROK_SINGLE_LINE_VSHIFT if (app_label == "Grok" and toolbar_left is not None
                                                                                           and (raw_rect.bottom - raw_rect.top) <= GROK_SINGLE_LINE_MAX_HEIGHT)
                                                         else COPILOT_VSHIFT if (app_label == "Copilot" and toolbar_left is not None)
-                                                        else 0))
+                                                        else 0),
+                                   line_h=getattr(raw_rect, "line_h", None))
                 # Plain tuple, not the Rect object itself: don't assume it
                 # implements __eq__ the way a bare tuple reliably does,
                 # that assumption would either miss real changes or log
