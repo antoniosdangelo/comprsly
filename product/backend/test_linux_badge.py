@@ -144,6 +144,19 @@ class TheWindowItBuilds(unittest.TestCase):
         self.badge.show(BOX, 5)
         self.assertEqual(1, len(recut), "recut for an unchanged count")
 
+    def test_a_one_line_field_gets_a_smaller_badge_inside_it(self):
+        """A real window, not arithmetic: a 34 pixel field is too short for
+        a 38 pixel badge with an 11 pixel gap, so the badge shrinks and the
+        window really is the smaller size, inside the field."""
+        field = (100, 100, 700, 134)
+        rect = self.badge.show(field, 2)
+        win = self.badge.window
+        win.update_idletasks()
+        self.assertLess(win.winfo_width(), linux_badge.BADGE_SIZE)
+        self.assertEqual(rect.right - rect.left, win.winfo_width())
+        self.assertGreaterEqual(win.winfo_y(), field[1])
+        self.assertLessEqual(win.winfo_y() + win.winfo_height(), field[3])
+
     def test_moving_to_another_box_moves_the_window(self):
         self.badge.show(BOX, 1)
         first = (self.badge.window.winfo_x(), self.badge.window.winfo_y())
