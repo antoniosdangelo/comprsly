@@ -147,13 +147,17 @@ Name: "aienabled"; Description: "Enable AI compression (Step 2)"; \
 ; consolidation): the model is already bundled in [Files] below, so there's
 ; nothing left to optionally fetch post-install -- showing that checkbox
 ; would just offer an option that does nothing.
-; Desktop shortcut, on by default now (real ask 2026-07-22, "add a taskbar
+; Desktop shortcut, OFF by default since 2026-12-01: an update put one on
+; Antonio's desktop that he did not want. Renamed from "desktopicon" on
+; purpose: Inno restores each task's previous choice on an upgrade, so keeping
+; the old name would have ticked it again for everyone who once had it.
+; Was on by default (real ask 2026-07-22, "add a taskbar
 ; shortcut"). NOTE: modern Windows blocks installers from pinning to the
 ; taskbar programmatically (the taskbarpin verb was removed in Win10), so the
 ; honest best is a shortcut the user can right-click -> Pin to taskbar. The
 ; description says exactly that.
-Name: "desktopicon"; Description: "Create a desktop shortcut (right-click it → Pin to taskbar for one-click access)"; \
-    GroupDescription: "Shortcuts:"
+Name: "desktopshortcut"; Description: "Create a desktop shortcut (right-click it → Pin to taskbar for one-click access)"; \
+    GroupDescription: "Shortcuts:"; Flags: unchecked
 
 [Files]
 ; The whole app folder, not a single exe, since 2026-12-01 (see Comprsly.spec).
@@ -199,7 +203,7 @@ Type: filesandordirs; Name: "{userprograms}\Token Saver"
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopshortcut
 ; NO Startup-folder shortcut here on purpose (real bug 2026-07-22): autostart
 ; is owned solely by the app's HKCU\...\Run entry (set_launch_on_login /
 ; heal_launch_on_login in main.py, and the Settings toggle). A Startup
