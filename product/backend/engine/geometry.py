@@ -70,16 +70,55 @@ def _pane_bottom_row(left, right, pane_bottom, line_h):
     return _SimpleRect(left, pane_bottom - line_h, right, pane_bottom)
 
 
-def dock_right(row, size, inset):
-    """A square badge at the right end of a row, `inset` in from its edge.
+# Below this a badge stops reading as the logo and gets fiddly to click.
+# The same floor main.py uses for a terminal row (MIN_SIZE there).
+BADGE_MIN_SIZE = 13
 
-    _pane_bottom_row says which row; this says where along it. They were one
-    step inside main.py's _position_for, which is 200 lines of per-site
-    special cases that only Windows has. A Mac needs the plain version of the
-    same two sentences, and arithmetic belongs here rather than in a window.
+# What is left above and below a badge that has had to shrink to fit a short
+# box, so it never sits on either edge. See badge_in_box.
+SHORT_BOX_MARGIN = 2
+
+
+def badge_in_box(box, size, inset, min_size=BADGE_MIN_SIZE,
+                 margin=SHORT_BOX_MARGIN):
+    """Where a square badge goes inside a text box at (left, top, right, bottom).
+
+    The rule, which is Antonio's from 2026-11-25: the bottom right corner of
+    the box, `inset` in from the right and from the bottom. On a box tall
+    enough for that, this is exactly the corner, as before.
+
+    A box can be too short for it, and a one line field nearly always is: a
+    38 point badge with an 11 point gap above and below needs 60, and a
+    search field is about 34. The old rule placed the badge anyway, so it
+    stuck out of the top of the box, 15 points on a 34 point field, and the
+    vertical gap added on 2026-12-01 made that 11 points worse, because it
+    lifted the badge. Measured, not argued: an audit of this file found it.
+
+    So on a short box the badge is centred top to bottom and, if it still
+    does not fit, it shrinks to the box less a small margin, never below
+    `min_size`. Windows already shrinks its badge to fit a terminal row for
+    the same reason (main.py, _size_for_rect).
+
+    The two rules meet at the threshold: one point below it, the centred
+    badge sits within a point of where the corner rule would put it, so a
+    box growing as you type does not make the badge jump.
+
+    shortcut: a box shorter than `min_size` plus the margin gets a badge that
+    pokes out by a point or two rather than one too small to read or click.
+    The same trade main.py makes for terminals. Upgrade only if someone
+    reports a badge on a field that small.
     """
-    right = row.right - inset
-    return _SimpleRect(right - size, row.bottom - size, right, row.bottom)
+    left, top, right, bottom = box
+    height = bottom - top
+    if height >= size + 2 * inset:
+        gap = inset
+    else:
+        size = max(min_size, min(size, height - 2 * margin))
+        gap = (height - size) // 2
+    right_edge = right - inset
+    bottom_edge = bottom - gap
+    return _SimpleRect(right_edge - size, bottom_edge - size,
+                       right_edge, bottom_edge)
 
 
 def _heat_color(count, heat_max):

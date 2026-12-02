@@ -36,6 +36,7 @@ shown and nobody clicked Apply".
 """
 
 import argparse
+import os
 import sys
 
 import engine.storage as storage
@@ -359,7 +360,14 @@ def watch(seconds=None):
                          where.right - where.left, where.bottom - where.top),
                       flush=True)
                 last[0] = now
-        elif card.window is not None:
+        elif (card.window is not None
+              or accessibility.focused_pid()[0] == os.getpid()):
+            # The second half: pressing the badge activates us BEFORE the
+            # release runs on_click and the card exists. A tick landing in
+            # that gap used to see no text box, hide the badge and forget the
+            # box, so the click opened nothing. One click in four on CI,
+            # 2026-12-01; more for anyone who holds the button longer.
+            #
             # The caret is ours, because clicking the badge activated us.
             # Hiding the badge and forgetting the text box here would take
             # the badge off screen the instant the card opened, and leave the

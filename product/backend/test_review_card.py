@@ -168,6 +168,33 @@ class TheCardNeverLearnsWhichPlatformItIsOn(unittest.TestCase):
                                  "a font family literal is left in the card")
 
 
+class TheCardOpensWithoutPillowsTkBridge(unittest.TestCase):
+    """ImageTk is optional: the import at the top of review_card.py is
+    wrapped and sets it to None. Two call sites forgot to check, and it
+    never showed on Windows or a Mac because Pillow's Tk bridge is always
+    installed there. On Debian it is a separate package and the card died
+    on its first open with "NoneType has no attribute PhotoImage".
+
+    Asked of the source, because the alternative is a display and a
+    machine without python3-pil.imagetk, which is not this one.
+    """
+
+    def test_every_use_of_it_checks_it_is_there_first(self):
+        for node in ast.walk(TREE):
+            if not (isinstance(node, ast.Attribute)
+                    and isinstance(node.value, ast.Name)
+                    and node.value.id == "ImageTk"
+                    and node.attr == "PhotoImage"):
+                continue
+            line = SOURCE.splitlines()[node.lineno - 1]
+            above = SOURCE.splitlines()[max(0, node.lineno - 4):
+                                        node.lineno - 1]
+            guard = "\n".join(above)
+            self.assertIn("ImageTk is not None", guard,
+                          "line %d uses ImageTk with nothing checking it is "
+                          "there: %s" % (node.lineno, line.strip()))
+
+
 class TheGapRingIsSkippedWhereThereIsNoColourKey(unittest.TestCase):
     """macOS has no colour key. It was measured dead twice and is written up in
     product/frontend/MACOS_UI.md. Punching the ring anyway would paint a

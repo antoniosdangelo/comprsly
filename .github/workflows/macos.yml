@@ -24,6 +24,8 @@ permissions:
 jobs:
   test:
     runs-on: macos-latest
+    # 0.3 min when it works
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,6 +54,9 @@ jobs:
 
   build:
     runs-on: macos-latest
+    # 0.8 min when it does not sign. Signing and notarising is slower, and
+    # notarytool waits on Apple's service, so this one is generous.
+    timeout-minutes: 30
     needs: test
     # The signing gate lives here, not in the steps below, because a step
     # `if` can read the env context but NOT the secrets context. Referencing
@@ -152,10 +157,16 @@ jobs:
   # Screen Recording, so there is nothing here that should legitimately be
   # refused, and a run that goes quiet is the thing worth catching.
   #
-  # THREE TIMES, because the thing being proven is that the Mac app behaves,
-  # and a UI driven across process boundaries fails intermittently or not at
-  # all. One green run proves less than three. fail-fast is off so a flaky
-  # attempt does not hide the other two, and each uploads its own report.
+  # ONCE, since 2026-12-01, Antonio's call. It ran three times, on the
+  # reasoning that a UI driven across process boundaries fails intermittently
+  # and one green run proves less than three. What it cost in practice was
+  # GitHub's Mac capacity: three smoke jobs plus a test and a build is five
+  # Macs per pull request, from a pool GitHub itself reports as "capacity
+  # constrained", and an attempt that waited twenty minutes and was then
+  # cancelled with "The job was not acquired by Runner" read as a failure on
+  # every branch, main included. A flaky result is now a rerun rather than a
+  # vote. The matrix stays, at one entry, so the job and artifact names do not
+  # change and a second attempt is a one character edit if it is ever wanted.
   #
   # Runs on pull requests too, which is what Antonio asked for: the point is
   # to see the Mac behave before a branch is merged, and a skipped job shows
@@ -163,11 +174,15 @@ jobs:
   # hand from the Actions tab without pushing anything.
   smoke:
     runs-on: macos-latest
+    # 1.7 min when it works. The attempt that hangs sits at 20 to 27
+    # minutes and is then cancelled with no failing step, which reads as a
+    # mystery rather than as a timeout. This is what makes it say so.
+    timeout-minutes: 15
     needs: build
     strategy:
       fail-fast: false
       matrix:
-        attempt: [1, 2, 3]
+        attempt: [1]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -213,10 +228,22 @@ jobs:
 
   # Merge to main = live: the newest build replaces the file behind a fixed
   # download link (comprsly.com points at it). Never on pull requests.
+  #
+  # Waits for the smoke run as well as the build, since 2026-12-01. It used to
+  # wait for the build alone, so a Mac download that compiled but could not
+  # draw its badge or apply a fix would still have gone to users: the smoke
+  # is the only thing in here that opens the app and watches it work.
+  #
+  # The cost, stated plainly: if GitHub cancels the smoke for lack of a Mac
+  # (which it reports as "The job was not acquired by Runner"), the release
+  # waits for a rerun instead of going out. That is the safe way round, a
+  # late download rather than a broken one.
   publish:
-    needs: build
+    needs: [build, smoke]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # a download and an upload
+    timeout-minutes: 10
     permissions:
       contents: write
     env:

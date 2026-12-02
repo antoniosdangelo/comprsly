@@ -1,0 +1,81 @@
+name: Linux
+# Builds nothing yet and tests the Linux layer on every pull request.
+#
+# The questions this answers were asked first, by linux-probe.yml, which
+# established on a real Ubuntu machine that AT-SPI reports a focused text
+# box in screen coordinates and that an X11 window lands where it is put.
+# This is the standing version of that: it drives the app itself.
+#
+# X11 under Xvfb, with openbox, because some toolkits do not publish their
+# accessibility tree until a window manager has mapped the window, and
+# because a badge needs a window manager to be above anything.
+#
+# It does NOT cover Wayland. A Wayland client cannot place its own window at
+# screen coordinates, by a decision of the protocol taken partly because a
+# borderless window positioned over a password prompt is an attack, which is
+# a fair description of the badge. Linux support means X11 sessions.
+#
+# ubuntu-latest is free for public repositories.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [sandbox, main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install what the tests need
+        run: |
+          python -m pip install --upgrade pip
+          pip install pillow
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-tk python3-pil python3-pil.imagetk xvfb x11-utils
+      - name: The shared engine and the Linux layer
+        working-directory: product/backend
+        # Under Xvfb because the badge tests build a real Tk window. The
+        # layer itself is import safe without a display, but a badge that
+        # has never been built is a badge nobody has checked.
+        run: xvfb-run --auto-servernum python -m unittest discover -p "test_*.py" -v
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the desktop this needs
+        # The system python, not actions/setup-python: python3-gi is a
+        # distribution package and a pip environment cannot see it.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core gir1.2-atspi-2.0 \
+            python3-gi gir1.2-gtk-3.0 python3-tk python3-pil python3-pil.imagetk \
+            xvfb dbus-x11 x11-utils imagemagick openbox xdotool
+      - name: Drive it, measure it, write down what happened
+        run: |
+          mkdir -p smoke-out
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" \
+            dbus-run-session -- bash -c '
+              gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
+              openbox &
+              sleep 2
+              export GTK_MODULES=gail:atk-bridge
+              /usr/bin/python3 product/tools/linux_smoke.py --out smoke-out
+            '
+      - name: Keep what it measured
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-smoke
+          path: smoke-out/

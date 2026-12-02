@@ -12,6 +12,9 @@ build/dist/
 build/installer-output/
 dist/
 installer-output/
+# Written by the MSIX Packaging Tool next to msix-conversion-template.xml. It
+# carries local paths, and this repository is public.
+build/msix-conversion-template-generated.xml
 *.log
 AutomationLog.txt
 .vs/

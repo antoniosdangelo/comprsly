@@ -39,12 +39,33 @@ a = Analysis(
 )
 pyz = PYZ(a.pure)
 
+# A folder build (onedir), not a single exe, since 2026-12-01.
+#
+# A single exe unpacks everything into %TEMP%\_MEIxxxxxx every time it starts
+# and runs from there. Comprsly runs for days, and on Antonio's machine a Temp
+# cleanup deleted part of that folder while it was running: the next window it
+# opened failed with "Tcl data directory ...\_MEI320282\_tcl_data not found".
+# Any disk or temp cleaner can do that to a long running single exe app.
+#
+# As a folder, nothing is unpacked at run time. The installer copies the whole
+# folder into %LOCALAPPDATA%\Comprsly once and it runs from there, so there is
+# nothing in Temp to delete. It also stops the AI inference worker, which is
+# this same exe started a second time, from unpacking another 50 MB copy into
+# Temp each time it starts.
+#
+# runtime_tmpdir was the other option and was turned down: it is fixed at
+# build time, so a per user path cannot be baked in, and PyInstaller does not
+# document expanding %LOCALAPPDATA% in it on Windows.
+#
+# Both path helpers in main.py keep working as they are: resource_path reads
+# sys._MEIPASS, which PyInstaller points at the _internal folder here, and
+# install_dir_path reads the exe's own folder, which is still the install
+# folder.
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
     [],
+    exclude_binaries=True,
     name='Comprsly',
     debug=False,
     bootloader_ignore_signals=False,
@@ -56,7 +77,6 @@ exe = EXE(
     # already SmartScreen reputation.
     upx=False,
     upx_exclude=[],
-    runtime_tmpdir=None,
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -68,4 +88,17 @@ exe = EXE(
     # properties). The exe file name alone is what the OS falls back to
     # without this, which is why it still said TokenSaver everywhere.
     version='version_info.txt',
+)
+
+# The folder itself: dist\Comprsly\Comprsly.exe beside dist\Comprsly\_internal\,
+# which holds Python, the DLLs and the data, the Tcl folder among them.
+# upx=False for the reason given on the exe above.
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    upx_exclude=[],
+    name='Comprsly',
 )
