@@ -123,7 +123,12 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
             return None
         canvas.alpha_composite(logo, (0, 0))
         if checked:
-            d = max(9, round(size / 4.2))
+            # A terminal row makes the badge 13 to 17 px, where a 9 px dot in
+            # a 2 px ring covered the whole mark and the logo vanished
+            # (Antonio, 2026-12-01: "the icon is gone"). Small badges get a
+            # dot and ring in proportion; 36 px and up are drawn as before.
+            small = size < 36
+            d = max(4, round(size * 0.3)) if small else max(9, round(size / 4.2))
             draw = ImageDraw.Draw(canvas)
             # Inset by the ring's own width, not 1px. Real bug Antonio
             # spotted 2026-07-21: at 1px the ring ran to x=size+1 and y=-1,
@@ -131,7 +136,7 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
             # dot read as a cut-out semicircle. The ring extends RING_PAD
             # beyond the dot on every side, so the dot has to start at least
             # that far in.
-            ring = 2
+            ring = 1 if small else 2
             inset = ring + 1
             # Bottom-right (real ask 2026-07-25, matching the new circle
             # mark's reference design -- a standard presence-dot position,
