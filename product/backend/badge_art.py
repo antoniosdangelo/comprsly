@@ -122,8 +122,21 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
         if logo is None:
             return None
         canvas.alpha_composite(logo, (0, 0))
+        # The mark is a dark disc, so on a dark terminal or dark chat it all
+        # but vanished and only the white "C" showed (2026-12-01). A mid
+        # grey rim gives it an edge there and barely shows on a light page.
+        # Opaque on purpose: Windows deletes anything under
+        # BADGE_ALPHA_CUTOFF, which erased a faint white one.
+        rim = 1 if size < 36 else 2
+        ImageDraw.Draw(canvas).ellipse(
+            (0, 0, size - 1, size - 1), outline=(120, 120, 126, 255), width=rim)
         if checked:
-            d = max(9, round(size / 4.2))
+            # A terminal row makes the badge 13 to 17 px, where a 9 px dot in
+            # a 2 px ring covered the whole mark and the logo vanished
+            # (Antonio, 2026-12-01: "the icon is gone"). Small badges get a
+            # dot and ring in proportion; 36 px and up are drawn as before.
+            small = size < 36
+            d = max(4, round(size * 0.3)) if small else max(9, round(size / 4.2))
             draw = ImageDraw.Draw(canvas)
             # Inset by the ring's own width, not 1px. Real bug Antonio
             # spotted 2026-07-21: at 1px the ring ran to x=size+1 and y=-1,
@@ -131,7 +144,7 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
             # dot read as a cut-out semicircle. The ring extends RING_PAD
             # beyond the dot on every side, so the dot has to start at least
             # that far in.
-            ring = 2
+            ring = 1 if small else 2
             inset = ring + 1
             # Bottom-right (real ask 2026-07-25, matching the new circle
             # mark's reference design -- a standard presence-dot position,

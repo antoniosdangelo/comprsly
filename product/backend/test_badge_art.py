@@ -149,5 +149,31 @@ class MainStillAsksForTheColourKey(unittest.TestCase):
         self.assertIn("key_color=BRAND_DARK", src)
 
 
+@unittest.skipIf(Image is None, "Pillow is not installed on this machine")
+class ATerminalSizedBadgeStillShowsTheLogo(unittest.TestCase):
+    def test_the_dot_covers_under_half_of_a_small_badge(self):
+        """A terminal row draws the badge at 13 to 17 px. The full size dot
+        and ring covered all of it, so only a green dot showed (2026-12-01)."""
+        for size in (13, 15, 17):
+            bare = badge_art.make_heat_badge_image(size, 0, checked=False)
+            dotted = badge_art.make_heat_badge_image(size, 0, checked=True)
+            changed = sum(1 for a, b in zip(bare.getdata(), dotted.getdata())
+                          if a != b)
+            self.assertLess(changed, size * size // 2,
+                            "%d px: the dot hides the logo" % size)
+
+
+@unittest.skipIf(Image is None, "Pillow is not installed on this machine")
+class TheRimSurvivesTheWindowsColourKey(unittest.TestCase):
+    def test_the_rim_is_still_there_after_flattening(self):
+        """A faint rim was deleted by the colour key and never reached the
+        screen (2026-12-01). Its top edge, mid width, must be drawn."""
+        for size in (26, 38, 58):
+            img = badge_art.make_heat_badge_image(size, 0, key_color=KEY)
+            self.assertNotEqual(badge_art.hex_to_rgb(KEY),
+                                img.getpixel((size // 2, 0)),
+                                "%d px: no rim at the top" % size)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

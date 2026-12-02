@@ -290,14 +290,15 @@ class TerminalBadgeInLine(unittest.TestCase):
         r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
         self.assertEqual(r.line_h, 18)
 
-    def test_badge_is_drawn_no_taller_than_the_row(self):
-        """The whole point: a 38 px badge on a 17 px row covers the lines
-        around it. Guards the size, not just the position."""
+    def test_badge_is_drawn_no_taller_than_a_row_and_a_half(self):
+        """A 38 px badge on a 17 px row covers the lines around it, and one
+        exactly a row tall was too small to see (2026-12-01). A row and a
+        half reaches only the empty right end of the row above."""
         badge = app.PersistentBadge.__new__(app.PersistentBadge)
         badge.MIN_SIZE = app.PersistentBadge.MIN_SIZE
         row = app._SimpleRect(100, 978, 1900, 996)
         row.line_h = 18
-        self.assertLessEqual(badge._size_for_rect(row), 18)
+        self.assertLessEqual(badge._size_for_rect(row), 27)
 
     def test_a_normal_box_keeps_the_full_size_badge(self):
         """Browser chats have no line_h and must be untouched by any of this."""
