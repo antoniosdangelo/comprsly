@@ -102,19 +102,18 @@ class EveryBoxThatAlreadyFitIsUntouched(unittest.TestCase):
 
     def test_a_terminal_badge_never_touches_the_pane_edge(self):
         """Split terminals, 2026-12-01: a badge as tall as the row touched
-        the divider and read as spilling into the pane below. It now keeps
-        the same gap as the chat boxes on both sides, for any row height."""
+        the divider and read as spilling into the pane below. It keeps the
+        chat boxes' gap from the pane edge, at a row and a half tall so it
+        is big enough to see, growing up into the row above."""
         for line_h in (14, 17, 18, 25, 40):
             rect = app._pane_bottom_row(100, 900, 600, line_h)
             rect.line_h = line_h
             size, _x, y = place(rect)
-            self.assertGreaterEqual(y, rect.top, "%d row: out of the top"
-                                    % line_h)
-            if line_h - 2 * SHORT_BOX_MARGIN >= app.PersistentBadge.MIN_SIZE:
-                self.assertGreaterEqual(600 - (y + size), SHORT_BOX_MARGIN,
-                                        "%d row: touches the pane edge"
-                                        % line_h)
-                self.assertEqual(line_h - 2 * SHORT_BOX_MARGIN, size)
+            self.assertEqual(max(app.PersistentBadge.MIN_SIZE,
+                                 min(round(line_h * 1.5), FULL)), size)
+            self.assertEqual(SHORT_BOX_MARGIN, 600 - (y + size),
+                             "%d row: not sitting just above the pane edge"
+                             % line_h)
 
     def test_the_toolbar_row_layouts_are_left_to_their_own_rules(self):
         """Tuned per site and already clamped to their box; this change does
