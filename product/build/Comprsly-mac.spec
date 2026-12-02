@@ -81,8 +81,8 @@ app = BUNDLE(
     info_plist={
         'CFBundleName': 'Comprsly',
         'CFBundleDisplayName': 'Comprsly',
-        'CFBundleShortVersionString': '1.1.1',
-        'CFBundleVersion': '1.1.1',
+        'CFBundleShortVersionString': '1.1.2',
+        'CFBundleVersion': '1.1.2',
         'NSHighResolutionCapable': True,
         # No Dock icon: Comprsly lives in the menu bar and floats a badge. A
         # Dock icon would imply a window it does not have.
