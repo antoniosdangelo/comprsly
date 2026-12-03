@@ -85,6 +85,48 @@ VERBOSE_REPLACEMENTS = [
     (re.compile(r"\bit should be noted that\b", re.IGNORECASE), ""),
 ]
 
+# ---- Spanish (R12) -----------------------------------------------------
+# Same three trims, Spanish words. Only phrases that are filler or wordy in
+# every context: anything whose plain replacement changes the verb mood
+# ("en el caso de que" takes the subjunctive, "si" does not) or the gender
+# ("un gran número de" -> "muchos" breaks "personas") is left out on
+# purpose. Deletions only where what is left still reads as an instruction.
+FILLER_PHRASES_ES = [
+    "me preguntaba si podrías",
+    "podrías por favor",
+    "puedes por favor",
+    "si no es mucha molestia",
+    "si no te importa",
+    "solo para que lo sepas",
+    "solo para que sepas",
+    "gracias de antemano",
+    "te lo agradezco mucho",
+    "como ya sabrás",
+    "como sabrás",
+    "no hace falta decir que",
+    "huelga decir que",
+    # Typed without the accent, which is how most people type on an English
+    # keyboard. Only ever deleted, so the missing accent is never written.
+    "me preguntaba si podrias",
+    "podrias por favor",
+    "como ya sabras",
+    "como sabras",
+]
+
+VERBOSE_REPLACEMENTS_ES = [
+    (re.compile(r"\bcon el fin de\b", re.IGNORECASE), "para"),
+    (re.compile(r"\bcon el objetivo de\b", re.IGNORECASE), "para"),
+    (re.compile(r"\bdebido al hecho de que\b", re.IGNORECASE), "porque"),
+    (re.compile(r"\ba pesar del hecho de que\b", re.IGNORECASE), "aunque"),
+    (re.compile(r"\ben este momento\b", re.IGNORECASE), "ahora"),
+    (re.compile(r"\ben el momento actual\b", re.IGNORECASE), "ahora"),
+    (re.compile(r"\ben un futuro (?:cercano|próximo)\b", re.IGNORECASE), "pronto"),
+    (re.compile(r"\bde (?:forma|manera) regular\b", re.IGNORECASE), "regularmente"),
+    (re.compile(r"\bes importante (?:tener en cuenta|señalar|destacar) que\b",
+                re.IGNORECASE), ""),
+    (re.compile(r"\bcabe (?:señalar|destacar|mencionar) que\b", re.IGNORECASE), ""),
+]
+
 # ---- Content protection ------------------------------------------------
 # Real ask 2026-07-20: "protect important content like URLs, numbers, code,
 # names, commands, and formatting." A rule-based edit is only ever applied
@@ -237,7 +279,11 @@ def _make_suggestion(kind, label, start, end, original, replacement):
     }
 
 
-def _find_filler_suggestions(text, protected):
+_FILLER_PHRASES_BY_LANG = {"en": FILLER_PHRASES, "es": FILLER_PHRASES_ES}
+_VERBOSE_BY_LANG = {"en": VERBOSE_REPLACEMENTS, "es": VERBOSE_REPLACEMENTS_ES}
+
+
+def _find_filler_suggestions(text, protected, lang="en"):
     # Match against the ORIGINAL text with IGNORECASE, with \b anchors
     # (audit 2026-07-25, both CONFIRMED live): matching re.escape(phrase)
     # against text.lower() had no word boundaries, so "hi just wanted to say
@@ -246,7 +292,7 @@ def _find_filler_suggestions(text, protected):
     # lowercases to two code points), shifting every span computed after it
     # ("İzmir is nice, i just wanted to say thanks" applied to "Isay").
     out = []
-    for phrase in FILLER_PHRASES:
+    for phrase in _FILLER_PHRASES_BY_LANG[lang]:
         pat = re.compile(r"\b" + re.escape(phrase) + r"\b", re.IGNORECASE)
         for m in pat.finditer(text):
             start, end = m.start(), m.end()
@@ -312,6 +358,14 @@ _SPOKEN_FILLER_RE = re.compile(
     r"\b(?:um+|uhm|uh[\s-]+huh|uh+|erm+|hmm+|you know what i mean|"
     r"you know|i mean)\b", re.IGNORECASE)
 
+# Spanish dictation filler. Left out on purpose: "este" is also "this", and
+# its hesitation form "este..." makes the capitalization rule read the
+# ellipsis as a sentence end ("necesito Ayuda"); "pues", "bueno" and
+# "¿sabes?" too often mean something.
+_SPOKEN_FILLER_RE_ES = re.compile(r"\b(?:eh+|ehm+|em+|mm+|o sea)\b", re.IGNORECASE)
+
+_SPOKEN_FILLER_BY_LANG = {"en": _SPOKEN_FILLER_RE, "es": _SPOKEN_FILLER_RE_ES}
+
 
 def _is_negative_uh_uh(text, start, end, word):
     """True only for a bare "uh" that's one half of "uh-uh"/"uh uh" (the
@@ -327,10 +381,10 @@ def _is_negative_uh_uh(text, start, end, word):
     return False
 
 
-def _find_spoken_filler_suggestions(text, protected):
+def _find_spoken_filler_suggestions(text, protected, lang="en"):
     out = []
     claimed = []
-    for m in _SPOKEN_FILLER_RE.finditer(text):
+    for m in _SPOKEN_FILLER_BY_LANG[lang].finditer(text):
         start, end = m.start(), m.end()
         if _overlaps_any(start, end, protected) or _overlaps_any(start, end, claimed):
             continue
@@ -380,9 +434,9 @@ def _find_spoken_filler_suggestions(text, protected):
     return out
 
 
-def _find_verbose_suggestions(text, protected):
+def _find_verbose_suggestions(text, protected, lang="en"):
     out = []
-    for pattern, replacement in VERBOSE_REPLACEMENTS:
+    for pattern, replacement in _VERBOSE_BY_LANG[lang]:
         for m in pattern.finditer(text):
             start, end = m.start(), m.end()
             if _overlaps_any(start, end, protected):
@@ -2532,6 +2586,7 @@ def _tag(suggs, tier, reason=""):
 
 EVERY_LANGUAGE = frozenset(_language.SUPPORTED) | {None}
 ENGLISH_ONLY = frozenset({"en"})
+ENGLISH_AND_SPANISH = frozenset({"en", "es"})
 
 _RULE_LANGUAGES = {
     # Structural. A doubled word, a doubled comma, a missing space after a
@@ -2557,9 +2612,12 @@ _RULE_LANGUAGES = {
     # trigger words are English, and harmless is not the same as off: two of
     # them test candidate words against an English word list and so DO fire,
     # which is how an Italian "cosa non" was measured becoming "cos anon".
-    _find_filler_suggestions: ENGLISH_ONLY,
-    _find_spoken_filler_suggestions: ENGLISH_ONLY,
-    _find_verbose_suggestions: ENGLISH_ONLY,
+    #
+    # The three trims below carry their own Spanish tables (R12) and are
+    # handed the language, so they claim Spanish too.
+    _find_filler_suggestions: ENGLISH_AND_SPANISH,
+    _find_spoken_filler_suggestions: ENGLISH_AND_SPANISH,
+    _find_verbose_suggestions: ENGLISH_AND_SPANISH,
     _find_redundant_sentence_suggestions: ENGLISH_ONLY,
     _find_a_an_suggestions: ENGLISH_ONLY,
     _find_lowercase_i_suggestions: ENGLISH_ONLY,
@@ -2612,11 +2670,11 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
 
     protected = _protected_spans(text)
     suggestions = []
-    suggestions.extend(_tag(run(_find_filler_suggestions, text, protected),
+    suggestions.extend(_tag(run(_find_filler_suggestions, text, protected, language),
                             3, "Optional style trim"))
-    suggestions.extend(_tag(run(_find_spoken_filler_suggestions, text, protected),
+    suggestions.extend(_tag(run(_find_spoken_filler_suggestions, text, protected, language),
                             3, "Optional style trim"))
-    suggestions.extend(_tag(run(_find_verbose_suggestions, text, protected),
+    suggestions.extend(_tag(run(_find_verbose_suggestions, text, protected, language),
                             3, "Optional wording change"))
     suggestions.extend(_tag(run(_find_redundant_sentence_suggestions, text, protected),
                             3, "Looks repeated, review before removing"))
