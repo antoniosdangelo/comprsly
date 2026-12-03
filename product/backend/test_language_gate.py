@@ -102,9 +102,69 @@ class WhatSurvivesOutsideEnglish(unittest.TestCase):
         self.assertEqual(self.STRUCTURAL - {"_find_space_before_punct_suggestions"},
                          self.claiming("fr"))
 
-    def test_the_other_four_languages_get_the_structural_set(self):
-        for code in ("es", "pt", "de", "it"):
+    def test_the_other_three_languages_get_the_structural_set(self):
+        for code in ("pt", "de", "it"):
             self.assertEqual(self.STRUCTURAL, self.claiming(code), code)
+
+    def test_spanish_also_gets_the_three_trims_with_spanish_tables(self):
+        self.assertEqual(self.STRUCTURAL | {
+            "_find_filler_suggestions", "_find_spoken_filler_suggestions",
+            "_find_verbose_suggestions"}, self.claiming("es"))
+
+
+class SpanishTrims(unittest.TestCase):
+    """R12: Spanish filler, spoken filler and wordy phrases, with Spanish
+    words in, Spanish words out, and English left exactly as it was."""
+
+    def applied(self, text, lang="es"):
+        return se.apply_suggestions(text, se.analyze(text, lang)["suggestions"])
+
+    def test_a_spanish_prompt_gets_the_spanish_trims(self):
+        text = ("Me preguntaba si podrías revisar este código con el fin de "
+                "encontrar el error, gracias de antemano.")
+        self.assertEqual("es", language.detect(text))
+        edits = offered(text, "es")
+        self.assertIn(("con el fin de", "para"), edits)
+        self.assertIn(("Me preguntaba si podrías", ""), edits)
+        self.assertIn(("gracias de antemano", ""), edits)
+        self.assertEqual(se.analyze(text, "es"),
+                         se.analyze_in_its_own_language(text))
+
+    def test_verbose_phrases(self):
+        for wordy, plain in (("debido al hecho de que", "porque"),
+                             ("a pesar del hecho de que", "aunque"),
+                             ("en este momento", "ahora")):
+            self.assertEqual("El servidor falla %s no hay memoria." % plain,
+                             self.applied("El servidor falla %s no hay memoria."
+                                          % wordy), wordy)
+        self.assertEqual("El archivo es grande.",
+                         self.applied("Cabe destacar que el archivo es grande."))
+
+    def test_sentence_start_keeps_its_capital(self):
+        self.assertIn(("Con el fin de", "Para"),
+                      offered("Con el fin de probarlo, ejecuta los tests", "es"))
+
+    def test_spoken_filler(self):
+        self.assertEqual("Necesito ayuda con el script.",
+                         self.applied("o sea, necesito, eh, ayuda con el script"))
+
+    def test_este_is_a_word_not_filler(self):
+        self.assertEqual("Revisa este archivo y este otro.",
+                         self.applied("revisa este archivo y este otro"))
+
+    def test_spanish_tables_never_touch_english(self):
+        text = "con el fin de testing, o sea, eh, please note that it works"
+        self.assertNotIn(("con el fin de", "para"), offered(text, "en"))
+        self.assertIn(("please note that", ""), offered(text, "en"))
+
+    def test_english_tables_never_touch_spanish(self):
+        edits = offered("in order to probar el código, por favor", "es")
+        self.assertNotIn(("in order to", "to"), edits)
+
+    def test_other_languages_get_no_trims(self):
+        for code in ("pt", "it", "de", "fr", None):
+            edits = offered("con el fin de, o sea, eh", code)
+            self.assertFalse([e for e in edits if e[1] in ("", "para")], code)
 
 
 class TheItalianMisfireIsDead(unittest.TestCase):

@@ -26,6 +26,21 @@ which is the only honest test that they travelled.
 
 import os
 
+from PyInstaller.utils.hooks import collect_all
+
+# The AI engine is a compiled library PyInstaller cannot see through, and it
+# loads onnxruntime's own libonnxruntime.so from that package's capi folder
+# at import time, so both have to travel.
+_ai_d, _ai_b, _ai_h = collect_all('onnxruntime_genai')
+# It finds that library by globbing onnxruntime/capi/libonnxruntime.so*, so
+# it goes in as a plain file at exactly that path; as a binary PyInstaller
+# would be free to move it next to the executable.
+import glob
+import onnxruntime as _ort
+_ai_d += [(f, 'onnxruntime/capi') for f in glob.glob(os.path.join(
+    os.path.dirname(_ort.__file__), 'capi', 'libonnxruntime.so*'))]
+assert any('libonnxruntime' in f for f, _ in _ai_d), 'libonnxruntime.so not found'
+
 block_cipher = None
 
 HERE = os.path.dirname(os.path.abspath(SPEC))
@@ -36,8 +51,8 @@ if not os.path.exists(_ICON):
 a = Analysis(
     ['../backend/main_linux.py'],
     pathex=['../backend'],
-    binaries=[],
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
+    binaries=_ai_b,
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
     hiddenimports=[
         'engine', 'engine.geometry', 'engine.storage', 'engine.text_offsets',
         'platform_linux', 'platform_linux.accessibility',
@@ -54,7 +69,9 @@ a = Analysis(
         # ImageTk finds Tk through this at run time, so nothing static sees it.
         'PIL._tkinter_finder',
         'tkinter',
-    ],
+        # The local AI step: the model download and the inference worker.
+        'local_model', 'onnxruntime_genai', 'onnxruntime',
+    ] + _ai_h,
     hookspath=[],
     runtime_hooks=[],
     # Windows and macOS only. Importing either here would fail the build.
