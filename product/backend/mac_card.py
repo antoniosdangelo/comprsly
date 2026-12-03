@@ -244,8 +244,19 @@ class MacCard(card_steps.TwoSteps):
     # card activated us. See the module docstring.
 
     def write(self, text):
+        # The user's app goes back to the front first: if it refuses the
+        # direct write, the fallback is a paste, and a paste lands in whatever
+        # app is active, which after a click on the card is Comprsly.
+        import time
+
+        if window.activate_app(self.owner_pid):
+            time.sleep(0.15)
+        self._handed_back = True
         return input.write_into(self.element, text)
 
     def hand_back(self):
-        # Give the user back the application they were typing in.
-        window.activate_app(self.owner_pid)
+        # Give the user back the application they were typing in, unless the
+        # write just did.
+        if not getattr(self, "_handed_back", False):
+            window.activate_app(self.owner_pid)
+        self._handed_back = False
