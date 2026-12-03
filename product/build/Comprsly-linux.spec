@@ -51,6 +51,8 @@ a = Analysis(
         'badge_art', 'suggestion_engine', 'language',
         'review_card', 'linux_card', 'linux_badge',
         'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk',
+        # ImageTk finds Tk through this at run time, so nothing static sees it.
+        'PIL._tkinter_finder',
         'tkinter',
     ],
     hookspath=[],
