@@ -28,6 +28,12 @@ jobs:
           python-version: "3.12"
       - name: App compiles
         run: python -m py_compile product/backend/*.py product/tools/*.py
+      - name: Formatting and lint
+        # Rules in ruff.toml. To fix locally: ruff format . && ruff check --fix .
+        run: |
+          pip install ruff==0.17.6
+          ruff format --check .
+          ruff check .
 
   # On Windows deliberately: main.py does `from ctypes import wintypes` at
   # import time, which does not exist on Linux, so these cannot run on the

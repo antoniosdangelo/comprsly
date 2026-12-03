@@ -21,9 +21,20 @@ ENGINE = os.path.join(HERE, "engine")
 
 # Anything here means the file stopped being portable.
 BANNED = {
-    "ctypes", "winreg", "uiautomation", "comtypes", "win32api", "win32gui",
-    "win32con", "win32clipboard", "pywintypes", "pystray", "tkinter",
-    "winspell", "main", "webui",
+    "ctypes",
+    "winreg",
+    "uiautomation",
+    "comtypes",
+    "win32api",
+    "win32gui",
+    "win32con",
+    "win32clipboard",
+    "pywintypes",
+    "pystray",
+    "tkinter",
+    "winspell",
+    "main",
+    "webui",
 }
 
 
@@ -50,13 +61,15 @@ class EngineStaysPortable(unittest.TestCase):
                     mods = [node.module.split(".")[0]]
                 for m in mods:
                     self.assertNotIn(
-                        m, BANNED,
+                        m,
+                        BANNED,
                         "engine/%s imports %r, which ties the shared engine to one OS" % (name, m),
                     )
 
     def test_it_imports_without_the_windows_layer(self):
         """If this needs main.py, it is not a shared engine."""
         from engine import geometry, storage
+
         self.assertTrue(callable(geometry._pane_bottom_row))
         self.assertTrue(callable(storage._write_json_atomically))
 
@@ -65,7 +78,8 @@ class EngineStaysPortable(unittest.TestCase):
             src = open(path, encoding="utf-8").read()
             for needle in ("windll", "LOCALAPPDATA", "C:\\", "HKEY_", ".exe"):
                 self.assertNotIn(
-                    needle, src,
+                    needle,
+                    src,
                     "engine/%s mentions %r, which belongs in the platform layer" % (name, needle),
                 )
 
@@ -75,38 +89,47 @@ class TheGeometryStillBehaves(unittest.TestCase):
 
     def test_pane_bottom_row_is_the_panes_last_row(self):
         from engine.geometry import _pane_bottom_row
+
         r = _pane_bottom_row(100, 1900, 1080, 18)
         self.assertEqual((r.left, r.top, r.right, r.bottom), (100, 1062, 1900, 1080))
 
     def test_pane_bottom_row_ignores_everything_above_it(self):
         from engine.geometry import _pane_bottom_row
+
         a = _pane_bottom_row(100, 1900, 1080, 18)
         b = _pane_bottom_row(100, 1900, 1080, 18)
         self.assertEqual((a.top, a.bottom), (b.top, b.bottom))
 
     def test_badge_inset_adds_the_override(self):
         from engine.geometry import _badge_inset_for
+
         self.assertEqual(_badge_inset_for("ChatGPT", 16, {"ChatGPT": 56}), 72)
         self.assertEqual(_badge_inset_for("Claude Code", 16, {"ChatGPT": 56}), 16)
 
     def test_heat_runs_green_to_red(self):
         from engine.geometry import _heat_color
+
         green, red = _heat_color(0, 6), _heat_color(6, 6)
         self.assertGreater(green[1], green[0], "no suggestions should read green")
         self.assertGreater(red[0], red[1], "a lot of suggestions should read red")
 
     def test_heat_never_divides_by_zero(self):
         from engine.geometry import _heat_color
+
         self.assertEqual(len(_heat_color(3, 0)), 4)
 
-    @unittest.skipUnless(sys.platform == "win32",
-                         "main.py calls ctypes.windll at import; Windows only")
+    @unittest.skipUnless(
+        sys.platform == "win32", "main.py calls ctypes.windll at import; Windows only"
+    )
     def test_the_windows_layer_still_calls_them_the_old_way(self):
         """main.py keeps the original one argument signatures, so no call site
         in those 11,700 lines had to change."""
         import main
-        self.assertEqual(main._badge_inset_for("ChatGPT"),
-                         main.BADGE_INSIDE_INSET + main.BADGE_INSIDE_INSET_OVERRIDES["ChatGPT"])
+
+        self.assertEqual(
+            main._badge_inset_for("ChatGPT"),
+            main.BADGE_INSIDE_INSET + main.BADGE_INSIDE_INSET_OVERRIDES["ChatGPT"],
+        )
         self.assertEqual(len(main._heat_color(2)), 4)
 
 

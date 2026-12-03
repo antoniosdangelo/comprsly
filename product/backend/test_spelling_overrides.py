@@ -33,8 +33,9 @@ import suggestion_engine
 # One of each: a capitalization fix, a repeated word, and a misspelling from
 # the override table. None of the three needs a dictionary. This is the
 # sentence the macOS smoke run types, which is how the bug surfaced.
-SENTENCE = ("i think we should basically just go ahead and and update teh "
-            "readme file, if that makes sense.")
+SENTENCE = (
+    "i think we should basically just go ahead and and update teh readme file, if that makes sense."
+)
 
 
 def no_spell_checker():
@@ -65,8 +66,12 @@ class TheCuratedTableNeedsNoDictionary(unittest.TestCase):
         self.assertNotIn("and and", out)
 
     def test_a_sample_of_the_table_all_the_way_through(self):
-        for wrong, right in (("alot", "a lot"), ("seperate", "separate"),
-                             ("definately", "definitely"), ("recieve", "receive")):
+        for wrong, right in (
+            ("alot", "a lot"),
+            ("seperate", "separate"),
+            ("definately", "definitely"),
+            ("recieve", "receive"),
+        ):
             with self.subTest(wrong=wrong):
                 with no_spell_checker():
                     out, _ = fixed("please %s the files before you continue" % wrong)
@@ -95,17 +100,23 @@ class OnlyTheDictionaryHalfDegrades(unittest.TestCase):
         has no answer without one. Those keep their early return."""
         with no_spell_checker():
             self.assertEqual(
-                [], suggestion_engine._find_orphan_letter_join_suggestions(
-                    "lets tak eto them about it", []))
+                [],
+                suggestion_engine._find_orphan_letter_join_suggestions(
+                    "lets tak eto them about it", []
+                ),
+            )
             self.assertEqual(
-                [], suggestion_engine._find_misplaced_space_suggestions(
-                    "lets tak eto them about it", []))
+                [],
+                suggestion_engine._find_misplaced_space_suggestions(
+                    "lets tak eto them about it", []
+                ),
+            )
 
 
 @unittest.skipUnless(
-    suggestion_engine.speller is not None
-    and suggestion_engine.speller.is_available(),
-    "needs a real spell checker on this machine")
+    suggestion_engine.speller is not None and suggestion_engine.speller.is_available(),
+    "needs a real spell checker on this machine",
+)
 class TheRealCheckerIsUnchanged(unittest.TestCase):
     """The checker is still consulted where there is one. If this stops being
     true, Windows has quietly lost every correction outside the 75."""

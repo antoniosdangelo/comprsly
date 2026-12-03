@@ -27,6 +27,7 @@ from platform_linux import accessibility, window
 def an_image(width, height, opaque):
     """An RGBA image where `opaque` is the set of (x, y) that are solid."""
     from PIL import Image
+
     image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     pixels = image.load()
     for x, y in opaque:
@@ -51,7 +52,7 @@ class TheShapeMask(unittest.TestCase):
         """A 9 pixel row takes two bytes, and the ninth pixel starts the
         second one. Rows that run on from each other would skew the mask."""
         data, _w, _h = window._bitmap_from_alpha(an_image(9, 2, [(8, 1)]))
-        self.assertEqual(4, len(data))              # 2 bytes a row, 2 rows
+        self.assertEqual(4, len(data))  # 2 bytes a row, 2 rows
         self.assertEqual(bytes([0, 0, 0, 1]), data)
 
     def test_a_transparent_image_masks_nothing(self):
@@ -68,6 +69,7 @@ class TheShapeMask(unittest.TestCase):
         has to land somewhere, and it lands on the threshold rather than on
         whatever the first pixel happened to be."""
         from PIL import Image
+
         image = Image.new("RGBA", (8, 1), (0, 0, 0, 0))
         pixels = image.load()
         pixels[0, 0] = (255, 255, 255, 127)
@@ -91,21 +93,24 @@ class WithNoLinuxUnderneath(unittest.TestCase):
         self.assertEqual([], accessibility.interfaces(None))
 
     def test_an_element_that_cannot_exist_is_handled(self):
-        for call in (accessibility.element_rect, accessibility.read_text,
-                     accessibility.element_role):
+        for call in (
+            accessibility.element_rect,
+            accessibility.read_text,
+            accessibility.element_role,
+        ):
             self.assertIsNone(call("not an element"), call.__name__)
         self.assertIsNone(accessibility.write_text("x", "y"))
 
     def test_the_window_helpers_fail_closed(self):
         self.assertFalse(window.cut_to_shape(None, None))
-        self.assertEqual("opaque",
-                         window.make_badge_window_transparent(None, None))
+        self.assertEqual("opaque", window.make_badge_window_transparent(None, None))
 
     def test_a_forced_rung_is_honoured_without_asking_x(self):
         """The smoke run forces each rung to measure it. Forcing the lower
         one must not quietly try the higher one first."""
-        self.assertEqual("opaque", window.make_badge_window_transparent(
-            None, "an image", prefer="opaque"))
+        self.assertEqual(
+            "opaque", window.make_badge_window_transparent(None, "an image", prefer="opaque")
+        )
 
 
 class WhichSessionThisIs(unittest.TestCase):
@@ -114,8 +119,9 @@ class WhichSessionThisIs(unittest.TestCase):
     detail, it is whether there is a product."""
 
     def setUp(self):
-        self.was = {k: os.environ.get(k) for k in
-                    ("WAYLAND_DISPLAY", "DISPLAY", "XDG_SESSION_TYPE")}
+        self.was = {
+            k: os.environ.get(k) for k in ("WAYLAND_DISPLAY", "DISPLAY", "XDG_SESSION_TYPE")
+        }
         for key in self.was:
             os.environ.pop(key, None)
         self.addCleanup(self.restore)
@@ -169,13 +175,17 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
             def record(*args):
                 self.parent.calls.append((call, args))
                 return self.parent.answers.get(call, 1)
+
             return record
 
     def setUp(self):
         self.calls = []
-        self.answers = {"XOpenDisplay": 0x7f00, "XSetErrorHandler": 0x1234,
-                        "XShapeQueryExtension": 1,
-                        "XCreatePixmapFromBitmapData": 0xabc}
+        self.answers = {
+            "XOpenDisplay": 0x7F00,
+            "XSetErrorHandler": 0x1234,
+            "XShapeQueryExtension": 1,
+            "XCreatePixmapFromBitmapData": 0xABC,
+        }
         self.was = window._SHAPE
         window._SHAPE = (self.FakeLib(self, "x11"), self.FakeLib(self, "ext"))
         self.addCleanup(setattr, window, "_SHAPE", self.was)
@@ -196,6 +206,7 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
 
             def wm_frame(self):
                 return frame
+
         return FakeTk()
 
     def made(self, name):
@@ -217,6 +228,7 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
             count_p._obj.value = 0
             test.calls.append(("XQueryTree", (window,)))
             return 1
+
         window._SHAPE[0].XQueryTree = query
 
     def test_it_climbs_to_the_window_that_is_really_on_screen(self):
@@ -224,12 +236,12 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         Measured on the runner: the inner window was cut correctly and a
         38x38 square of Tk's default grey sat behind it, which is the
         wrapper painting its own background around a shaped child."""
-        self.tree({0x555: 0xaaa})          # inner -> wrapper -> root
+        self.tree({0x555: 0xAAA})  # inner -> wrapper -> root
         self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
-        self.assertEqual(0xaaa, self.made("XShapeCombineMask")[0][1][1])
+        self.assertEqual(0xAAA, self.made("XShapeCombineMask")[0][1][1])
 
     def test_a_window_already_on_the_root_is_cut_as_it_is(self):
-        self.tree({})                      # its parent is the root already
+        self.tree({})  # its parent is the root already
         self.assertTrue(window.cut_to_shape(self.a_window(0x555), self.image))
         self.assertEqual(0x555, self.made("XShapeCombineMask")[0][1][1])
 
@@ -246,15 +258,13 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         success, and changes nothing anybody can see, because the wrapper
         around it is still a full square and still paints. Measured on the
         runner 2026-12-01: "shaped", and corners that changed 100%."""
-        self.assertTrue(window.cut_to_shape(
-            self.a_window(0x555, frame="0xaaa"), self.image))
-        self.assertEqual(0xaaa, self.made("XShapeCombineMask")[0][1][1])
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555, frame="0xaaa"), self.image))
+        self.assertEqual(0xAAA, self.made("XShapeCombineMask")[0][1][1])
 
     def test_without_a_wrapper_it_cuts_the_window_itself(self):
         """wm_frame can answer nothing, and an answer of nothing is not a
         reason to give up on a badge."""
-        self.assertTrue(window.cut_to_shape(
-            self.a_window(0x555, frame=""), self.image))
+        self.assertTrue(window.cut_to_shape(self.a_window(0x555, frame=""), self.image))
         self.assertEqual(0x555, self.made("XShapeCombineMask")[0][1][1])
 
     def test_tk_is_flushed_before_another_connection_asks(self):
@@ -263,8 +273,7 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         did not exist there."""
         window.cut_to_shape(self.a_window(), self.image)
         order = [c[0] for c in self.calls]
-        self.assertLess(order.index("update_idletasks"),
-                        order.index("XShapeCombineMask"))
+        self.assertLess(order.index("update_idletasks"), order.index("XShapeCombineMask"))
 
     def test_a_window_tk_has_not_made_is_not_shaped(self):
         self.assertFalse(window.cut_to_shape(self.a_window(0), self.image))
@@ -281,9 +290,11 @@ class TheShapeCallWithAFakeXServer(unittest.TestCase):
         """The handler records rather than exits, so the answer has to be
         read back. Returning True here is how a square badge gets reported
         as a round one."""
+
         def explode(*_args):
             window._errors.append(1)
             return 1
+
         window._SHAPE[0].XSync = explode
         self.assertFalse(window.cut_to_shape(self.a_window(), self.image))
 

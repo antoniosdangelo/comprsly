@@ -56,7 +56,9 @@ def referenced_paths():
     return [
         (key, value)
         for key, value in found
-        if value and "{" not in value and not value.lower().startswith("dist" + os.sep)
+        if value
+        and "{" not in value
+        and not value.lower().startswith("dist" + os.sep)
         and not value.lower().startswith("dist" + B)
     ]
 
@@ -75,8 +77,7 @@ class TheInstallerScriptPointsAtRealFiles(unittest.TestCase):
         self.assertEqual(
             [],
             missing,
-            "installer.iss points at files that are not there:\n  "
-            + "\n  ".join(missing),
+            "installer.iss points at files that are not there:\n  " + "\n  ".join(missing),
         )
 
     def test_the_wizard_images_are_the_ones_that_moved(self):

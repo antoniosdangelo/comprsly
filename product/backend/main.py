@@ -53,6 +53,7 @@ from tkinter import font as tkfont
 try:
     import uiautomation as auto
     from uiautomation import PatternId
+
     _UIA_IMPORT_ERROR = None
 except Exception as _uia_e:  # pragma: no cover - only trips on a broken host
     auto = None
@@ -65,8 +66,12 @@ except Exception as _uia_e:  # pragma: no cover - only trips on a broken host
 from engine import geometry as _geometry
 from engine.geometry import SHORT_BOX_MARGIN, _SimpleRect, _pane_bottom_row
 from engine.storage import (
-    _write_json_atomically, load_settings, save_settings,
-    load_history, append_history, save_badge_position,
+    _write_json_atomically,
+    load_settings,
+    save_settings,
+    load_history,
+    append_history,
+    save_badge_position,
 )
 import engine.storage as _storage
 
@@ -75,13 +80,13 @@ def _badge_inset_for(app_label):
     """Kept at its original name and signature so no call site changed. The
     maths is in engine/geometry.py; the two numbers are DPI scaled, which is an
     operating system concept, so they are supplied from here."""
-    return _geometry._badge_inset_for(
-        app_label, BADGE_INSIDE_INSET, BADGE_INSIDE_INSET_OVERRIDES)
+    return _geometry._badge_inset_for(app_label, BADGE_INSIDE_INSET, BADGE_INSIDE_INSET_OVERRIDES)
 
 
 def _heat_color(count):
     """Same arrangement as _badge_inset_for above."""
     return _geometry._heat_color(count, BADGE_HEAT_MAX)
+
 
 import language
 import local_model
@@ -131,6 +136,7 @@ PLACEHOLDER_TEXTS = {
 def is_placeholder_text(text):
     return (text or "").strip().lower() in PLACEHOLDER_TEXTS
 
+
 try:
     import pystray
     from PIL import Image, ImageDraw, ImageTk
@@ -150,7 +156,7 @@ except ImportError:
 # text, badge) is Comprsly branded below.
 BRAND_NAME = "Comprsly"
 BRAND_PRIMARY = "#6471db"  # sampled directly from the supplied logo's gradient
-BRAND_DARK = "#0b0b0d"     # matches the logo's own icon-card background
+BRAND_DARK = "#0b0b0d"  # matches the logo's own icon-card background
 # Real ask 2026-07-20: bigger badge, and a green->red "heat ring" around
 # the logo instead of a number, the more the prompt could be compacted /
 # grammar-fixed, the redder the ring, starting green when it's clean.
@@ -229,6 +235,7 @@ DESIGN_BADGE_SIZE = 58
 # separate axis: capping width against a specific host WINDOW that's
 # narrower than the design width, regardless of which monitor/DPI it's on.
 MIN_POPUP_WIDTH = 260
+
 
 # A STEP FUNCTION, not a curve. Two outcomes only:
 #
@@ -335,6 +342,7 @@ FONT_SCALE_MONITOR = 1.28
 def font_scale_for_dpi(dpi):
     return FONT_SCALE_LAPTOP if dpi >= 120 else FONT_SCALE_MONITOR
 
+
 # Initial value uses the PRIMARY monitor's DPI directly (no window exists
 # yet at module load to ask apply_scale_for_window's usual way) -- correct
 # for a single-monitor start, and re-derived properly for whichever real
@@ -346,10 +354,12 @@ _scale_listeners = []
 
 
 class _MONITORINFO(ctypes.Structure):
-    _fields_ = [("cbSize", ctypes.c_ulong),
-                ("rcMonitor", wintypes.RECT),
-                ("rcWork", wintypes.RECT),
-                ("dwFlags", ctypes.c_ulong)]
+    _fields_ = [
+        ("cbSize", ctypes.c_ulong),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", ctypes.c_ulong),
+    ]
 
 
 def _monitor_from_point(x, y):
@@ -357,15 +367,15 @@ def _monitor_from_point(x, y):
     user32 = ctypes.windll.user32
     user32.MonitorFromPoint.argtypes = [wintypes.POINT, ctypes.c_ulong]
     user32.MonitorFromPoint.restype = ctypes.c_void_p
-    return user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)),
-                                   MONITOR_DEFAULTTONEAREST)
+    return user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), MONITOR_DEFAULTTONEAREST)
 
 
 def _dpi_of_monitor(hmon):
     try:
         dpi_x, dpi_y = ctypes.c_uint(), ctypes.c_uint()
         ctypes.windll.shcore.GetDpiForMonitor(
-            ctypes.c_void_p(hmon), 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y))
+            ctypes.c_void_p(hmon), 0, ctypes.byref(dpi_x), ctypes.byref(dpi_y)
+        )
         return float(dpi_x.value) or REFERENCE_DPI
     except Exception:
         return REFERENCE_DPI
@@ -377,8 +387,10 @@ def monitor_work_area(x, y):
         hmon = _monitor_from_point(x, y)
         info = _MONITORINFO()
         info.cbSize = ctypes.sizeof(_MONITORINFO)
-        ctypes.windll.user32.GetMonitorInfoW.argtypes = [ctypes.c_void_p,
-                                                         ctypes.POINTER(_MONITORINFO)]
+        ctypes.windll.user32.GetMonitorInfoW.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(_MONITORINFO),
+        ]
         if not ctypes.windll.user32.GetMonitorInfoW(ctypes.c_void_p(hmon), ctypes.byref(info)):
             return None
         r = info.rcWork
@@ -464,17 +476,21 @@ def fit_within_window_and_monitor(x, y, width, height, anchor_x, anchor_y):
     the Mac.
     """
     return _geometry.fit_within_window_and_screen(
-        x, y, width, height,
+        x,
+        y,
+        width,
+        height,
         monitor_work_area(x + width // 2, y + height // 2),
-        _host_window_rect(anchor_x, anchor_y))
+        _host_window_rect(anchor_x, anchor_y),
+    )
 
 
 def fit_on_one_monitor(x, y, width, height):
     """Nudge a rect so it sits entirely on one monitor. See
     engine.geometry.fit_on_one_screen, which is the whole of it."""
     return _geometry.fit_on_one_screen(
-        x, y, width, height,
-        monitor_work_area(x + width // 2, y + height // 2))
+        x, y, width, height, monitor_work_area(x + width // 2, y + height // 2)
+    )
 
 
 def _card_corner(bx, by, anchor_x, anchor_y):
@@ -522,8 +538,11 @@ def _card_corner(bx, by, anchor_x, anchor_y):
     _finalize actually positions from removes that margin entirely rather
     than narrowing it."""
     return _geometry.card_corner(
-        bx, BADGE_ICON_SIZE, POPUP_WIDTH,
-        _host_window_rect(anchor_x, anchor_y) or monitor_work_area(anchor_x, anchor_y))
+        bx,
+        BADGE_ICON_SIZE,
+        POPUP_WIDTH,
+        _host_window_rect(anchor_x, anchor_y) or monitor_work_area(anchor_x, anchor_y),
+    )
 
 
 def apply_scale_for_window(hwnd_or_point):
@@ -556,10 +575,12 @@ def apply_scale_for_window(hwnd_or_point):
     # S()/UI_SCALE -- see badge_scale_for_dpi's docstring. The card/font
     # sizing above is untouched, exactly the ship-one-size decision.
     BADGE_ICON_SIZE = max(1, int(round(DESIGN_BADGE_SIZE * badge_scale_for_dpi(dpi))))
-    log(f"screen changed: {dpi:.0f} dpi -> scale {UI_SCALE:.2f}, "
+    log(
+        f"screen changed: {dpi:.0f} dpi -> scale {UI_SCALE:.2f}, "
         f"card {POPUP_WIDTH}px, badge {BADGE_ICON_SIZE}px, "
-        f"text {9 * (96.0/72.0) * UI_SCALE * font_scale_for_dpi(dpi):.0f}px "
-        f"(font profile: {'laptop' if dpi >= 120 else 'monitor'})")
+        f"text {9 * (96.0 / 72.0) * UI_SCALE * font_scale_for_dpi(dpi):.0f}px "
+        f"(font profile: {'laptop' if dpi >= 120 else 'monitor'})"
+    )
     for fn in _scale_listeners:
         try:
             fn()
@@ -621,7 +642,9 @@ def clamp_popup_width_to_host(hwnd):
     HOST_FRACTION = 0.31
     new_width = max(S(MIN_POPUP_WIDTH), min(design_width, int(host_width * HOST_FRACTION)))
     if new_width != POPUP_WIDTH:
-        log(f"card width adjusted for host window ({host_width}px wide): {POPUP_WIDTH}px -> {new_width}px")
+        log(
+            f"card width adjusted for host window ({host_width}px wide): {POPUP_WIDTH}px -> {new_width}px"
+        )
     _set_popup_width(new_width)
 
 
@@ -630,9 +653,6 @@ BADGE_HEAT_MAX = 6  # suggestion count at which the ring is fully red
 # with version_info.txt and installer.iss (it drifted to a stale 0.9.4 while
 # those advanced, so the UI lied about the version -- 2026-07-22).
 APP_VERSION = "1.1.3"
-
-
-
 
 
 def _load_mark_dark_image(size):
@@ -651,7 +671,6 @@ def _load_mark_dark_image(size):
         return img.resize((size, size), Image.LANCZOS)
     except Exception:
         return None
-
 
 
 def _load_app_icon_image(size):
@@ -685,15 +704,13 @@ def _make_heat_badge_image(size, count, checked=True, ring_width=None):
     hard edge against that exact shade. macOS has no colour key and passes
     nothing, which keeps the alpha. Same function, same pixels here.
     """
-    return badge_art.make_heat_badge_image(size, count, checked=checked,
-                                           key_color=BRAND_DARK)
+    return badge_art.make_heat_badge_image(size, count, checked=checked, key_color=BRAND_DARK)
 
 
 # product/ , the folder holding backend/, frontend/ and the shipped docs. Only
 # meaningful when running from source; a frozen build uses _MEIPASS and the
 # executable's own directory instead.
 PRODUCT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
 
 
 def resource_path(relative_path):
@@ -733,9 +750,11 @@ def install_dir_path(relative_path):
     real install dir when frozen (installer.iss's DefaultDirName places
     Comprsly.exe and ACKNOWLEDGEMENTS.txt side by side); running from
     source, that file sits at the product/ root, one level above this file."""
-    base = (os.path.dirname(os.path.abspath(sys.executable))
-            if getattr(sys, "frozen", False)
-            else PRODUCT_ROOT)
+    base = (
+        os.path.dirname(os.path.abspath(sys.executable))
+        if getattr(sys, "frozen", False)
+        else PRODUCT_ROOT
+    )
     return os.path.join(base, relative_path)
 
 
@@ -806,6 +825,7 @@ def _migrate_legacy_data_dir():
             return
         os.makedirs(LOG_DIR, exist_ok=True)
         import shutil
+
         for name in ("settings.json", "history.json", "badge_position.json"):
             old = os.path.join(_LEGACY_DATA_DIR, name)
             new = os.path.join(LOG_DIR, name)
@@ -823,7 +843,9 @@ LOG_PATH = os.path.join(LOG_DIR, "debug.log")
 BADGE_POSITION_PATH = os.path.join(LOG_DIR, "badge_position.json")
 SETTINGS_PATH = os.path.join(LOG_DIR, "settings.json")
 HISTORY_PATH = os.path.join(LOG_DIR, "history.json")
-HISTORY_MAX_ENTRIES = 500  # a real cap so this can't grow forever on disk, not a meaningful prompt limit
+HISTORY_MAX_ENTRIES = (
+    500  # a real cap so this can't grow forever on disk, not a meaningful prompt limit
+)
 
 
 def point_is_on_a_monitor(x, y):
@@ -832,8 +854,7 @@ def point_is_on_a_monitor(x, y):
         MONITOR_DEFAULTTONULL = 0
         user32 = ctypes.windll.user32
         user32.MonitorFromPoint.argtypes = [wintypes.POINT, ctypes.c_ulong]
-        return bool(user32.MonitorFromPoint(
-            wintypes.POINT(int(x), int(y)), MONITOR_DEFAULTTONULL))
+        return bool(user32.MonitorFromPoint(wintypes.POINT(int(x), int(y)), MONITOR_DEFAULTTONULL))
     except Exception:
         return True  # can't tell, don't throw away a position over it
 
@@ -862,18 +883,16 @@ def load_saved_badge_position():
     # Check the badge's middle, not its corner: a position a few pixels off
     # the edge of a real monitor should still count as on it.
     if not point_is_on_a_monitor(x + BADGE_ICON_SIZE // 2, y + BADGE_ICON_SIZE // 2):
-        log(f"saved badge position ({x},{y}) is not on any current monitor, "
-            f"ignoring it and re-anchoring to the text field")
+        log(
+            f"saved badge position ({x},{y}) is not on any current monitor, "
+            f"ignoring it and re-anchoring to the text field"
+        )
         try:
             os.remove(BADGE_POSITION_PATH)
         except Exception:
             pass
         return None
     return x, y
-
-
-
-
 
 
 # Real ask 2026-07-20: a real settings window (Handy's own settings UI was
@@ -948,13 +967,9 @@ CATEGORY_SETTING = {"ai_chat": "cat_ai_chat"}
 CATEGORY_LABEL = {"ai_chat": "AI chat apps"}
 CATEGORY_BLURB = {
     "ai_chat": "Claude, ChatGPT, Gemini, Perplexity, Copilot, and other AI "
-               "chat -- the only surface Comprsly works on. Turn this off "
-               "to disable Comprsly everywhere without uninstalling.",
+    "chat -- the only surface Comprsly works on. Turn this off "
+    "to disable Comprsly everywhere without uninstalling.",
 }
-
-
-
-
 
 
 def consume_version_update_flag():
@@ -980,10 +995,6 @@ def consume_version_update_flag():
         if seen:
             return {"updated": True, "from": seen, "to": APP_VERSION}
     return {"updated": False}
-
-
-
-
 
 
 # Real ask 2026-07-20: launch-on-login via the standard per-user Registry
@@ -1035,6 +1046,7 @@ def _set_launch_on_login_packaged(enabled):
     Lazy-imported so an unpackaged build never needs the winrt dependency
     installed at all -- it's only exercised inside a real MSIX package."""
     from winrt.windows.applicationmodel import startup as wsa
+
     task = wsa.StartupTask.get_async(MSIX_STARTUP_TASK_ID).get()
     if enabled:
         task.request_enable_async().get()
@@ -1069,6 +1081,7 @@ def check_for_update():
         return _last_store_update_check[1]
     try:
         from winrt.windows.services.store import StoreContext
+
         context = StoreContext.get_default()
         updates = context.get_app_and_optional_store_package_updates_async().get()
         result = {"available": len(updates) > 0}
@@ -1105,6 +1118,7 @@ def start_store_update():
     def _run():
         try:
             from winrt.windows.services.store import StoreContext
+
             context = StoreContext.get_default()
             updates = context.get_app_and_optional_store_package_updates_async().get()
             if updates:
@@ -1125,10 +1139,13 @@ def set_launch_on_login(enabled):
             return False
     try:
         import winreg
+
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE)
         try:
             if enabled:
-                exe_path = sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__)
+                exe_path = (
+                    sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__)
+                )
                 winreg.SetValueEx(key, RUN_VALUE_NAME, 0, winreg.REG_SZ, f'"{exe_path}"')
             else:
                 try:
@@ -1157,6 +1174,7 @@ def launch_on_login_is_active():
     if _is_packaged():
         try:
             from winrt.windows.applicationmodel import startup as wsa
+
             task = wsa.StartupTask.get_async(MSIX_STARTUP_TASK_ID).get()
             return task.state == wsa.StartupTaskState.ENABLED
         except Exception:
@@ -1164,6 +1182,7 @@ def launch_on_login_is_active():
             return False
     try:
         import winreg
+
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_READ)
         try:
             value, _ = winreg.QueryValueEx(key, RUN_VALUE_NAME)
@@ -1198,6 +1217,7 @@ def heal_launch_on_login():
         if not APP_SETTINGS.get("launch_on_login"):
             return
         import winreg
+
         current = f'"{sys.executable}"'
         try:
             key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_READ)
@@ -1231,6 +1251,7 @@ def remove_stale_compresly_startup_entry():
         return
     try:
         import winreg
+
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY_PATH, 0, winreg.KEY_SET_VALUE)
         try:
             winreg.DeleteValue(key, STALE_RUN_VALUE_NAME)
@@ -1429,7 +1450,7 @@ LLM_TITLE_HINTS = {
     # a distinctive-enough substring of the tab title that it won't match
     # unrelated pages. Still best-effort until seen in a real debug.log.
     "deepseek": "DeepSeek",
-    "le chat": "Le Chat",      # Mistral's chat
+    "le chat": "Le Chat",  # Mistral's chat
     "mistral": "Mistral",
     "poe.com": "Poe",
     "huggingchat": "HuggingChat",
@@ -1466,13 +1487,22 @@ LLM_TITLE_HINTS = {
 # claude.exe). Walking the process tree for a known AI CLI descendant is
 # what this uses instead of the title.
 TERMINAL_HOST_PROCESSES = {
-    "windowsterminal.exe", "powershell.exe", "pwsh.exe", "cmd.exe",
-    "conhost.exe", "wt.exe", "git.exe", "bash.exe", "wsl.exe",
+    "windowsterminal.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "cmd.exe",
+    "conhost.exe",
+    "wt.exe",
+    "git.exe",
+    "bash.exe",
+    "wsl.exe",
     # VS Code and its forks host a real terminal too, so they go through the
     # same AI-CLI-descendant gate as every other terminal above. See
     # VSCODE_PROCESSES for the extra check that keeps the badge out of the
     # code editor.
-    "code.exe", "cursor.exe", "windsurf.exe",
+    "code.exe",
+    "cursor.exe",
+    "windsurf.exe",
 }
 
 # VS Code, Cursor and Windsurf are Electron, so the integrated terminal is not
@@ -1606,33 +1636,46 @@ _k32.CloseHandle.restype = wintypes.BOOL
 _k32.CloseHandle.argtypes = [wintypes.HANDLE]
 _k32.ReadProcessMemory.restype = wintypes.BOOL
 _k32.ReadProcessMemory.argtypes = [
-    wintypes.HANDLE, ctypes.c_void_p, ctypes.c_void_p,
-    ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t),
+    wintypes.HANDLE,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.POINTER(ctypes.c_size_t),
 ]
 _k32.GetProcessTimes.restype = wintypes.BOOL
 _k32.GetProcessTimes.argtypes = [
-    wintypes.HANDLE, ctypes.POINTER(wintypes.FILETIME), ctypes.POINTER(wintypes.FILETIME),
-    ctypes.POINTER(wintypes.FILETIME), ctypes.POINTER(wintypes.FILETIME),
+    wintypes.HANDLE,
+    ctypes.POINTER(wintypes.FILETIME),
+    ctypes.POINTER(wintypes.FILETIME),
+    ctypes.POINTER(wintypes.FILETIME),
+    ctypes.POINTER(wintypes.FILETIME),
 ]
 _ntdll.NtQueryInformationProcess.restype = ctypes.c_long
 _ntdll.NtQueryInformationProcess.argtypes = [
-    wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong,
+    wintypes.HANDLE,
+    ctypes.c_int,
+    ctypes.c_void_p,
+    ctypes.c_ulong,
     ctypes.POINTER(ctypes.c_ulong),
 ]
 
 
 class _UNICODE_STRING(ctypes.Structure):
-    _fields_ = [("Length", ctypes.c_ushort),
-                ("MaximumLength", ctypes.c_ushort),
-                ("Buffer", ctypes.c_void_p)]
+    _fields_ = [
+        ("Length", ctypes.c_ushort),
+        ("MaximumLength", ctypes.c_ushort),
+        ("Buffer", ctypes.c_void_p),
+    ]
 
 
 class _PROCESS_BASIC_INFORMATION(ctypes.Structure):
-    _fields_ = [("Reserved1", ctypes.c_void_p),
-                ("PebBaseAddress", ctypes.c_void_p),
-                ("Reserved2", ctypes.c_void_p * 2),
-                ("UniqueProcessId", ctypes.c_void_p),
-                ("Reserved3", ctypes.c_void_p)]
+    _fields_ = [
+        ("Reserved1", ctypes.c_void_p),
+        ("PebBaseAddress", ctypes.c_void_p),
+        ("Reserved2", ctypes.c_void_p * 2),
+        ("UniqueProcessId", ctypes.c_void_p),
+        ("Reserved3", ctypes.c_void_p),
+    ]
 
 
 # Offsets into the 64-bit PEB and RTL_USER_PROCESS_PARAMETERS. Stable across
@@ -1667,8 +1710,13 @@ def _process_creation_time(handle):
     exited = wintypes.FILETIME()
     kernel = wintypes.FILETIME()
     user = wintypes.FILETIME()
-    if not _k32.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(exited),
-                                ctypes.byref(kernel), ctypes.byref(user)):
+    if not _k32.GetProcessTimes(
+        handle,
+        ctypes.byref(created),
+        ctypes.byref(exited),
+        ctypes.byref(kernel),
+        ctypes.byref(user),
+    ):
         return None
     return (created.dwHighDateTime << 32) | created.dwLowDateTime
 
@@ -1688,8 +1736,7 @@ def _process_command_line(pid):
     Only called for the handful of names in CMDLINE_CHECK_PROCESSES, and only
     for processes already found inside a terminal's own descendant tree.
     """
-    handle = _k32.OpenProcess(
-        PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
+    handle = _k32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, pid)
     if not handle:
         return None
     try:
@@ -1705,7 +1752,8 @@ def _process_command_line(pid):
         pbi = _PROCESS_BASIC_INFORMATION()
         written = ctypes.c_ulong()
         status = _ntdll.NtQueryInformationProcess(
-            handle, 0, ctypes.byref(pbi), ctypes.sizeof(pbi), ctypes.byref(written))
+            handle, 0, ctypes.byref(pbi), ctypes.sizeof(pbi), ctypes.byref(written)
+        )
         if status != 0 or not pbi.PebBaseAddress:
             return None
 
@@ -1713,7 +1761,8 @@ def _process_command_line(pid):
             buf = (ctypes.c_char * size)()
             got = ctypes.c_size_t()
             ok = _k32.ReadProcessMemory(
-                handle, ctypes.c_void_p(address), buf, size, ctypes.byref(got))
+                handle, ctypes.c_void_p(address), buf, size, ctypes.byref(got)
+            )
             if not ok or got.value != size:
                 return None
             return bytes(buf)
@@ -1724,8 +1773,7 @@ def _process_command_line(pid):
             return None
         params = int.from_bytes(raw_ptr, "little")
 
-        raw_us = _read(params + _PARAMS_COMMANDLINE_OFFSET,
-                       ctypes.sizeof(_UNICODE_STRING))
+        raw_us = _read(params + _PARAMS_COMMANDLINE_OFFSET, ctypes.sizeof(_UNICODE_STRING))
         if not raw_us:
             return None
         length = int.from_bytes(raw_us[0:2], "little")
@@ -1820,7 +1868,12 @@ def _find_ai_cli_descendant(root_pid):
 # candidate -- same fail-closed-only-when-certain rule as everywhere else
 # in this file.
 TERMINAL_SHELL_PROCESS_NAMES = {
-    "powershell.exe", "pwsh.exe", "cmd.exe", "bash.exe", "wsl.exe", "git.exe",
+    "powershell.exe",
+    "pwsh.exe",
+    "cmd.exe",
+    "bash.exe",
+    "wsl.exe",
+    "git.exe",
 }
 
 _KEY_EVENT = 0x0001
@@ -1855,12 +1908,20 @@ class _ConsoleInputRecord(ctypes.Structure):
 # GWLP_HWNDPARENT fix). Cheap insurance against a wrong handle value here.
 _console_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _console_kernel32.CreateFileW.argtypes = [
-    wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
-    wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    wintypes.LPCWSTR,
+    wintypes.DWORD,
+    wintypes.DWORD,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    wintypes.DWORD,
+    wintypes.HANDLE,
 ]
 _console_kernel32.CreateFileW.restype = wintypes.HANDLE
 _console_kernel32.WriteConsoleInputW.argtypes = [
-    wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+    wintypes.HANDLE,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.DWORD),
 ]
 _console_kernel32.WriteConsoleInputW.restype = wintypes.BOOL
 _console_kernel32.AttachConsole.argtypes = [wintypes.DWORD]
@@ -1883,7 +1944,8 @@ def _find_unique_terminal_shell_pid(hwnd):
         if not snapshot:
             return None
         candidates = [
-            pid for pid, (parent_pid, name) in snapshot.items()
+            pid
+            for pid, (parent_pid, name) in snapshot.items()
             if parent_pid == wt_pid.value and name in TERMINAL_SHELL_PROCESS_NAMES
         ]
         # Real gap found 2026-07-27 (pre-market audit): this used to return
@@ -1897,7 +1959,9 @@ def _find_unique_terminal_shell_pid(hwnd):
         # terminal session is open anywhere, which logging makes visible
         # instead of silent.
         if len(candidates) != 1:
-            log(f"_find_unique_terminal_shell_pid: {len(candidates)} candidate(s), declining (need exactly 1)")
+            log(
+                f"_find_unique_terminal_shell_pid: {len(candidates)} candidate(s), declining (need exactly 1)"
+            )
             return None
         return candidates[0]
     except Exception:
@@ -1961,14 +2025,21 @@ def _write_console_records(pid, records):
             return False
         try:
             h_in = _console_kernel32.CreateFileW(
-                "CONIN$", _GENERIC_READ | _GENERIC_WRITE,
-                _FILE_SHARE_READ | _FILE_SHARE_WRITE, None, _OPEN_EXISTING, 0, None,
+                "CONIN$",
+                _GENERIC_READ | _GENERIC_WRITE,
+                _FILE_SHARE_READ | _FILE_SHARE_WRITE,
+                None,
+                _OPEN_EXISTING,
+                0,
+                None,
             )
             if not h_in or h_in == wintypes.HANDLE(-1).value:
                 return False
             arr = (_ConsoleInputRecord * len(records))(*records)
             written = wintypes.DWORD(0)
-            ok = _console_kernel32.WriteConsoleInputW(h_in, arr, len(records), ctypes.byref(written))
+            ok = _console_kernel32.WriteConsoleInputW(
+                h_in, arr, len(records), ctypes.byref(written)
+            )
             return bool(ok) and written.value == len(records)
         finally:
             _console_kernel32.FreeConsole()
@@ -2166,7 +2237,11 @@ _TITLE_UNREAD_PREFIX_RE = re.compile(r"^\(\d+\)\s+")
 # literals: these are invisible in an editor by definition.
 _TITLE_INVISIBLE_MARKS = dict.fromkeys(map(ord, "​‎‏﻿"))
 _BROWSER_TITLE_SUFFIX_NAMES = (
-    "google chrome", "microsoft edge", "mozilla firefox", "brave", "opera",
+    "google chrome",
+    "microsoft edge",
+    "mozilla firefox",
+    "brave",
+    "opera",
     "vivaldi",
 )
 
@@ -2187,8 +2262,7 @@ def _llm_title_match(title):
     t = t.replace(" — ", " - ").replace(" – ", " - ")  # em/en dash
     segments = [s.strip() for s in t.split(" - ") if s.strip()]
     if len(segments) > 1 and any(
-        segments[-1] == b or segments[-1].startswith(b + " ")
-        for b in _BROWSER_TITLE_SUFFIX_NAMES
+        segments[-1] == b or segments[-1].startswith(b + " ") for b in _BROWSER_TITLE_SUFFIX_NAMES
     ):
         segments = segments[:-1]
     if not segments:
@@ -2280,8 +2354,6 @@ def _vscode_terminal_pane_rect(control):
     return None
 
 
-
-
 def _terminal_badge_rect(control, process_name, hwnd, caret_rect, app_label):
     try:
         if process_name in VSCODE_PROCESSES:
@@ -2304,8 +2376,7 @@ def _terminal_badge_rect(control, process_name, hwnd, caret_rect, app_label):
         line_h = max(1, line.bottom - line.top)
         # caret_rect IS the whole pane for these hosts, so its bottom is the
         # pane's bottom.
-        rect = _pane_bottom_row(caret_rect.left, caret_rect.right,
-                                caret_rect.bottom, line_h)
+        rect = _pane_bottom_row(caret_rect.left, caret_rect.right, caret_rect.bottom, line_h)
         rect.line_h = line_h
         return rect
     except Exception as e:
@@ -2339,7 +2410,9 @@ def app_label_for(process_name, hwnd):
             return label
         if not _terminal_no_match_logged[0]:
             _terminal_no_match_logged[0] = True
-            log(f"terminal foreground ({process_name}), no AI CLI descendant process found, staying inactive")
+            log(
+                f"terminal foreground ({process_name}), no AI CLI descendant process found, staying inactive"
+            )
         return None
     if process_name in BROWSER_PROCESS_NAMES:
         title = _raw_window_title(hwnd)
@@ -2422,8 +2495,6 @@ def get_foreground_window_and_process():
     see SetForegroundWindow call there."""
     hwnd = ctypes.windll.user32.GetForegroundWindow()
     return hwnd, _process_name_for_hwnd(hwnd)
-
-
 
 
 class GUITHREADINFO(ctypes.Structure):
@@ -2565,19 +2636,27 @@ def make_window_non_activating(tk_window, owner=None):
         # insurance against repeating the same class of bug here.
         user32 = ctypes.windll.user32
         user32.SetWindowPos.argtypes = [
-            wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-            ctypes.c_int, ctypes.c_int, wintypes.UINT,
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
         ]
         user32.SetWindowPos.restype = wintypes.BOOL
         user32.SetWindowPos(
-            hwnd, None, 0, 0, 0, 0,
+            hwnd,
+            None,
+            0,
+            0,
+            0,
+            0,
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
         )
     except Exception:
         log_exception("make_window_non_activating: SetWindowPos frame refresh")
-    applied = bool(
-        ctypes.windll.user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE
-    )
+    applied = bool(ctypes.windll.user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_NOACTIVATE)
     if not applied:
         log(f"make_window_non_activating: WS_EX_NOACTIVATE did NOT apply (hwnd={hwnd})")
     return applied
@@ -2715,14 +2794,40 @@ VK_V = 0x56
 # A plain lookup table can never touch that state. Real, accepted
 # limitation: non-US keyboard layouts won't map symbol keys correctly.
 US_SHIFT_MAP = {
-    "1": "!", "2": "@", "3": "#", "4": "$", "5": "%",
-    "6": "^", "7": "&", "8": "*", "9": "(", "0": ")",
-    "-": "_", "=": "+", "[": "{", "]": "}", "\\": "|",
-    ";": ":", "'": "\"", ",": "<", ".": ">", "/": "?", "`": "~",
+    "1": "!",
+    "2": "@",
+    "3": "#",
+    "4": "$",
+    "5": "%",
+    "6": "^",
+    "7": "&",
+    "8": "*",
+    "9": "(",
+    "0": ")",
+    "-": "_",
+    "=": "+",
+    "[": "{",
+    "]": "}",
+    "\\": "|",
+    ";": ":",
+    "'": "\"",
+    ",": "<",
+    ".": ">",
+    "/": "?",
+    "`": "~",
 }
 VK_OEM_MAP = {
-    0xBA: ";", 0xBB: "=", 0xBC: ",", 0xBD: "-", 0xBE: ".", 0xBF: "/",
-    0xC0: "`", 0xDB: "[", 0xDC: "\\", 0xDD: "]", 0xDE: "'",
+    0xBA: ";",
+    0xBB: "=",
+    0xBC: ",",
+    0xBD: "-",
+    0xBE: ".",
+    0xBF: "/",
+    0xC0: "`",
+    0xDB: "[",
+    0xDC: "\\",
+    0xDD: "]",
+    0xDE: "'",
 }
 
 
@@ -2916,6 +3021,7 @@ def _open_clipboard_with_retry(attempts=5, delay=0.02):
         time.sleep(delay)
     return False
 
+
 ctypes.windll.kernel32.GlobalSize.restype = ctypes.c_size_t
 ctypes.windll.kernel32.GlobalSize.argtypes = [wintypes.HGLOBAL]
 ctypes.windll.user32.RegisterClipboardFormatW.restype = wintypes.UINT
@@ -2944,8 +3050,7 @@ def _snapshot_clipboard():
         # documented at CF_DIB above (GDI handles, OLE data objects) stand.
         html_id = ctypes.windll.user32.RegisterClipboardFormatW("HTML Format")
         rtf_id = ctypes.windll.user32.RegisterClipboardFormatW("Rich Text Format")
-        for fmt in (CF_UNICODETEXT, CF_HDROP, CF_DIBV5, CF_DIB, png_id,
-                    html_id, rtf_id):
+        for fmt in (CF_UNICODETEXT, CF_HDROP, CF_DIBV5, CF_DIB, png_id, html_id, rtf_id):
             try:
                 handle = ctypes.windll.user32.GetClipboardData(fmt)
                 if not handle:
@@ -3109,20 +3214,24 @@ def _low_level_keyboard_proc(nCode, wParam, lParam):
             if not _buffer_untrusted[0]:
                 _buffer_untrusted[0] = True
                 log("external injected input detected (dictation?), typed buffer marked untrusted")
-    return ctypes.windll.user32.CallNextHookEx(
-        _keyboard_hook_handle[0], nCode, wParam, lParam
-    )
+    return ctypes.windll.user32.CallNextHookEx(_keyboard_hook_handle[0], nCode, wParam, lParam)
 
 
 _hook_proc_ref = _HOOKPROC(_low_level_keyboard_proc)  # must stay alive, GC'd = crash
 
 ctypes.windll.user32.SetWindowsHookExW.restype = wintypes.HHOOK
 ctypes.windll.user32.SetWindowsHookExW.argtypes = [
-    ctypes.c_int, _HOOKPROC, wintypes.HINSTANCE, wintypes.DWORD
+    ctypes.c_int,
+    _HOOKPROC,
+    wintypes.HINSTANCE,
+    wintypes.DWORD,
 ]
 ctypes.windll.user32.CallNextHookEx.restype = wintypes.LPARAM
 ctypes.windll.user32.CallNextHookEx.argtypes = [
-    wintypes.HHOOK, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM
+    wintypes.HHOOK,
+    ctypes.c_int,
+    wintypes.WPARAM,
+    wintypes.LPARAM,
 ]
 
 # Real bug found 2026-07-20: Chromium apps (Claude, ChatGPT) draw their own
@@ -3210,9 +3319,7 @@ def _low_level_mouse_proc(nCode, wParam, lParam):
                 # a flag, the actual UIA read still happens on the watcher
                 # thread, never inside this low-level hook.
                 _focus_recheck_event.set()
-    return ctypes.windll.user32.CallNextHookEx(
-        _mouse_hook_handle[0], nCode, wParam, lParam
-    )
+    return ctypes.windll.user32.CallNextHookEx(_mouse_hook_handle[0], nCode, wParam, lParam)
 
 
 # Reuse _HOOKPROC (not a second WINFUNCTYPE) since SetWindowsHookExW's
@@ -3227,6 +3334,7 @@ def get_last_click_rect():
         return None
     x, y = pos
     return _SimpleRect(x - 20, y - 10, x + 20, y + 10)
+
 
 # GetKeyState returns a signed 16-bit SHORT; without an explicit restype
 # ctypes defaults to a 32-bit int, which can misread the high bit that
@@ -3309,6 +3417,7 @@ def winspell_available():
     """Diagnostic helper so the log can show whether spell-check is live."""
     try:
         import winspell
+
         return winspell.is_available()
     except Exception:
         return False
@@ -3635,19 +3744,31 @@ def restore_field_focus(target_hwnd, target_control, expected_old_text):
             # closed-only-when-certain discipline as everywhere else here.
             try:
                 current_control = auto.GetFocusedControl()
-                current_owner = _owning_hwnd_for_control(current_control) if current_control is not None else None
+                current_owner = (
+                    _owning_hwnd_for_control(current_control)
+                    if current_control is not None
+                    else None
+                )
                 mismatch = current_owner is not None and current_owner != target_hwnd
-                diag = f"target_hwnd={target_hwnd} current_owner={current_owner} mismatch={mismatch}"
+                diag = (
+                    f"target_hwnd={target_hwnd} current_owner={current_owner} mismatch={mismatch}"
+                )
             except Exception as e:
                 mismatch = False
                 diag = f"EXCEPTION during check: {e!r}"
             log(f"restore_field_focus (terminal): window-identity check: {diag}")
             if mismatch:
-                log("restore_field_focus (terminal): focus is on a DIFFERENT terminal window than suggestion-time, refusing to select-all")
+                log(
+                    "restore_field_focus (terminal): focus is on a DIFFERENT terminal window than suggestion-time, refusing to select-all"
+                )
                 return False
-            log("restore_field_focus (terminal): trusting force_foreground, no text re-check needed")
+            log(
+                "restore_field_focus (terminal): trusting force_foreground, no text re-check needed"
+            )
             return True
-        log("restore_field_focus (terminal): force_foreground did not land on target, refusing to select-all")
+        log(
+            "restore_field_focus (terminal): force_foreground did not land on target, refusing to select-all"
+        )
         return False
     verdict = _focus_is_on_expected_field(expected_old_text)
     if verdict is True:
@@ -3705,9 +3826,17 @@ def _sendkeys_escape(text):
     return "".join(out)
 
 
-def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
-                   target_control=None, expected_old_text=None, safe_write_only=False,
-                   expected_tab_name=None):
+def apply_new_text(
+    root,
+    popup,
+    new_text,
+    target_hwnd=None,
+    dismiss_after=True,
+    target_control=None,
+    expected_old_text=None,
+    safe_write_only=False,
+    expected_tab_name=None,
+):
     """Writes a suggestion's rewritten text back into whatever box currently
     has real OS focus, same select-all + paste mechanism as the read
     fallback, just in reverse: paste the new text onto the clipboard, select
@@ -3751,7 +3880,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
     write refusal -- still counted its tokens as saved in history and the
     web UI. Callers now gate the history write on this return; nothing
     else reads it, so the abort paths behave exactly as before."""
-    log(f"apply_new_text: starting, target_hwnd={_window_title(target_hwnd)}, new_text length={len(new_text)}")
+    log(
+        f"apply_new_text: starting, target_hwnd={_window_title(target_hwnd)}, new_text length={len(new_text)}"
+    )
     try:
         # Preferred path: write straight into the control we captured when
         # the badge was clicked, through UI Automation. Clean, instant, no
@@ -3777,7 +3908,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                 set_typed_buffer(new_text)
                 if dismiss_after:
                     popup.dismiss()
-                log(f"applied via UIA SetValue, new text length={len(new_text)}, dismiss_after={dismiss_after}")
+                log(
+                    f"applied via UIA SetValue, new text length={len(new_text)}, dismiss_after={dismiss_after}"
+                )
                 return True
             except Exception:
                 log_exception("apply_new_text UIA SetValue, falling back to clipboard")
@@ -3823,7 +3956,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                 "Comprsly lost track of your text box, so it didn't touch "
                 "anything.\n\nClick back into the box and press Apply again.",
             )
-            log("apply_new_text: ABORTED, focus not in the target field, nothing selected or pasted")
+            log(
+                "apply_new_text: ABORTED, focus not in the target field, nothing selected or pasted"
+            )
             return False
 
         # Real ask 2026-07-26 (Antonio, direct): the clipboard+Ctrl+V path
@@ -3884,21 +4019,31 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
             # same place it always has.
             fast_pid = _find_unique_terminal_shell_pid(target_hwnd)
             if fast_pid is not None:
-                fast_cleared = (not old_len) or _write_console_records(fast_pid, _console_ctrl_u_records())
-                fast_typed = fast_cleared and _write_console_records(fast_pid, _console_text_records(new_text))
+                fast_cleared = (not old_len) or _write_console_records(
+                    fast_pid, _console_ctrl_u_records()
+                )
+                fast_typed = fast_cleared and _write_console_records(
+                    fast_pid, _console_text_records(new_text)
+                )
                 if fast_typed:
                     fast_tail = _text_tail(new_text)
                     fast_verified, _ = _verify_landed(fast_tail)
-                    log(f"apply_new_text (terminal): fast console path attempted, verified={fast_verified}")
+                    log(
+                        f"apply_new_text (terminal): fast console path attempted, verified={fast_verified}"
+                    )
                     if fast_verified == "yes":
                         set_typed_buffer(new_text)
                         if dismiss_after:
                             popup.dismiss()
                         return True
-                    log("apply_new_text (terminal): fast console path typed but didn't verify, "
-                        "falling back to SendKeys (its own Ctrl+U will clear this first)")
+                    log(
+                        "apply_new_text (terminal): fast console path typed but didn't verify, "
+                        "falling back to SendKeys (its own Ctrl+U will clear this first)"
+                    )
                 else:
-                    log("apply_new_text (terminal): fast console path write failed, falling back to SendKeys")
+                    log(
+                        "apply_new_text (terminal): fast console path write failed, falling back to SendKeys"
+                    )
             # Real ask 2026-07-26 (Antonio, direct: select-and-delete the
             # existing text like a mouse selection would, not one backspace
             # per character). Home moves to the start of the current input
@@ -3931,7 +4076,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                 # sent, abort instead of clearing/typing into whatever
                 # the user is now actually looking at.
                 if ctypes.windll.user32.GetForegroundWindow() != target_hwnd:
-                    log("apply_new_text (terminal): ABORTED, foreground window changed before clearing started")
+                    log(
+                        "apply_new_text (terminal): ABORTED, foreground window changed before clearing started"
+                    )
                     popup.show_error(
                         *popup.last_position(),
                         "Comprsly lost track of your terminal window before applying, "
@@ -3957,8 +4104,10 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                     get_focused_text()  # refresh _last_terminal_tab_name for the CURRENT read
                     current_tab_name = _last_terminal_tab_name[0]
                     if current_tab_name and current_tab_name != expected_tab_name:
-                        log(f"apply_new_text (terminal): ABORTED, active tab changed since suggestion-time "
-                            f"(was {expected_tab_name!r}, now {current_tab_name!r}), refusing to clear/type")
+                        log(
+                            f"apply_new_text (terminal): ABORTED, active tab changed since suggestion-time "
+                            f"(was {expected_tab_name!r}, now {current_tab_name!r}), refusing to clear/type"
+                        )
                         popup.show_error(
                             *popup.last_position(),
                             "Comprsly noticed you've switched to a different terminal tab, so it left "
@@ -3995,9 +4144,11 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                                 break
                             time.sleep(0.1)
                         else:
-                            log("apply_new_text (terminal): ABORTED, fresh read before clearing didn't "
+                            log(
+                                "apply_new_text (terminal): ABORTED, fresh read before clearing didn't "
                                 "match the analysed text (stale render or content changed), refusing "
-                                "to clear/type")
+                                "to clear/type"
+                            )
                             popup.show_error(
                                 *popup.last_position(),
                                 "Comprsly couldn't confirm your terminal input still matches what it "
@@ -4148,11 +4299,15 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                             # kills the current line of a multi-line prompt"
                             # from any other cause. Antonio's own debug.log,
                             # never sent anywhere.
-                            log(f"apply_new_text (terminal): clear round {round_num} "
+                            log(
+                                f"apply_new_text (terminal): clear round {round_num} "
                                 f"did not confirm empty (len={len(pre_type) if pre_type else 'unreadable'}), "
-                                f"leftover={pre_type!r}, retrying")
+                                f"leftover={pre_type!r}, retrying"
+                            )
                             _dump_terminal_diagnostic(f"clear round {round_num} stuck")
-                    log(f"apply_new_text (terminal): about to type, field reads len={len(pre_type) if pre_type else 0} right before")
+                    log(
+                        f"apply_new_text (terminal): about to type, field reads len={len(pre_type) if pre_type else 0} right before"
+                    )
 
                     # Real bug found live 2026-07-27 (same session,
                     # later, Antonio direct repro: a long paste made
@@ -4199,9 +4354,15 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                         # field wasn't clear: new text lands next to old
                         # content, a visibly garbled but recoverable line,
                         # not silent data loss and not a dead button.
-                        state_desc = "unreadable" if pre_type is None else f"still has {len(pre_type)} chars, leftover={pre_type!r}"
-                        log(f"apply_new_text (terminal): could not confirm the field was cleared before typing "
-                            f"({state_desc}), proceeding anyway -- post-type verification below is the real gate")
+                        state_desc = (
+                            "unreadable"
+                            if pre_type is None
+                            else f"still has {len(pre_type)} chars, leftover={pre_type!r}"
+                        )
+                        log(
+                            f"apply_new_text (terminal): could not confirm the field was cleared before typing "
+                            f"({state_desc}), proceeding anyway -- post-type verification below is the real gate"
+                        )
                 # Second bracketing re-check, right before the single
                 # most consequential action (typing the actual replacement
                 # text) -- see the matching checkpoint above the clearing
@@ -4209,7 +4370,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                 # can take several seconds; re-verify one more time that
                 # focus hasn't moved on since.
                 if ctypes.windll.user32.GetForegroundWindow() != target_hwnd:
-                    log("apply_new_text (terminal): ABORTED, foreground window changed during clearing")
+                    log(
+                        "apply_new_text (terminal): ABORTED, foreground window changed during clearing"
+                    )
                     popup.show_error(
                         *popup.last_position(),
                         "Comprsly lost track of your terminal window while clearing it, "
@@ -4236,7 +4399,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
             # One retry of the whole clear+type before giving up, since a
             # single miss is more likely a timing blip than a hard failure.
             if verified != "yes":
-                log("apply_new_text (terminal): first attempt did not verify, retrying clear+type once")
+                log(
+                    "apply_new_text (terminal): first attempt did not verify, retrying clear+type once"
+                )
                 # Audit fix 2026-07-27 (same change as above): the same
                 # bracketing foreground-drift check used before the first
                 # attempt applies here too -- this retry can run a couple
@@ -4245,7 +4410,9 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
                 # Ctrl+U and the new text into whatever window the user is
                 # now actually looking at instead of aborting.
                 if ctypes.windll.user32.GetForegroundWindow() != target_hwnd:
-                    log("apply_new_text (terminal): ABORTED, foreground window changed before retry")
+                    log(
+                        "apply_new_text (terminal): ABORTED, foreground window changed before retry"
+                    )
                     popup.show_error(
                         *popup.last_position(),
                         "Comprsly lost track of your terminal window before it could retry, "
@@ -4296,10 +4463,7 @@ def apply_new_text(root, popup, new_text, target_hwnd=None, dismiss_after=True,
         original = _snapshot_clipboard()
         wrote = _set_clipboard_text(new_text)
         verify = _peek_clipboard_text()
-        log(
-            f"apply_new_text: clipboard write ok={wrote}, "
-            f"verified_match={verify == new_text}"
-        )
+        log(f"apply_new_text: clipboard write ok={wrote}, verified_match={verify == new_text}")
         # ABORT before any keystroke if the clipboard doesn't verifiably hold
         # our text (audit 2026-07-25, HIGH): these results used to be logged
         # and ignored, so with a clipboard manager holding the clipboard past
@@ -4511,8 +4675,9 @@ def get_focused_text():
         # disagree.
         is_terminal = False
         try:
-            is_terminal = _process_name_for_hwnd(
-                _owning_hwnd_for_control(control)) in TERMINAL_HOST_PROCESSES
+            is_terminal = (
+                _process_name_for_hwnd(_owning_hwnd_for_control(control)) in TERMINAL_HOST_PROCESSES
+            )
         except Exception:
             is_terminal = False
 
@@ -4715,7 +4880,7 @@ def _extract_terminal_input_line(doc_range, full_text):
     # (not returned -- every existing caller of this function keeps working
     # unchanged) so callers that specifically need tab identity can read it
     # via _last_terminal_tab_name right after calling this.
-    _last_terminal_tab_name[0] = full_text[top_border.end():marker_pos].strip(" ─")
+    _last_terminal_tab_name[0] = full_text[top_border.end() : marker_pos].strip(" ─")
 
     # Bottom border: nearest run of border characters after the marker,
     # within a generous search window. Character-based equivalent of the
@@ -4730,7 +4895,7 @@ def _extract_terminal_input_line(doc_range, full_text):
     if bottom_border is None:
         return None
 
-    content = full_text[marker_pos + 1:bottom_border.start()]
+    content = full_text[marker_pos + 1 : bottom_border.start()]
     return " ".join(content.split())
 
 
@@ -4759,13 +4924,19 @@ def _dump_terminal_diagnostic(reason):
             tail_search_cap = MAX_TERMINAL_WRAPPED_ROWS * CHARS_PER_LINE_GUESS
             search_end = min(len(full_text), marker_pos + 1 + tail_search_cap)
             bottom_border = _BORDER_RUN_RE.search(full_text, marker_pos + 1, search_end)
-        path = os.path.join(os.environ.get("LOCALAPPDATA", "."), "Comprsly", "terminal_diagnostic_dump.txt")
+        path = os.path.join(
+            os.environ.get("LOCALAPPDATA", "."), "Comprsly", "terminal_diagnostic_dump.txt"
+        )
         with open(path, "a", encoding="utf-8") as f:
             f.write(f"\n=== {reason} @ {time.strftime('%H:%M:%S')} ===\n")
             f.write(f"full_text length: {len(full_text) if full_text else 0}\n")
             f.write(f"marker_pos: {marker_pos}\n")
-            f.write(f"top_border: {(top_border.start(), top_border.end()) if top_border else None}\n")
-            f.write(f"bottom_border: {(bottom_border.start(), bottom_border.end()) if bottom_border else None}\n")
+            f.write(
+                f"top_border: {(top_border.start(), top_border.end()) if top_border else None}\n"
+            )
+            f.write(
+                f"bottom_border: {(bottom_border.start(), bottom_border.end()) if bottom_border else None}\n"
+            )
             f.write(f"RAW FULL TEXT:\n{full_text!r}\n")
     except Exception as e:
         log_exception(f"_dump_terminal_diagnostic: {e!r}")
@@ -4836,7 +5007,6 @@ BADGE_INSIDE_INSET = S(16)
 # arbitrary 64 px gap on one CLI out of four. He asked for the badge to "be the
 # same on all of them"; with this gone, it is.
 BADGE_INSIDE_INSET_OVERRIDES = {"ChatGPT": S(56)}
-
 
 
 # Gap between the badge's right edge and the real toolbar control it's
@@ -5258,7 +5428,10 @@ def _find_terminal_input_line_rect(text_pattern, hwnd):
                 top_border = None
                 for m in _BORDER_RUN_RE.finditer(full_text, 0, marker_pos):
                     top_border = m
-                if top_border is not None and (marker_pos - top_border.end()) <= _TERMINAL_TOP_BORDER_MAX_GAP:
+                if (
+                    top_border is not None
+                    and (marker_pos - top_border.end()) <= _TERMINAL_TOP_BORDER_MAX_GAP
+                ):
                     marker_is_live = True
         if marker_is_live:
             found = doc.FindText("❯", True, False)
@@ -5276,9 +5449,11 @@ def _find_terminal_input_line_rect(text_pattern, hwnd):
         # caught the earlier line-by-line approach costing 0.5-1s per call
         # live; logged so the same check can be made on this replacement
         # before trusting it, same discipline every fix in this file uses.
-        log(f"_find_terminal_input_line_rect: {elapsed:.3f}s, "
+        log(
+            f"_find_terminal_input_line_rect: {elapsed:.3f}s, "
             f"marker_is_live={marker_is_live}, "
-            f"{'found' if result is not None else 'not found'}")
+            f"{'found' if result is not None else 'not found'}"
+        )
     except Exception as e:
         log_exception(f"_find_terminal_input_line_rect: {e!r}")
         result = None
@@ -5286,6 +5461,7 @@ def _find_terminal_input_line_rect(text_pattern, hwnd):
     cache["hwnd"] = hwnd
     cache["rect"] = result
     return result
+
 
 # Window-relative fallback ONLY (2026-07-26) -- for a terminal where UIA
 # exposes no control at all (unlike Windows Terminal's TermControl, which
@@ -5354,13 +5530,33 @@ class _BadgeRect:
     can't see), left at 0 for every other path, including Claude's OTHER
     (Cowork) layout, so a fix for one Claude layout can't misapply to the
     other just because they share an app_label."""
-    __slots__ = ("left", "top", "right", "bottom", "toolbar_left",
-                 "toolbar_row_top", "toolbar_row_bottom", "toolbar_extra_gap",
-                 "toolbar_row_vshift", "line_h")
 
-    def __init__(self, left, top, right, bottom, toolbar_left=None,
-                 toolbar_row_top=None, toolbar_row_bottom=None,
-                 toolbar_extra_gap=0, toolbar_row_vshift=0, line_h=None):
+    __slots__ = (
+        "left",
+        "top",
+        "right",
+        "bottom",
+        "toolbar_left",
+        "toolbar_row_top",
+        "toolbar_row_bottom",
+        "toolbar_extra_gap",
+        "toolbar_row_vshift",
+        "line_h",
+    )
+
+    def __init__(
+        self,
+        left,
+        top,
+        right,
+        bottom,
+        toolbar_left=None,
+        toolbar_row_top=None,
+        toolbar_row_bottom=None,
+        toolbar_extra_gap=0,
+        toolbar_row_vshift=0,
+        line_h=None,
+    ):
         self.left, self.top, self.right, self.bottom = left, top, right, bottom
         # A terminal row's height (see _terminal_badge_rect). Until
         # 2026-12-01 it was dropped right here, so no terminal badge was
@@ -5420,7 +5616,7 @@ def _input_box_left(control):
             except Exception:
                 continue
             delta = text_left - r.left
-            same_row = (r.top <= mid_y <= r.bottom)
+            same_row = r.top <= mid_y <= r.bottom
             # Not dramatically taller than the input row itself (rejects a
             # page-height wrapper). base_h*4 + 200 tolerates a composer
             # whose container includes a bottom toolbar row.
@@ -5482,7 +5678,15 @@ BADGE_WIDEN_RIGHT_SITES = {"Gemini"}
 # explains the reported instability: that function's "same row as the
 # text" gate is checking a relationship that was never true for ChatGPT's
 # real DOM, so it only ever matched by accident on some ticks.
-BADGE_WIDEN_DOWN_SITES = {"Perplexity", "Copilot", "Claude", "Grok", "DeepSeek", "ChatGPT", "Gemini"}
+BADGE_WIDEN_DOWN_SITES = {
+    "Perplexity",
+    "Copilot",
+    "Claude",
+    "Grok",
+    "DeepSeek",
+    "ChatGPT",
+    "Gemini",
+}
 
 # Sites in BADGE_WIDEN_DOWN_SITES whose badge should ALSO dock left of the
 # below-row toolbar's right-hand group (Model dropdown, mic, submit) via
@@ -5546,7 +5750,7 @@ def _input_box_right(control, raw_right):
             except Exception:
                 continue
             delta = r.right - raw_right
-            same_row = (r.top <= mid_y <= r.bottom)
+            same_row = r.top <= mid_y <= r.bottom
             reasonable_height = (r.bottom - r.top) <= base_h * 4 + 200
             if 30 <= delta <= 250 and same_row and reasonable_height:
                 best_right = max(best_right, r.right)
@@ -5580,7 +5784,7 @@ def _input_box_bottom(control, raw_bottom):
             except Exception:
                 continue
             delta = r.bottom - raw_bottom
-            same_column = (r.left <= mid_x <= r.right)
+            same_column = r.left <= mid_x <= r.right
             reasonable_width = (r.right - r.left) <= base_w * 4 + 200
             if 20 <= delta <= 200 and same_column and reasonable_width:
                 best_bottom = max(best_bottom, r.bottom)
@@ -5609,7 +5813,10 @@ def _input_box_bottom(control, raw_bottom):
 # real element inside it; _walk_toolbar_children still recurses into them
 # either way to reach what's actually inside.
 _TOOLBAR_WRAPPER_TYPES = {
-    "PaneControl", "GroupControl", "CustomControl", "WindowControl",
+    "PaneControl",
+    "GroupControl",
+    "CustomControl",
+    "WindowControl",
     "DocumentControl",
 }
 
@@ -5629,10 +5836,20 @@ _TOOLBAR_WRAPPER_TYPES = {
 # narrow and low-risk, same spirit as the single-type DocumentControl
 # rejection this reuses (see the "whole-page control" comment below).
 _NEVER_A_COMPOSER_CONTROL_TYPES = {
-    "SliderControl", "ThumbControl", "ButtonControl", "SplitButtonControl",
-    "CheckBoxControl", "RadioButtonControl", "ProgressBarControl",
-    "ScrollBarControl", "TabControl", "TabItemControl", "MenuItemControl",
-    "ToolBarControl", "ImageControl", "SeparatorControl",
+    "SliderControl",
+    "ThumbControl",
+    "ButtonControl",
+    "SplitButtonControl",
+    "CheckBoxControl",
+    "RadioButtonControl",
+    "ProgressBarControl",
+    "ScrollBarControl",
+    "TabControl",
+    "TabItemControl",
+    "MenuItemControl",
+    "ToolBarControl",
+    "ImageControl",
+    "SeparatorControl",
 }
 
 
@@ -5691,8 +5908,13 @@ def _composer_diag_dump(control, tag, depth=3):
             while child is not None and n < 20:
                 try:
                     cr = child.BoundingRectangle
-                    kids.append((child.ControlTypeName, _safe_diag_name(child.Name),
-                                 (cr.left, cr.top, cr.right, cr.bottom)))
+                    kids.append(
+                        (
+                            child.ControlTypeName,
+                            _safe_diag_name(child.Name),
+                            (cr.left, cr.top, cr.right, cr.bottom),
+                        )
+                    )
                 except Exception:
                     pass
                 child = _safe_next_sibling(child)
@@ -5742,9 +5964,12 @@ def _walk_toolbar_children(node, raw_right, mid_y, out, depth):
         # BEFORE, whether it's a button, a dropdown, a plain text label, or
         # an icon; only pure wrapper/container types are skipped as
         # CANDIDATES (they're still walked into below either way).
-        if (ctype not in _TOOLBAR_WRAPPER_TYPES and real_size
-                and r.left >= raw_right - S(4)
-                and r.top - S(20) <= mid_y <= r.bottom + S(20)):
+        if (
+            ctype not in _TOOLBAR_WRAPPER_TYPES
+            and real_size
+            and r.left >= raw_right - S(4)
+            and r.top - S(20) <= mid_y <= r.bottom + S(20)
+        ):
             # (left, top, bottom, type) -- real ask 2026-07-30 (Antonio,
             # several screenshots, ChatGPT/Perplexity/Grok all showing the
             # same thing: badge correct on a short single-line composer,
@@ -5875,7 +6100,7 @@ def _toolbar_cluster_left(control, raw_right, split_left_right=False):
         # matching genuinely unrelated rows (which sit tens+ px away, not
         # single-digit px away, in every real example seen so far).
         SAME_ROW_TOLERANCE = S(10)
-        same_row = (r.top - SAME_ROW_TOLERANCE <= y_ref <= r.bottom + SAME_ROW_TOLERANCE)
+        same_row = r.top - SAME_ROW_TOLERANCE <= y_ref <= r.bottom + SAME_ROW_TOLERANCE
         reasonable_height = (r.bottom - r.top) <= base_h * 4 + 200
         if 30 <= delta <= 250 and same_row and reasonable_height:
             row = node
@@ -5885,8 +6110,10 @@ def _toolbar_cluster_left(control, raw_right, split_left_right=False):
         # same "no row found" gap _below_toolbar_cluster_left already had
         # a diagnostic for, this function didn't yet). Real evidence
         # beats another guess.
-        log(f"toolbar_cluster_left: no row found (base={base.left},{base.top},"
-            f"{base.right},{base.bottom} raw_right={raw_right} y_ref={y_ref})")
+        log(
+            f"toolbar_cluster_left: no row found (base={base.left},{base.top},"
+            f"{base.right},{base.bottom} raw_right={raw_right} y_ref={y_ref})"
+        )
         return None
     candidates = []
     _walk_toolbar_children(row, raw_right, y_ref, candidates, depth=0)
@@ -5903,8 +6130,7 @@ def _toolbar_cluster_left(control, raw_right, split_left_right=False):
             row_desc = (rr.left, rr.top, rr.right, rr.bottom)
         except Exception:
             row_desc = None
-        log(f"toolbar_cluster_left: row found but no candidates -- "
-            f"row={row_desc} y_ref={y_ref}")
+        log(f"toolbar_cluster_left: row found but no candidates -- row={row_desc} y_ref={y_ref}")
         return None
     left_x = min(c[0] for c in candidates)
     row_top = min(c[1] for c in candidates)
@@ -6097,7 +6323,7 @@ def _below_toolbar_cluster_left(control, raw_bottom):
         if not (sane_height and sane_coords):
             continue
         delta = r.bottom - raw_bottom
-        same_column = (r.left <= mid_x <= r.right)
+        same_column = r.left <= mid_x <= r.right
         reasonable_width = (r.right - r.left) <= base_w * 4 + 200
         # Real bug found live 2026-08-03 (Antonio, screenshot: Grok's
         # plain single-line Home composer, badge falling all the way back
@@ -6175,8 +6401,10 @@ def _below_toolbar_cluster_left(control, raw_bottom):
         # its 3-level search). Real evidence beats another guess: log
         # exactly what this ancestor walk had to work with when it comes
         # up completely empty, not just that it did.
-        log(f"below_toolbar_cluster_left: no row found (base={base.left},{base.top},"
-            f"{base.right},{base.bottom} raw_bottom={raw_bottom} mid_x={mid_x})")
+        log(
+            f"below_toolbar_cluster_left: no row found (base={base.left},{base.top},"
+            f"{base.right},{base.bottom} raw_bottom={raw_bottom} mid_x={mid_x})"
+        )
         return None
     # Real fix 2026-07-30, same root cause as _toolbar_cluster_left's own
     # comment: row_rect (the loosely-matched ANCESTOR's own bounding box)
@@ -6223,8 +6451,9 @@ def _claude_code_review_row(control):
             return False
         if node is None:
             return False
-        if (_has_named_descendant(node, "accept edits", depth=3)
-                or _has_named_descendant(node, "auto", depth=3)):
+        if _has_named_descendant(node, "accept edits", depth=3) or _has_named_descendant(
+            node, "auto", depth=3
+        ):
             return True
     return False
 
@@ -6440,8 +6669,7 @@ class PersistentBadge:
             # (Antonio, 2026-12-01), so it is a row and a half: it reaches up
             # into the right end of the row above, which is nearly always
             # empty. _position_for keeps its bottom off the pane edge.
-            return max(self.MIN_SIZE,
-                       min(round(int(line_h) * 1.5), BADGE_ICON_SIZE))
+            return max(self.MIN_SIZE, min(round(int(line_h) * 1.5), BADGE_ICON_SIZE))
         # A box too short for the badge, which is what a collapsed one line
         # composer is: about 44 px against a 58 px badge on a laptop. The
         # badge used to be drawn at full size anyway and centred, so it stuck
@@ -6463,8 +6691,7 @@ class PersistentBadge:
         # shortcut: at exactly one pixel short of the badge the size steps
         # down by twice the margin. Composers grow a whole line at a time, so
         # nobody sees it; taper the margin if somebody ever does.
-        if (getattr(rect, "toolbar_row_top", None) is None
-                and rect.right - rect.left >= 100):
+        if getattr(rect, "toolbar_row_top", None) is None and rect.right - rect.left >= 100:
             height = rect.bottom - rect.top
             if height < BADGE_ICON_SIZE:
                 return max(self.MIN_SIZE, height - 2 * SHORT_BOX_MARGIN)
@@ -6517,8 +6744,13 @@ class PersistentBadge:
         else:
             # Real fallback if PIL or the bundled asset is ever missing.
             icon = tk.Label(
-                row, text="C", font=("Segoe UI", 18, "bold"),
-                fg=BRAND_PRIMARY, bg=BRAND_DARK, padx=S(6), cursor="hand2",
+                row,
+                text="C",
+                font=("Segoe UI", 18, "bold"),
+                fg=BRAND_PRIMARY,
+                bg=BRAND_DARK,
+                padx=S(6),
+                cursor="hand2",
             )
         icon.pack(side="left")
         self._icon_label = icon
@@ -6618,8 +6850,10 @@ class PersistentBadge:
                 log(f"badge clicked (moved {dx},{dy}px), opening the review card")
                 self.on_click()
             else:
-                log(f"badge clicked (moved {dx},{dy}px) but there's nothing to "
-                    f"review yet, needs at least {MIN_TEXT_LENGTH_TO_ANALYZE} characters")
+                log(
+                    f"badge clicked (moved {dx},{dy}px) but there's nothing to "
+                    f"review yet, needs at least {MIN_TEXT_LENGTH_TO_ANALYZE} characters"
+                )
 
     def _position_for(self, rect):
         """The badge position: INSIDE the focused box, vertically centred.
@@ -6753,8 +6987,7 @@ class PersistentBadge:
         # which window this box lives in.
         anchor_x = (rect.left + rect.right) / 2
         anchor_y = (rect.top + rect.bottom) / 2
-        return fit_within_window_and_monitor(
-            bx, by, self._size, self._size, anchor_x, anchor_y)
+        return fit_within_window_and_monitor(bx, by, self._size, self._size, anchor_x, anchor_y)
 
     def popup_anchor(self, rect):
         """Where the review card should open so it reads as attached to the
@@ -6787,13 +7020,11 @@ class PersistentBadge:
         that doesn't cover it."""
         try:
             if self.window is not None:
-                return (self.window.winfo_x(), self.window.winfo_y(),
-                        self._size, self._size)
+                return (self.window.winfo_x(), self.window.winfo_y(), self._size, self._size)
         except Exception:
             pass
         if self.user_positioned is not None:
-            return (self.user_positioned[0], self.user_positioned[1],
-                    self._size, self._size)
+            return (self.user_positioned[0], self.user_positioned[1], self._size, self._size)
         return None
 
     def current_box_rect(self):
@@ -6896,16 +7127,19 @@ POPUP_SUBTEXT = "#9c99a8"
 POPUP_WIDTH = S(DESIGN_POPUP_WIDTH)
 
 POPUP_MUTED_BTN = "#2c2b34"
-ACCENT_VIOLET = "#1b1a21"   # 2026-07-26: monochrome pass, was Deep Iris violet ("too gamified", Antonio) -- now near-black, readable as accent-on-dark and as a button bg with white text
+ACCENT_VIOLET = "#1b1a21"  # 2026-07-26: monochrome pass, was Deep Iris violet ("too gamified", Antonio) -- now near-black, readable as accent-on-dark and as a button bg with white text
 ACCENT_BLUE = "#118afb"
-ACCENT_GREEN = "#6e6b7b"    # 2026-07-26: was a savings/success green, now neutral gray to match
+ACCENT_GREEN = "#6e6b7b"  # 2026-07-26: was a savings/success green, now neutral gray to match
 ACCENT_AMBER = "#eab308"
 
 # The review card moved to review_card.py so that a Mac can import it; see its
 # docstring. Imported back under the same names, so no call site in this file
 # changed.
-from review_card import (                                        # noqa: E402
-    SuggestionPopup, SUGGESTION_CATEGORY, CORRECTNESS_ACCENT, STEP2_TITLE,
+from review_card import (  # noqa: E402
+    SuggestionPopup,
+    SUGGESTION_CATEGORY,
+    CORRECTNESS_ACCENT,
+    STEP2_TITLE,
 )
 
 review_card.configure(
@@ -6924,7 +7158,7 @@ review_card.configure(
     # buttons stay the tk.Button Antonio approved.
     flat_buttons=False,
     non_activating=make_window_non_activating,
-    on_shown=lambda _win: None,      # nothing to do once a Win32 window shows
+    on_shown=lambda _win: None,  # nothing to do once a Win32 window shows
     fit_monitor=fit_on_one_monitor,
     fit_window_and_monitor=fit_within_window_and_monitor,
     card_corner=_card_corner,
@@ -6947,9 +7181,14 @@ def _apply_card_palette():
     global POPUP_BG, POPUP_BORDER, POPUP_CARD_BG, POPUP_TEXT, POPUP_SUBTEXT
     global POPUP_MUTED_BTN, ACCENT_VIOLET, ACCENT_GREEN
     p = review_card.CARD_LIGHT
-    POPUP_BG = p["POPUP_BG"]; POPUP_BORDER = p["POPUP_BORDER"]; POPUP_CARD_BG = p["POPUP_CARD_BG"]
-    POPUP_TEXT = p["POPUP_TEXT"]; POPUP_SUBTEXT = p["POPUP_SUBTEXT"]; POPUP_MUTED_BTN = p["POPUP_MUTED_BTN"]
-    ACCENT_VIOLET = p["ACCENT_VIOLET"]; ACCENT_GREEN = p["ACCENT_GREEN"]
+    POPUP_BG = p["POPUP_BG"]
+    POPUP_BORDER = p["POPUP_BORDER"]
+    POPUP_CARD_BG = p["POPUP_CARD_BG"]
+    POPUP_TEXT = p["POPUP_TEXT"]
+    POPUP_SUBTEXT = p["POPUP_SUBTEXT"]
+    POPUP_MUTED_BTN = p["POPUP_MUTED_BTN"]
+    ACCENT_VIOLET = p["ACCENT_VIOLET"]
+    ACCENT_GREEN = p["ACCENT_GREEN"]
     review_card.apply_palette()
 
 
@@ -7064,25 +7303,40 @@ class SettingsWindow:
             self._sidebar_photo = ImageTk.PhotoImage(mark)
             tk.Label(brand, image=self._sidebar_photo, bg=SETTINGS_SIDEBAR_BG).pack(side="left")
         tk.Label(
-            brand, text=BRAND_NAME, font=("Segoe UI Semibold", 16),
-            fg=SETTINGS_TEXT, bg=SETTINGS_SIDEBAR_BG, anchor="w",
+            brand,
+            text=BRAND_NAME,
+            font=("Segoe UI Semibold", 16),
+            fg=SETTINGS_TEXT,
+            bg=SETTINGS_SIDEBAR_BG,
+            anchor="w",
         ).pack(side="left", padx=(S(10), 0))
         tk.Frame(sidebar, bg=SETTINGS_BORDER, height=1).pack(fill="x", padx=S(20), pady=(0, S(12)))
 
         self._nav_labels = {}
         for section in self.SECTIONS:
             lbl = tk.Label(
-                sidebar, text=section, font=("Segoe UI Semibold", 13), anchor="w",
-                fg=SETTINGS_NAV_INACTIVE, bg=SETTINGS_SIDEBAR_BG,
-                padx=S(18), pady=S(11), cursor="hand2",
+                sidebar,
+                text=section,
+                font=("Segoe UI Semibold", 13),
+                anchor="w",
+                fg=SETTINGS_NAV_INACTIVE,
+                bg=SETTINGS_SIDEBAR_BG,
+                padx=S(18),
+                pady=S(11),
+                cursor="hand2",
             )
             lbl.pack(fill="x", padx=S(10), pady=S(2))
             lbl.bind("<Button-1>", lambda e, s=section: self._select_section(s))
             self._nav_labels[section] = lbl
 
         tk.Label(
-            sidebar, text="🛡  100% Local & Private", font=("Segoe UI", 9),
-            fg=SETTINGS_SUBTEXT, bg=SETTINGS_SIDEBAR_BG, anchor="w", padx=S(20),
+            sidebar,
+            text="🛡  100% Local & Private",
+            font=("Segoe UI", 9),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_SIDEBAR_BG,
+            anchor="w",
+            padx=S(20),
         ).pack(side="bottom", fill="x", pady=(0, S(16)))
 
         # Fixed-size viewport (pack_propagate off stops a long page from
@@ -7094,7 +7348,8 @@ class SettingsWindow:
         # as before; it's now the canvas's inner frame rather than the
         # viewport itself.
         viewport = tk.Frame(
-            main_area, bg=SETTINGS_BG, width=SETTINGS_CONTENT_W, height=SETTINGS_HEIGHT)
+            main_area, bg=SETTINGS_BG, width=SETTINGS_CONTENT_W, height=SETTINGS_HEIGHT
+        )
         viewport.pack(side="left", fill="both", expand=True)
         viewport.pack_propagate(False)
 
@@ -7107,7 +7362,8 @@ class SettingsWindow:
 
         self.content_frame = tk.Frame(canvas, bg=SETTINGS_BG)
         content_window = canvas.create_window(
-            (0, 0), window=self.content_frame, anchor="nw", width=SETTINGS_CONTENT_W)
+            (0, 0), window=self.content_frame, anchor="nw", width=SETTINGS_CONTENT_W
+        )
 
         self.content_frame.bind("<Configure>", lambda _e: self._refresh_scroll())
 
@@ -7116,12 +7372,14 @@ class SettingsWindow:
             # (which shrinks when the scrollbar appears), so content reflows
             # rather than being cut horizontally.
             canvas.itemconfigure(content_window, width=e.width)
+
         canvas.bind("<Configure>", _on_canvas_config)
 
         # Mousewheel scrolling, bound only while the pointer is over the
         # canvas so it never hijacks the wheel elsewhere.
         def _wheel(e):
             canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+
         canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", _wheel))
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
 
@@ -7173,7 +7431,8 @@ class SettingsWindow:
             # Honest wording (audit 2026-07-25): "still downloading" was a
             # flat lie for a user who simply declined the model download.
             downloading = local_model.is_downloading() or bool(
-                (local_model.download_progress_from_disk() or {}).get("active"))
+                (local_model.download_progress_from_disk() or {}).get("active")
+            )
             dot_color = "#5a5a64"
             label = "Model downloading…" if downloading else "AI model not downloaded"
         elif not ai_on:
@@ -7184,18 +7443,25 @@ class SettingsWindow:
         left = tk.Frame(self._status_frame, bg=SETTINGS_SIDEBAR_BG)
         left.pack(side="left", padx=S(18))
         dot_size = S(10)
-        dot = tk.Canvas(left, width=dot_size, height=dot_size,
-                        bg=SETTINGS_SIDEBAR_BG, highlightthickness=0)
+        dot = tk.Canvas(
+            left, width=dot_size, height=dot_size, bg=SETTINGS_SIDEBAR_BG, highlightthickness=0
+        )
         dot.pack(side="left")
         dot.create_oval(1, 1, dot_size - 1, dot_size - 1, fill=dot_color, outline=dot_color)
         tk.Label(
-            left, text=label, font=("Segoe UI Semibold", 10),
-            fg=SETTINGS_TEXT, bg=SETTINGS_SIDEBAR_BG,
+            left,
+            text=label,
+            font=("Segoe UI Semibold", 10),
+            fg=SETTINGS_TEXT,
+            bg=SETTINGS_SIDEBAR_BG,
         ).pack(side="left", padx=(S(8), 0))
 
         tk.Label(
-            self._status_frame, text=f"v{APP_VERSION}", font=("Segoe UI", 9),
-            fg=SETTINGS_SUBTEXT, bg=SETTINGS_SIDEBAR_BG,
+            self._status_frame,
+            text=f"v{APP_VERSION}",
+            font=("Segoe UI", 9),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_SIDEBAR_BG,
         ).pack(side="right", padx=S(18))
 
     def _schedule_status_refresh(self):
@@ -7242,17 +7508,26 @@ class SettingsWindow:
         """Section title plus a hairline rule, mirroring the review card's
         own header treatment."""
         tk.Label(
-            self.content_frame, text=text, font=("Segoe UI Semibold", 22),
-            fg=SETTINGS_TEXT, bg=SETTINGS_BG, anchor="w",
+            self.content_frame,
+            text=text,
+            font=("Segoe UI Semibold", 22),
+            fg=SETTINGS_TEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
         ).pack(fill="x", padx=S(28), pady=(S(26), S(14)))
         tk.Frame(self.content_frame, bg=SETTINGS_BORDER, height=1).pack(
-            fill="x", padx=S(28), pady=(0, S(6)))
+            fill="x", padx=S(28), pady=(0, S(6))
+        )
 
     def _row(self, label_text, subtitle=None):
         """One setting, rendered as a bordered card, the same shape the
         review card uses for each suggestion."""
-        card = tk.Frame(self.content_frame, bg=SETTINGS_CARD_BG,
-                        highlightbackground=SETTINGS_BORDER, highlightthickness=1)
+        card = tk.Frame(
+            self.content_frame,
+            bg=SETTINGS_CARD_BG,
+            highlightbackground=SETTINGS_BORDER,
+            highlightthickness=1,
+        )
         card.pack(fill="x", padx=S(28), pady=S(7))
         row = tk.Frame(card, bg=SETTINGS_CARD_BG)
         row.pack(fill="x", padx=S(16), pady=S(13))
@@ -7267,14 +7542,23 @@ class SettingsWindow:
         text_col = tk.Frame(row, bg=SETTINGS_CARD_BG)
         text_col.pack(side="left", fill="x", expand=True)
         tk.Label(
-            text_col, text=label_text, font=("Segoe UI Semibold", 13),
-            fg=SETTINGS_TEXT, bg=SETTINGS_CARD_BG, anchor="w",
+            text_col,
+            text=label_text,
+            font=("Segoe UI Semibold", 13),
+            fg=SETTINGS_TEXT,
+            bg=SETTINGS_CARD_BG,
+            anchor="w",
         ).pack(fill="x")
         if subtitle:
             tk.Label(
-                text_col, text=subtitle, font=("Segoe UI", 10), fg=SETTINGS_SUBTEXT,
-                bg=SETTINGS_CARD_BG, anchor="w",
-                wraplength=SETTINGS_CONTENT_W - S(220), justify="left",
+                text_col,
+                text=subtitle,
+                font=("Segoe UI", 10),
+                fg=SETTINGS_SUBTEXT,
+                bg=SETTINGS_CARD_BG,
+                anchor="w",
+                wraplength=SETTINGS_CONTENT_W - S(220),
+                justify="left",
             ).pack(fill="x", pady=(S(3), 0))
         # Callers pack their control into this, not into the row.
         return action
@@ -7289,8 +7573,9 @@ class SettingsWindow:
         only ever needs to reflect one BooleanVar's current state doesn't
         need to be more than that."""
         w, h = S(42), S(22)
-        canvas = tk.Canvas(parent, width=w, height=h, bg=SETTINGS_CARD_BG,
-                           highlightthickness=0, cursor="hand2")
+        canvas = tk.Canvas(
+            parent, width=w, height=h, bg=SETTINGS_CARD_BG, highlightthickness=0, cursor="hand2"
+        )
 
         def redraw():
             canvas.delete("all")
@@ -7301,8 +7586,9 @@ class SettingsWindow:
             canvas.create_rectangle(h / 2, 1, w - h / 2, h - 1, fill=track, outline=track)
             r = h / 2 - 3
             knob_x = (w - h / 2) if on else (h / 2)
-            canvas.create_oval(knob_x - r, h / 2 - r, knob_x + r, h / 2 + r,
-                               fill="white", outline="white")
+            canvas.create_oval(
+                knob_x - r, h / 2 - r, knob_x + r, h / 2 + r, fill="white", outline="white"
+            )
 
         def on_click(_event=None):
             variable.set(not variable.get())
@@ -7317,13 +7603,20 @@ class SettingsWindow:
         """Same two button styles as the review card, so an action means the
         same thing on both surfaces."""
         return tk.Button(
-            parent, text=text, font=("Segoe UI Semibold", 10) if primary else ("Segoe UI", 10),
+            parent,
+            text=text,
+            font=("Segoe UI Semibold", 10) if primary else ("Segoe UI", 10),
             fg="white" if primary else POPUP_TEXT,
             bg=SETTINGS_ACCENT if primary else POPUP_MUTED_BTN,
             activebackground=SETTINGS_ACCENT if primary else POPUP_MUTED_BTN,
             activeforeground="white" if primary else POPUP_TEXT,
-            relief="flat", padx=S(16), pady=S(7), command=command,
-            takefocus=0, cursor="hand2", borderwidth=0,
+            relief="flat",
+            padx=S(16),
+            pady=S(7),
+            command=command,
+            takefocus=0,
+            cursor="hand2",
+            borderwidth=0,
         )
 
     # ---- sections ----
@@ -7344,8 +7637,7 @@ class SettingsWindow:
         # fallback and the real web Settings already share.
         self._row(
             "Where Comprsly works",
-            "Comprsly only ever activates in a recognized AI chat app or "
-            "website -- nowhere else.",
+            "Comprsly only ever activates in a recognized AI chat app or website -- nowhere else.",
         )
         for cat in APP_CATEGORIES:
             flag = CATEGORY_SETTING[cat]
@@ -7400,20 +7692,24 @@ class SettingsWindow:
 
         if downloaded:
             self._row("Status", "Downloaded and ready")
-            size_gb = local_model.model_dir_size_bytes() / (1024 ** 3)
+            size_gb = local_model.model_dir_size_bytes() / (1024**3)
             self._row("Size on disk", f"{size_gb:.1f} GB")
         elif downloading:
             st = local_model.download_state()
             mb_done = st["done"] // (1024 * 1024)
             mb_total = (st["total"] // (1024 * 1024)) or local_model._DOWNLOAD_APPROX_MB
             pct = int(st["done"] * 100 / st["total"]) if st["total"] else 0
-            self._row("Downloading the AI model",
-                      f"{pct}%  ·  {mb_done} MB of ~{mb_total} MB  ·  {st['file']}")
+            self._row(
+                "Downloading the AI model",
+                f"{pct}%  ·  {mb_done} MB of ~{mb_total} MB  ·  {st['file']}",
+            )
+
             # Self-refreshing poll, but only while still on this section, so it
             # stops on its own when the download ends or the user navigates away.
             def _poll():
                 if self.window is not None and self.active_section == "Model":
                     self._select_section("Model")
+
             self.window.after(800, _poll)
         else:
             st = local_model.download_state()
@@ -7423,17 +7719,20 @@ class SettingsWindow:
             row = self._row(
                 "AI model not installed",
                 "The AI “Make it Concise” step needs a one-time ~1 GB "
-                "download. Spelling, grammar and punctuation all work without it.")
+                "download. Spelling, grammar and punctuation all work without it.",
+            )
 
             def _start_download():
                 threading.Thread(target=local_model.download_model, daemon=True).start()
                 self.window.after(250, lambda: self._select_section("Model"))
 
-            self._button(row, "Download AI model (~1 GB)", _start_download,
-                         primary=True).pack(side="right")
+            self._button(row, "Download AI model (~1 GB)", _start_download, primary=True).pack(
+                side="right"
+            )
             if st.get("error"):
-                self._row("Last attempt failed",
-                          st["error"] + " — check your connection and try again")
+                self._row(
+                    "Last attempt failed", st["error"] + " — check your connection and try again"
+                )
 
         self._row("Location", local_model.model_dir())
 
@@ -7455,12 +7754,20 @@ class SettingsWindow:
         total_saved = sum(h.get("tokens_saved", 0) for h in history)
 
         tk.Label(
-            self.content_frame, text=f"{total_saved:,} tokens saved", font=("Segoe UI Semibold", 28),
-            fg=SETTINGS_ACCENT, bg=SETTINGS_BG, anchor="w",
+            self.content_frame,
+            text=f"{total_saved:,} tokens saved",
+            font=("Segoe UI Semibold", 28),
+            fg=SETTINGS_ACCENT,
+            bg=SETTINGS_BG,
+            anchor="w",
         ).pack(fill="x", padx=S(28), pady=(S(10), 0))
         tk.Label(
-            self.content_frame, text=f"across {len(history)} applied rewrites", font=("Segoe UI", 11),
-            fg=SETTINGS_SUBTEXT, bg=SETTINGS_BG, anchor="w",
+            self.content_frame,
+            text=f"across {len(history)} applied rewrites",
+            font=("Segoe UI", 11),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
         ).pack(fill="x", padx=S(28), pady=(0, S(16)))
 
         if history:
@@ -7470,8 +7777,12 @@ class SettingsWindow:
                 ts = time.strftime("%b %d, %H:%M", time.localtime(entry.get("timestamp", 0)))
                 mode = "AI" if entry.get("used_ai") else "rules"
                 tk.Label(
-                    list_frame, text=f"{ts}   -{entry.get('tokens_saved', 0)} tokens   ({mode})",
-                    font=("Segoe UI", 11), fg=SETTINGS_SUBTEXT, bg=SETTINGS_BG, anchor="w",
+                    list_frame,
+                    text=f"{ts}   -{entry.get('tokens_saved', 0)} tokens   ({mode})",
+                    font=("Segoe UI", 11),
+                    fg=SETTINGS_SUBTEXT,
+                    bg=SETTINGS_BG,
+                    anchor="w",
                 ).pack(fill="x", pady=3)
 
     def _render_about(self):
@@ -7483,30 +7794,50 @@ class SettingsWindow:
                 padx=S(28), pady=(0, S(12)), anchor="w"
             )
         tk.Label(
-            self.content_frame, text=BRAND_NAME, font=("Segoe UI Semibold", 18),
-            fg=SETTINGS_TEXT, bg=SETTINGS_BG, anchor="w",
+            self.content_frame,
+            text=BRAND_NAME,
+            font=("Segoe UI Semibold", 18),
+            fg=SETTINGS_TEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
         ).pack(fill="x", padx=S(28))
         tk.Label(
-            self.content_frame, text=f"Version {APP_VERSION}", font=("Segoe UI", 11),
-            fg=SETTINGS_SUBTEXT, bg=SETTINGS_BG, anchor="w",
+            self.content_frame,
+            text=f"Version {APP_VERSION}",
+            font=("Segoe UI", 11),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
         ).pack(fill="x", padx=S(28), pady=(S(3), S(12)))
         tk.Label(
             self.content_frame,
-            text=("Compress. Save tokens.\nRules-first, AI-second. Your text stays "
-                  "100% on this machine and is never sent anywhere. The only network "
-                  "use is the optional one-time AI-model download."),
-            font=("Segoe UI", 11), fg=SETTINGS_SUBTEXT, bg=SETTINGS_BG, anchor="w",
-            justify="left", wraplength=SETTINGS_CONTENT_W - S(56),
+            text=(
+                "Compress. Save tokens.\nRules-first, AI-second. Your text stays "
+                "100% on this machine and is never sent anywhere. The only network "
+                "use is the optional one-time AI-model download."
+            ),
+            font=("Segoe UI", 11),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
+            justify="left",
+            wraplength=SETTINGS_CONTENT_W - S(56),
         ).pack(fill="x", padx=S(28))
         # Real ask 2026-07-22: nudge users to reclaim space by deleting the
         # downloaded installer, which isn't needed once installed.
         tk.Label(
             self.content_frame,
-            text=("Tip: you can delete the ComprslySetup file you downloaded — "
-                  "it isn't needed now that Comprsly is installed, and removing it "
-                  "frees up space."),
-            font=("Segoe UI", 10), fg=SETTINGS_SUBTEXT, bg=SETTINGS_BG, anchor="w",
-            justify="left", wraplength=SETTINGS_CONTENT_W - S(56),
+            text=(
+                "Tip: you can delete the ComprslySetup file you downloaded — "
+                "it isn't needed now that Comprsly is installed, and removing it "
+                "frees up space."
+            ),
+            font=("Segoe UI", 10),
+            fg=SETTINGS_SUBTEXT,
+            bg=SETTINGS_BG,
+            anchor="w",
+            justify="left",
+            wraplength=SETTINGS_CONTENT_W - S(56),
         ).pack(fill="x", padx=S(28), pady=(S(14), 0))
 
 
@@ -7542,16 +7873,25 @@ class WarmReviewCard:
         self.popup = popup
         self.proc = None
         self.open = False
-        self._ctx = None   # current click's apply-context (hwnd/field/applied)
+        self._ctx = None  # current click's apply-context (hwnd/field/applied)
 
     def launch(self):
         try:
-            cmd = ([sys.executable, "--review-card-server"] if getattr(sys, "frozen", False)
-                   else [sys.executable, os.path.abspath(__file__), "--review-card-server"])
+            cmd = (
+                [sys.executable, "--review-card-server"]
+                if getattr(sys, "frozen", False)
+                else [sys.executable, os.path.abspath(__file__), "--review-card-server"]
+            )
             flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
             self.proc = subprocess.Popen(
-                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                text=True, encoding="utf-8", bufsize=1, creationflags=flags)
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+                creationflags=flags,
+            )
             threading.Thread(target=self._reader, daemon=True).start()
             log("warm review-card server launched")
             return True
@@ -7577,8 +7917,11 @@ class WarmReviewCard:
     def show(self, payload, badge_rect, ctx):
         self._ctx = ctx
         bx, by, bw, bh = badge_rect
-        cmd = {"cmd": "show", "payload": payload,
-               "badge": {"x": int(bx), "y": int(by), "w": int(bw), "h": int(bh)}}
+        cmd = {
+            "cmd": "show",
+            "payload": payload,
+            "badge": {"x": int(bx), "y": int(by), "w": int(bw), "h": int(bh)},
+        }
         if self._send(cmd):
             self.open = True
             return True
@@ -7616,20 +7959,31 @@ class WarmReviewCard:
                             # the history write only happens after the apply
                             # reports it really landed, never before.
                             ok = apply_new_text(
-                                self.root, self.popup, new_text, target_hwnd=ctx["hwnd"],
-                                dismiss_after=False, target_control=ctx["field"],
-                                expected_old_text=prev, safe_write_only=ctx["safe_write_only"])
+                                self.root,
+                                self.popup,
+                                new_text,
+                                target_hwnd=ctx["hwnd"],
+                                dismiss_after=False,
+                                target_control=ctx["field"],
+                                expected_old_text=prev,
+                                safe_write_only=ctx["safe_write_only"],
+                            )
                             if ok:
-                                append_history({
-                                    "timestamp": time.time(),
-                                    "tokens_saved": max(estimate_tokens(prev) - estimate_tokens(new_text), 0),
-                                    "used_ai": used_ai,
-                                })
+                                append_history(
+                                    {
+                                        "timestamp": time.time(),
+                                        "tokens_saved": max(
+                                            estimate_tokens(prev) - estimate_tokens(new_text), 0
+                                        ),
+                                        "used_ai": used_ai,
+                                    }
+                                )
                         except Exception:
                             log_exception("warm card apply")
+
                     self.root.after(0, do)
                     ctx["applied"] = new_text
-                    if used_ai:      # final apply closes the card (bridge hid it)
+                    if used_ai:  # final apply closes the card (bridge hid it)
                         self.open = False
                 elif action == "dismiss":
                     self.open = False
@@ -7657,19 +8011,28 @@ class WarmSettingsWindow:
 
     def __init__(self, on_closed):
         self.proc = None
-        self._on_closed = on_closed   # called (marshaled to Tk) when the user closes the warm window
+        self._on_closed = on_closed  # called (marshaled to Tk) when the user closes the warm window
 
     def is_alive(self):
         return self.proc is not None and self.proc.poll() is None
 
     def launch(self):
         try:
-            cmd = ([sys.executable, "--web-settings-server"] if getattr(sys, "frozen", False)
-                   else [sys.executable, os.path.abspath(__file__), "--web-settings-server"])
+            cmd = (
+                [sys.executable, "--web-settings-server"]
+                if getattr(sys, "frozen", False)
+                else [sys.executable, os.path.abspath(__file__), "--web-settings-server"]
+            )
             flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
             self.proc = subprocess.Popen(
-                cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                text=True, encoding="utf-8", bufsize=1, creationflags=flags)
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+                bufsize=1,
+                creationflags=flags,
+            )
             threading.Thread(target=self._reader, daemon=True).start()
             log("warm settings server launched")
             return True
@@ -7841,11 +8204,11 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
     # actually get confirmed instead of freezing forever.
     _RECT_CLOSE_TOLERANCE_PX = 40
 
-
     def _rects_close_enough(a, b):
         if a is None or b is None:
             return False
         return all(abs(x - y) <= _RECT_CLOSE_TOLERANCE_PX for x, y in zip(a, b))
+
     # Real bug found live 2026-07-30 (Antonio, screenshot: the badge showing
     # up bottom-right of a Comprsly-unrelated interactive screen -- a
     # slider-based scoring tool -- with no chat box anywhere in sight).
@@ -8021,8 +8384,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # warm worker pinned forever -- blocking the 30s auto-unload
                 # AND the Remove-from-device button (rmtree vs the worker's
                 # live mmap) for anyone sitting in the AI page.
-                card_is_open = popup.window is not None or (
-                    warmcard is not None and warmcard.open)
+                card_is_open = popup.window is not None or (warmcard is not None and warmcard.open)
                 if card_is_open:
                     try:
                         local_model.note_activity()
@@ -8159,9 +8521,11 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         try:
                             diag_ctrl = auto.GetFocusedControl()
                             if diag_ctrl is not None:
-                                log(f"unrecognized browser tab, focused control: "
+                                log(
+                                    f"unrecognized browser tab, focused control: "
                                     f"{diag_ctrl.ControlTypeName}/{diag_ctrl.ClassName!r} "
-                                    f"name={_safe_diag_name(diag_ctrl.Name)!r}")
+                                    f"name={_safe_diag_name(diag_ctrl.Name)!r}"
+                                )
                                 # Real ask 2026-07-25: the single focused-control
                                 # line above was already "waiting on real
                                 # debug.log evidence" for the Gemini side panel
@@ -8184,9 +8548,11 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                     if anc is None:
                                         break
                                     try:
-                                        log(f"  ancestor[{depth}]: "
+                                        log(
+                                            f"  ancestor[{depth}]: "
                                             f"{anc.ControlTypeName}/{anc.ClassName!r} "
-                                            f"name={_safe_diag_name(anc.Name)!r}")
+                                            f"name={_safe_diag_name(anc.Name)!r}"
+                                        )
                                     except Exception:
                                         break
                         except Exception:
@@ -8239,7 +8605,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # against. Reads control's OWN rect directly instead; this
             # block never needed raw_rect's corrections/widening anyway,
             # just something stable to dedupe repeated dumps on.
-            if control is not None and (app_label == "Claude" or app_label in BADGE_WIDEN_RIGHT_SITES):
+            if control is not None and (
+                app_label == "Claude" or app_label in BADGE_WIDEN_RIGHT_SITES
+            ):
                 try:
                     _diag_r = control.BoundingRectangle
                     diag_key = (_diag_r.left, _diag_r.top, _diag_r.right, _diag_r.bottom)
@@ -8338,9 +8706,11 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             if last_text is not None and text != last_text:
                 try:
                     local_model.note_activity()
-                    if (APP_SETTINGS.get("ai_enabled")
-                            and not local_model.is_loaded()
-                            and time.time() - last_prewarm_try[0] >= 10):
+                    if (
+                        APP_SETTINGS.get("ai_enabled")
+                        and not local_model.is_loaded()
+                        and time.time() - last_prewarm_try[0] >= 10
+                    ):
                         last_prewarm_try[0] = time.time()
                         local_model.prewarm_via_subprocess()
                 except Exception:
@@ -8391,8 +8761,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # width and height; anything else falls through to the last good
             # position instead of jumping to the origin.
             if raw_rect is not None and (
-                    raw_rect.right - raw_rect.left <= 0
-                    or raw_rect.bottom - raw_rect.top <= 0):
+                raw_rect.right - raw_rect.left <= 0 or raw_rect.bottom - raw_rect.top <= 0
+            ):
                 raw_rect = None
 
             # Real ask 2026-07-26 (Antonio, screenshot of the actual
@@ -8421,13 +8791,17 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # See _terminal_badge_rect for the rule. The blind slice below
             # stays as the last fallback only.
             if raw_rect is not None and process_name in TERMINAL_HOST_PROCESSES:
-                line_rect = _terminal_badge_rect(control, process_name, llm_hwnd, raw_rect, app_label)
+                line_rect = _terminal_badge_rect(
+                    control, process_name, llm_hwnd, raw_rect, app_label
+                )
                 if line_rect is not None:
                     raw_rect = line_rect
                 else:
                     raw_rect = _SimpleRect(
-                        raw_rect.left, raw_rect.bottom - TERMINAL_INPUT_BOX_HEIGHT_GUESS,
-                        raw_rect.right, raw_rect.bottom,
+                        raw_rect.left,
+                        raw_rect.bottom - TERMINAL_INPUT_BOX_HEIGHT_GUESS,
+                        raw_rect.right,
+                        raw_rect.bottom,
                     )
 
             # Real bug found live 2026-07-25 (Antonio, screenshot: badge
@@ -8464,10 +8838,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 got_win_rect = ctypes.windll.user32.GetWindowRect(llm_hwnd, ctypes.byref(win_rect))
                 if got_win_rect:
                     margin = 200
-                    if (raw_rect.right <= win_rect.left - margin
-                            or raw_rect.left >= win_rect.right + margin
-                            or raw_rect.bottom <= win_rect.top - margin
-                            or raw_rect.top >= win_rect.bottom + margin):
+                    if (
+                        raw_rect.right <= win_rect.left - margin
+                        or raw_rect.left >= win_rect.right + margin
+                        or raw_rect.bottom <= win_rect.top - margin
+                        or raw_rect.top >= win_rect.bottom + margin
+                    ):
                         raw_rect = None
                 else:
                     # Can't verify this rect against anything -- same
@@ -8477,14 +8853,20 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # whatever raw_rect already was whenever this call
                     # happened to fail.
                     raw_rect = None
-                diag = (pre_reject_rect,
-                        (win_rect.left, win_rect.top, win_rect.right, win_rect.bottom) if got_win_rect else None,
-                        raw_rect is None)
+                diag = (
+                    pre_reject_rect,
+                    (win_rect.left, win_rect.top, win_rect.right, win_rect.bottom)
+                    if got_win_rect
+                    else None,
+                    raw_rect is None,
+                )
                 if diag != last_reject_diag[0]:
                     last_reject_diag[0] = diag
-                    log(f"off-screen-rect check: control_rect={pre_reject_rect} "
+                    log(
+                        f"off-screen-rect check: control_rect={pre_reject_rect} "
                         f"hwnd={llm_hwnd} got_window_rect={got_win_rect} "
-                        f"window_rect={diag[1]} rejected={diag[2]}")
+                        f"window_rect={diag[1]} rejected={diag[2]}"
+                    )
 
             # A whole-page control is not a real input box, so never anchor
             # to it (real bug confirmed in debug.log 2026-07-22, Google New
@@ -8517,19 +8899,23 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     page_level = True
                     if ctype != last_rejected_ctype[0]:
                         last_rejected_ctype[0] = ctype
-                        log(f"focused control is a {ctype}, not a real chat "
+                        log(
+                            f"focused control is a {ctype}, not a real chat "
                             f"composer, ignoring it (site is recognized, but "
-                            f"this control isn't the chat box)")
+                            f"this control isn't the chat box)"
+                        )
                 else:
                     last_rejected_ctype[0] = None
                     # Backstop for any other control type that happens to
                     # span nearly the whole screen: still not a real box.
-                    area = monitor_work_area((raw_rect.left + raw_rect.right) // 2,
-                                             (raw_rect.top + raw_rect.bottom) // 2)
+                    area = monitor_work_area(
+                        (raw_rect.left + raw_rect.right) // 2, (raw_rect.top + raw_rect.bottom) // 2
+                    )
                     if area is not None:
                         aw, ah = area[2] - area[0], area[3] - area[1]
-                        if (raw_rect.right - raw_rect.left) >= aw * 0.9 and \
-                           (raw_rect.bottom - raw_rect.top) >= ah * 0.6:
+                        if (raw_rect.right - raw_rect.left) >= aw * 0.9 and (
+                            raw_rect.bottom - raw_rect.top
+                        ) >= ah * 0.6:
                             page_level = True
 
             # page_level here specifically means "a real control WAS found,
@@ -8782,8 +9168,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                     perplexity_computer_anchor_cache_val[0] = computer_right
                                 log(f"perplexity_computer_anchor: computer_right={computer_right}")
                                 if computer_right is not None:
-                                    toolbar_left = (computer_right + PERPLEXITY_COMPUTER_ANCHOR_GAP
-                                                     + BADGE_TOOLBAR_GAP + BADGE_ICON_SIZE)
+                                    toolbar_left = (
+                                        computer_right
+                                        + PERPLEXITY_COMPUTER_ANCHOR_GAP
+                                        + BADGE_TOOLBAR_GAP
+                                        + BADGE_ICON_SIZE
+                                    )
                                     toolbar_extra_gap = 0
                                 else:
                                     toolbar_extra_gap = PERPLEXITY_LONG_MODEL_GAP
@@ -8826,7 +9216,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         if raw_geom_key == claude_same_row_cache_key[0]:
                             below_toolbar_result = claude_same_row_cache_val[0]
                         else:
-                            below_toolbar_result = _toolbar_cluster_left(control, raw_right, split_left_right=True)
+                            below_toolbar_result = _toolbar_cluster_left(
+                                control, raw_right, split_left_right=True
+                            )
                             claude_same_row_cache_key[0] = raw_geom_key
                             claude_same_row_cache_val[0] = below_toolbar_result
                         if below_toolbar_result is not None:
@@ -8854,18 +9246,32 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         # each other.
                         if toolbar_row_bottom is not None:
                             box_bottom = max(box_bottom, toolbar_row_bottom)
-                rect = _BadgeRect(box_left, raw_rect.top, box_right, box_bottom,
-                                   toolbar_left=toolbar_left,
-                                   toolbar_row_top=toolbar_row_top,
-                                   toolbar_row_bottom=toolbar_row_bottom,
-                                   toolbar_extra_gap=toolbar_extra_gap,
-                                   toolbar_row_vshift=(CLAUDE_CODE_REVIEW_VSHIFT if is_code_review
-                                                        else GEMINI_VSHIFT if (app_label == "Gemini" and toolbar_left is not None)
-                                                        else GROK_SINGLE_LINE_VSHIFT if (app_label == "Grok" and toolbar_left is not None
-                                                                                          and (raw_rect.bottom - raw_rect.top) <= GROK_SINGLE_LINE_MAX_HEIGHT)
-                                                        else COPILOT_VSHIFT if (app_label == "Copilot" and toolbar_left is not None)
-                                                        else 0),
-                                   line_h=getattr(raw_rect, "line_h", None))
+                rect = _BadgeRect(
+                    box_left,
+                    raw_rect.top,
+                    box_right,
+                    box_bottom,
+                    toolbar_left=toolbar_left,
+                    toolbar_row_top=toolbar_row_top,
+                    toolbar_row_bottom=toolbar_row_bottom,
+                    toolbar_extra_gap=toolbar_extra_gap,
+                    toolbar_row_vshift=(
+                        CLAUDE_CODE_REVIEW_VSHIFT
+                        if is_code_review
+                        else GEMINI_VSHIFT
+                        if (app_label == "Gemini" and toolbar_left is not None)
+                        else GROK_SINGLE_LINE_VSHIFT
+                        if (
+                            app_label == "Grok"
+                            and toolbar_left is not None
+                            and (raw_rect.bottom - raw_rect.top) <= GROK_SINGLE_LINE_MAX_HEIGHT
+                        )
+                        else COPILOT_VSHIFT
+                        if (app_label == "Copilot" and toolbar_left is not None)
+                        else 0
+                    ),
+                    line_h=getattr(raw_rect, "line_h", None),
+                )
                 # Plain tuple, not the Rect object itself: don't assume it
                 # implements __eq__ the way a bare tuple reliably does,
                 # that assumption would either miss real changes or log
@@ -8873,8 +9279,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 rect_tuple = (rect.left, rect.top, rect.right, rect.bottom)
                 current_tuple = None
                 if locked_badge_rect is not None:
-                    current_tuple = (locked_badge_rect.left, locked_badge_rect.top,
-                                     locked_badge_rect.right, locked_badge_rect.bottom)
+                    current_tuple = (
+                        locked_badge_rect.left,
+                        locked_badge_rect.top,
+                        locked_badge_rect.right,
+                        locked_badge_rect.bottom,
+                    )
 
                 if locked_badge_rect is None or rect_tuple == current_tuple:
                     # First real reading, or unchanged from what's already
@@ -8908,13 +9318,24 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         ctrl_desc = f"{control.ControlTypeName}/{control.ClassName!r}"
                     except Exception:
                         ctrl_desc = "<error reading control info>"
-                    inset = f" (corrected left {raw_left}->{box_left})" if box_left != raw_left else ""
-                    if app_label in BADGE_TOOLBAR_BELOW_SITES or app_label in BADGE_WIDEN_RIGHT_SITES:
+                    inset = (
+                        f" (corrected left {raw_left}->{box_left})" if box_left != raw_left else ""
+                    )
+                    if (
+                        app_label in BADGE_TOOLBAR_BELOW_SITES
+                        or app_label in BADGE_WIDEN_RIGHT_SITES
+                    ):
                         toolbar_note = f" toolbar_left={toolbar_left} row=({toolbar_row_top},{toolbar_row_bottom})"
                     else:
                         toolbar_note = ""
-                    bottom_note = f" (widened bottom {raw_bottom}->{box_bottom})" if app_label in BADGE_WIDEN_DOWN_SITES and box_bottom != raw_bottom else ""
-                    log(f"badge rect source: control={ctrl_desc} rect={rect_tuple}{inset}{toolbar_note}{bottom_note}")
+                    bottom_note = (
+                        f" (widened bottom {raw_bottom}->{box_bottom})"
+                        if app_label in BADGE_WIDEN_DOWN_SITES and box_bottom != raw_bottom
+                        else ""
+                    )
+                    log(
+                        f"badge rect source: control={ctrl_desc} rect={rect_tuple}{inset}{toolbar_note}{bottom_note}"
+                    )
                     last_logged_rect[0] = rect_tuple
             elif page_level and no_real_composer_ticks[0] >= NO_COMPOSER_HIDE_AFTER_TICKS:
                 # Real fix 2026-07-30 (see no_real_composer_ticks' own
@@ -8976,13 +9397,13 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # different right answer.
                 is_terminal_case = process_name in TERMINAL_HOST_PROCESSES
                 rect = None  # guaranteed default; every branch below either
-                             # overrides this with something better or
-                             # leaves it None, so nothing downstream can
-                             # ever see an unbound `rect` (real terminal
-                             # case with no caret AND no last-click point
-                             # available falls through to this default,
-                             # then the auto.GetForegroundControl() safety
-                             # net further below).
+                # overrides this with something better or
+                # leaves it None, so nothing downstream can
+                # ever see an unbound `rect` (real terminal
+                # case with no caret AND no last-click point
+                # available falls through to this default,
+                # then the auto.GetForegroundControl() safety
+                # net further below).
                 if is_terminal_case:
                     # REVERTED the caret-based approach tried just above
                     # (2026-07-26): live screenshots showed the badge
@@ -9028,7 +9449,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             hwnd = ctypes.windll.user32.GetForegroundWindow()
                             win_rect = wintypes.RECT()
                             if ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(win_rect)):
-                                host = (win_rect.left, win_rect.top, win_rect.right, win_rect.bottom)
+                                host = (
+                                    win_rect.left,
+                                    win_rect.top,
+                                    win_rect.right,
+                                    win_rect.bottom,
+                                )
                         except Exception:
                             host = None
                 if not is_terminal_case and host is not None:
@@ -9065,8 +9491,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # push the badge absurdly far up the window.
                     wrapped_lines = 1
                     if text:
-                        wrapped_lines = max(text.count("\n") + 1,
-                                             len(text) // CHARS_PER_LINE_GUESS + 1)
+                        wrapped_lines = max(
+                            text.count("\n") + 1, len(text) // CHARS_PER_LINE_GUESS + 1
+                        )
                         wrapped_lines = min(wrapped_lines, MAX_ESTIMATED_WRAP_LINES)
                     box_height_guess = wrapped_lines * LINE_HEIGHT_GUESS + BOX_PADDING_GUESS
 
@@ -9131,22 +9558,40 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         dx = rect.left - card_open_anchor_rect.left
                         dy = rect.top - card_open_anchor_rect.top
                         moved_far = abs(dx) > DRAG_THRESHOLD or abs(dy) > DRAG_THRESHOLD
-                        dw = (rect.right - rect.left) - (card_open_anchor_rect.right - card_open_anchor_rect.left)
-                        dh = (rect.bottom - rect.top) - (card_open_anchor_rect.bottom - card_open_anchor_rect.top)
+                        dw = (rect.right - rect.left) - (
+                            card_open_anchor_rect.right - card_open_anchor_rect.left
+                        )
+                        dh = (rect.bottom - rect.top) - (
+                            card_open_anchor_rect.bottom - card_open_anchor_rect.top
+                        )
                         resized = abs(dw) > RESIZE_THRESHOLD or abs(dh) > RESIZE_THRESHOLD
                 if resized:
-                    def _resnap(rect=rect, count=suggestion_count, checked=is_long_enough, app_label=app_label):
+
+                    def _resnap(
+                        rect=rect,
+                        count=suggestion_count,
+                        checked=is_long_enough,
+                        app_label=app_label,
+                    ):
                         badge.show_near(rect, count, checked=checked, app_label=app_label)
                         if popup.window is not None:
                             try:
                                 popup._finalize(popup.window, *popup._pos)
                             except Exception:
                                 log_exception("card reposition on host resize")
+
                     badge.root.after(0, _resnap)
                     card_open_anchor_rect = rect
                 elif moved_far:
-                    def _follow_drag(dx=dx, dy=dy, rect=rect, count=suggestion_count,
-                                      checked=is_long_enough, app_label=app_label):
+
+                    def _follow_drag(
+                        dx=dx,
+                        dy=dy,
+                        rect=rect,
+                        count=suggestion_count,
+                        checked=is_long_enough,
+                        app_label=app_label,
+                    ):
                         badge.show_near(rect, count, checked=checked, app_label=app_label)
                         win = popup.window
                         if win is not None:
@@ -9154,6 +9599,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                 win.geometry(f"+{win.winfo_x() + dx}+{win.winfo_y() + dy}")
                             except Exception:
                                 pass
+
                     badge.root.after(0, _follow_drag)
                     card_open_anchor_rect = rect
                 else:
@@ -9173,17 +9619,21 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             else:
                 card_open_anchor_rect = None
                 if rect is not None:
-                    badge.root.after(0, badge.show_near, rect, suggestion_count, is_long_enough, app_label)
+                    badge.root.after(
+                        0, badge.show_near, rect, suggestion_count, is_long_enough, app_label
+                    )
 
             # Live-update the OPEN native review card as the user keeps typing,
             # so new typos appear (and the list grows, then scrolls) in real
             # time (2026-07-23). refresh() no-ops if the fix set is unchanged or
             # the user has already clicked Apply/Compress.
             if popup.window is not None:
-                _live_ai = (app_label is not None and APP_SETTINGS.get("ai_enabled")
-                            and local_model.is_model_downloaded())
-                badge.root.after(0, popup.refresh, analysis, _live_ai,
-                                 len(text.strip()), text)
+                _live_ai = (
+                    app_label is not None
+                    and APP_SETTINGS.get("ai_enabled")
+                    and local_model.is_model_downloaded()
+                )
+                badge.root.after(0, popup.refresh, analysis, _live_ai, len(text.strip()), text)
 
             # One source of truth for where the card opens relative to the
             # badge (see PersistentBadge.popup_anchor). The old hand-rolled
@@ -9238,10 +9688,16 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             safe_write_snapshot = False
 
             def open_suggestions(
-                base_text=text_snapshot, base_analysis=analysis,
-                x=popup_x, y=popup_y, hwnd=hwnd_snapshot, source=source_snapshot,
-                field=control_snapshot, is_llm=is_llm_snapshot,
-                safe_write_only=safe_write_snapshot, tab_name=tab_name_snapshot,
+                base_text=text_snapshot,
+                base_analysis=analysis,
+                x=popup_x,
+                y=popup_y,
+                hwnd=hwnd_snapshot,
+                source=source_snapshot,
+                field=control_snapshot,
+                is_llm=is_llm_snapshot,
+                safe_write_only=safe_write_snapshot,
+                tab_name=tab_name_snapshot,
             ):
                 # Speed (2026-07-22): clicking the badge in an LLM app is a
                 # strong signal a compress is coming. Warm the model NOW, in
@@ -9249,8 +9705,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # the user reading their grammar fixes instead of being paid
                 # when they hit Compress. No-op if AI is off, the model isn't
                 # downloaded, or the worker is already warm.
-                if (is_llm and APP_SETTINGS.get("ai_enabled")
-                        and not local_model.is_loaded()):
+                if is_llm and APP_SETTINGS.get("ai_enabled") and not local_model.is_loaded():
                     try:
                         local_model.prewarm_via_subprocess()
                     except Exception:
@@ -9311,16 +9766,19 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 #  - the model is actually downloaded (no dead "go download"
                 #    Step 2). Everywhere else the card is grammar/spelling/
                 #    punctuation only.
-                ai_enabled = (is_llm and APP_SETTINGS["ai_enabled"]
-                              and local_model.is_model_downloaded())
+                ai_enabled = (
+                    is_llm and APP_SETTINGS["ai_enabled"] and local_model.is_model_downloaded()
+                )
 
                 def _record(source_text, final_text, used_ai):
                     saved = estimate_tokens(source_text) - estimate_tokens(final_text)
-                    append_history({
-                        "timestamp": time.time(),
-                        "tokens_saved": max(saved, 0),
-                        "used_ai": used_ai,
-                    })
+                    append_history(
+                        {
+                            "timestamp": time.time(),
+                            "tokens_saved": max(saved, 0),
+                            "used_ai": used_ai,
+                        }
+                    )
 
                 # Step two (real ask 2026-07-20): compress the already-
                 # cleaned text with the AI, as a separate deliberate action.
@@ -9332,16 +9790,21 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         # it's a one-time in-app download. Point the user to it
                         # rather than dead-ending. (Left the app tiny to install.)
                         if local_model.is_downloading():
-                            msg = ("The AI model is downloading now (one-time, "
-                                   "~1 GB). Open Settings → Model to watch progress, "
-                                   "then try Compress again.")
+                            msg = (
+                                "The AI model is downloading now (one-time, "
+                                "~1 GB). Open Settings → Model to watch progress, "
+                                "then try Compress again."
+                            )
                         else:
-                            msg = ("The AI “Make it Concise” step needs a one-time "
-                                   "~1 GB model download. Open Settings (tray icon) "
-                                   "→ Model → Download AI model. Spelling, grammar "
-                                   "and punctuation work without it.")
+                            msg = (
+                                "The AI “Make it Concise” step needs a one-time "
+                                "~1 GB model download. Open Settings (tray icon) "
+                                "→ Model → Download AI model. Spelling, grammar "
+                                "and punctuation work without it."
+                            )
                         popup.show_error(x, y, msg)
                         return
+
                     # Real ask 2026-07-20: do NOT auto-paste the AI result,
                     # preview it in the card with Apply/Dismiss first, so the
                     # compression is reviewable, not instant. The paste +
@@ -9354,8 +9817,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         # the focus check recognises the field by what it
                         # really contains right now.
                         applied = apply_new_text(
-                            root, popup, rewritten, target_hwnd=hwnd,
-                            dismiss_after=True, target_control=field,
+                            root,
+                            popup,
+                            rewritten,
+                            target_hwnd=hwnd,
+                            dismiss_after=True,
+                            target_control=field,
                             expected_old_text=source_text,
                             expected_tab_name=tab_name,
                             safe_write_only=safe_write_only,
@@ -9370,12 +9837,14 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # the box's text actually changing -- see _last_compression
                     # above). Reuse it instantly instead of re-running the
                     # model on unchanged input.
-                    if (_last_compression["source"] == source_text
-                            and _last_compression["rewritten"]):
+                    if (
+                        _last_compression["source"] == source_text
+                        and _last_compression["rewritten"]
+                    ):
                         rewritten = _last_compression["rewritten"]
                         popup.show_compress_result(
-                            x, y, source_text, rewritten,
-                            lambda: do_apply_result(rewritten))
+                            x, y, source_text, rewritten, lambda: do_apply_result(rewritten)
+                        )
                         return
 
                     # In-place loading state inside step two; falls back to a
@@ -9395,7 +9864,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         # raise-free) would strand the loading card on screen
                         # forever with no way to dismiss it programmatically.
                         try:
-                            rewritten, error = local_model.rewrite_prompt_via_subprocess(source_text)
+                            rewritten, error = local_model.rewrite_prompt_via_subprocess(
+                                source_text
+                            )
                         except Exception:
                             log_exception("compress worker")
                             rewritten, error = None, "unexpected error"
@@ -9403,7 +9874,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             # AI failed: the rules-cleaned text is already in
                             # the box from step one, so just close, don't
                             # dead-end or wipe anything.
-                            log(f"AI compression stage failed ({error}), keeping the rules-cleaned text")
+                            log(
+                                f"AI compression stage failed ({error}), keeping the rules-cleaned text"
+                            )
                             popup.root.after(0, popup.dismiss)
                             return
 
@@ -9412,8 +9885,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
 
                         def finish():
                             popup.show_compress_result(
-                                x, y, source_text, rewritten,
-                                lambda: do_apply_result(rewritten))
+                                x, y, source_text, rewritten, lambda: do_apply_result(rewritten)
+                            )
 
                         popup.root.after(0, finish)
 
@@ -9421,7 +9894,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # 2026-07-20): this lets the loading card fully paint
                     # before the CPU-heavy inference starts and starves the
                     # UI thread, without this the card rendered half-blank.
-                    popup.root.after(80, lambda: threading.Thread(target=worker, daemon=True).start())
+                    popup.root.after(
+                        80, lambda: threading.Thread(target=worker, daemon=True).start()
+                    )
 
                 # Mutable text the apply works against. The card live-refreshes
                 # as the user keeps typing (2026-07-23), so Apply must act on
@@ -9446,9 +9921,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # select the REAL full prompt and replace it with that
                     # fragment, destroying the user's text. Refuse instead.
                     if source == "buffer" and _buffer_untrusted[0]:
-                        log("on_apply blocked: no ground truth (clipboard read failed and buffer untrusted)")
+                        log(
+                            "on_apply blocked: no ground truth (clipboard read failed and buffer untrusted)"
+                        )
                         popup.show_error(
-                            x, y,
+                            x,
+                            y,
                             "Comprsly couldn't read this text field, so it can't safely "
                             "edit it.\n\nThis usually clears up if you click into the box "
                             "and try again.",
@@ -9489,8 +9967,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         # aborted apply ("lost track of your text box", held
                         # clipboard) still counted its tokens as saved.
                         applied = apply_new_text(
-                            root, popup, rules_text, target_hwnd=hwnd,
-                            dismiss_after=False, target_control=field,
+                            root,
+                            popup,
+                            rules_text,
+                            target_hwnd=hwnd,
+                            dismiss_after=False,
+                            target_control=field,
                             expected_old_text=cur_text,
                             expected_tab_name=tab_name,
                             safe_write_only=safe_write_only,
@@ -9511,7 +9993,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             # is a perfectly normal place to stop.
                             on_compress = lambda: compress_with_ai(rules_text)
                             enough_text = len(rules_text.strip()) >= MIN_TEXT_LENGTH_TO_ANALYZE
-                            if not popup.collapse_step1(len(checked_suggestions), on_compress, enough_text):
+                            if not popup.collapse_step1(
+                                len(checked_suggestions), on_compress, enough_text
+                            ):
                                 popup.show_compress_offer(x, y, on_compress, enough_text)
                         else:
                             popup.dismiss()
@@ -9533,8 +10017,16 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # web UI. Set once per open; later states (compress result)
                     # in the same session reuse it.
                     _apply_card_palette()
-                    popup.root.after(0, popup.show_suggestions, x, y, base_analysis,
-                                     ai_enabled, on_apply, len(base_text.strip()))
+                    popup.root.after(
+                        0,
+                        popup.show_suggestions,
+                        x,
+                        y,
+                        base_analysis,
+                        ai_enabled,
+                        on_apply,
+                        len(base_text.strip()),
+                    )
                     # Keep the real floating badge visible and ON TOP of the
                     # card (2026-07-23, Antonio): the card is positioned to
                     # nest the badge in its bottom-right corner and populate
@@ -9545,6 +10037,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
 
                 def launch_web_card():
                     import tempfile
+
                     try:
                         payload = {
                             "text": base_text,
@@ -9552,18 +10045,27 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             "is_llm": is_llm,
                             "ai_enabled": ai_enabled,
                             "theme": "light",  # light-only now, see _apply_card_palette
-                            "width": 430, "height": 560,
+                            "width": 430,
+                            "height": 560,
                             "rect": {"x": int(x), "y": int(y)},
                         }
                         fd, path = tempfile.mkstemp(suffix=".json", prefix="comprsly_rc_")
                         os.close(fd)
                         with open(path, "w", encoding="utf-8") as f:
                             json.dump(payload, f)
-                        cmd = ([sys.executable, "--review-card", path] if getattr(sys, "frozen", False)
-                               else [sys.executable, os.path.abspath(__file__), "--review-card", path])
+                        cmd = (
+                            [sys.executable, "--review-card", path]
+                            if getattr(sys, "frozen", False)
+                            else [sys.executable, os.path.abspath(__file__), "--review-card", path]
+                        )
                         flags = 0x08000000 if os.name == "nt" else 0
-                        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True,
-                                                encoding="utf-8", creationflags=flags)
+                        proc = subprocess.Popen(
+                            cmd,
+                            stdout=subprocess.PIPE,
+                            text=True,
+                            encoding="utf-8",
+                            creationflags=flags,
+                        )
                     except Exception:
                         log_exception("launch web review card")
                         return False
@@ -9601,17 +10103,30 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                                             # record only after the apply
                                             # reports it really landed.
                                             ok = apply_new_text(
-                                                root, popup, new_text, target_hwnd=hwnd,
-                                                dismiss_after=False, target_control=field,
-                                                expected_old_text=prev, safe_write_only=safe_write_only)
+                                                root,
+                                                popup,
+                                                new_text,
+                                                target_hwnd=hwnd,
+                                                dismiss_after=False,
+                                                target_control=field,
+                                                expected_old_text=prev,
+                                                safe_write_only=safe_write_only,
+                                            )
                                             if ok:
-                                                append_history({
-                                                    "timestamp": time.time(),
-                                                    "tokens_saved": max(estimate_tokens(prev) - estimate_tokens(new_text), 0),
-                                                    "used_ai": used_ai,
-                                                })
+                                                append_history(
+                                                    {
+                                                        "timestamp": time.time(),
+                                                        "tokens_saved": max(
+                                                            estimate_tokens(prev)
+                                                            - estimate_tokens(new_text),
+                                                            0,
+                                                        ),
+                                                        "used_ai": used_ai,
+                                                    }
+                                                )
                                         except Exception:
                                             log_exception("web card apply")
+
                                     root.after(0, do)
                                     st["applied"] = new_text
                                 elif msg.get("action") == "dismiss":
@@ -9622,7 +10137,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             except OSError:
                                 pass
                             if proc.returncode not in (0, None) and st["actions"] == 0:
-                                log(f"web review card exited {proc.returncode} with no actions, Tk fallback")
+                                log(
+                                    f"web review card exited {proc.returncode} with no actions, Tk fallback"
+                                )
                                 _show_tk_card()
                         except Exception:
                             log_exception("web review card reader")
@@ -9630,6 +10147,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             # Card closed: let the badge come back on the next
                             # watch-loop tick.
                             _review_card_open[0] = False
+
                     threading.Thread(target=reader, daemon=True).start()
                     return True
 
@@ -9654,8 +10172,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # rendered, so positioning happens server-side, see
                     # webui._fit_and_show).
                     brect = badge.current_badge_rect() or (x, y, BADGE_ICON_SIZE, BADGE_ICON_SIZE)
-                    ctx = {"hwnd": hwnd, "field": field,
-                           "safe_write_only": safe_write_only, "applied": base_text}
+                    ctx = {
+                        "hwnd": hwnd,
+                        "field": field,
+                        "safe_write_only": safe_write_only,
+                        "applied": base_text,
+                    }
                     if warmcard.show(payload, brect, ctx):
                         # Badge stays visible and ON TOP (nested in the card
                         # corner), driven by warmcard.open in the card_open
@@ -9682,6 +10204,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
 ctypes.windll.kernel32.CreateMutexW.restype = wintypes.HANDLE
 ctypes.windll.kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
 
+
 def already_running() -> bool:
     """True if another copy of this app is already running. Uses a named
     Win32 mutex, the standard single-instance technique on Windows."""
@@ -9705,7 +10228,10 @@ WAIT_OBJECT_0 = 0x00000000
 
 ctypes.windll.kernel32.CreateEventW.restype = wintypes.HANDLE
 ctypes.windll.kernel32.CreateEventW.argtypes = [
-    wintypes.LPVOID, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR
+    wintypes.LPVOID,
+    wintypes.BOOL,
+    wintypes.BOOL,
+    wintypes.LPCWSTR,
 ]
 ctypes.windll.kernel32.OpenEventW.restype = wintypes.HANDLE
 ctypes.windll.kernel32.OpenEventW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
@@ -9718,9 +10244,7 @@ ctypes.windll.kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 def signal_existing_instance_to_show_settings() -> bool:
     """Called by a SECOND launch: tell the already-running copy to open its
     settings window. Returns True if the signal was delivered."""
-    handle = ctypes.windll.kernel32.OpenEventW(
-        EVENT_MODIFY_STATE, False, SHOW_SETTINGS_EVENT_NAME
-    )
+    handle = ctypes.windll.kernel32.OpenEventW(EVENT_MODIFY_STATE, False, SHOW_SETTINGS_EVENT_NAME)
     if not handle:
         return False
     try:
@@ -9804,16 +10328,26 @@ def show_ai_onboarding(root, settings_window):
             except Exception:
                 pass
 
-        tk.Label(win, text=f"Welcome to {BRAND_NAME}", font=("Segoe UI Semibold", 14),
-                 fg=POPUP_TEXT, bg=POPUP_BG).pack(anchor="w", padx=S(22), pady=(S(20), S(4)))
         tk.Label(
             win,
-            text=("Spelling, grammar and punctuation fixes work right now, "
-                  "nothing to download.\n\nThe optional AI “Make it "
-                  "Concise” step (compress a prompt to fewer tokens) needs "
-                  "a one-time ~1 GB model. It then runs fully offline. Your "
-                  "text never leaves this machine."),
-            font=("Segoe UI", 10), fg=POPUP_SUBTEXT, bg=POPUP_BG, justify="left",
+            text=f"Welcome to {BRAND_NAME}",
+            font=("Segoe UI Semibold", 14),
+            fg=POPUP_TEXT,
+            bg=POPUP_BG,
+        ).pack(anchor="w", padx=S(22), pady=(S(20), S(4)))
+        tk.Label(
+            win,
+            text=(
+                "Spelling, grammar and punctuation fixes work right now, "
+                "nothing to download.\n\nThe optional AI “Make it "
+                "Concise” step (compress a prompt to fewer tokens) needs "
+                "a one-time ~1 GB model. It then runs fully offline. Your "
+                "text never leaves this machine."
+            ),
+            font=("Segoe UI", 10),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_BG,
+            justify="left",
             wraplength=S(420),
         ).pack(anchor="w", padx=S(22), pady=(0, S(16)))
 
@@ -9832,15 +10366,36 @@ def show_ai_onboarding(root, settings_window):
             except Exception:
                 log_exception("ai onboarding -> open settings")
 
-        tk.Button(row, text="Maybe later", font=("Segoe UI", 10), fg=POPUP_TEXT,
-                  bg=POPUP_MUTED_BTN, activebackground=POPUP_MUTED_BTN,
-                  activeforeground=POPUP_TEXT, relief="flat", padx=S(16), pady=S(7),
-                  borderwidth=0, cursor="hand2", command=_later).pack(side="right")
-        tk.Button(row, text="Download AI model (~1 GB)", font=("Segoe UI Semibold", 10),
-                  fg="white", bg=ACCENT_VIOLET, activebackground=ACCENT_VIOLET,
-                  activeforeground="white", relief="flat", padx=S(18), pady=S(7),
-                  borderwidth=0, cursor="hand2", command=_download_now).pack(
-                      side="right", padx=(0, S(8)))
+        tk.Button(
+            row,
+            text="Maybe later",
+            font=("Segoe UI", 10),
+            fg=POPUP_TEXT,
+            bg=POPUP_MUTED_BTN,
+            activebackground=POPUP_MUTED_BTN,
+            activeforeground=POPUP_TEXT,
+            relief="flat",
+            padx=S(16),
+            pady=S(7),
+            borderwidth=0,
+            cursor="hand2",
+            command=_later,
+        ).pack(side="right")
+        tk.Button(
+            row,
+            text="Download AI model (~1 GB)",
+            font=("Segoe UI Semibold", 10),
+            fg="white",
+            bg=ACCENT_VIOLET,
+            activebackground=ACCENT_VIOLET,
+            activeforeground="white",
+            relief="flat",
+            padx=S(18),
+            pady=S(7),
+            borderwidth=0,
+            cursor="hand2",
+            command=_download_now,
+        ).pack(side="right", padx=(0, S(8)))
 
         win.update_idletasks()
         w, h = win.winfo_reqwidth(), win.winfo_reqheight()
@@ -9859,8 +10414,10 @@ def main():
     # plainly and log it, instead of the app silently doing nothing, which is
     # exactly how the "doesn't pop up on their end" report looked.
     if _UIA_IMPORT_ERROR is not None:
-        log(f"FATAL: uiautomation failed to load ({_UIA_IMPORT_ERROR}). "
-            f"Likely the Visual C++ Redistributable is missing.")
+        log(
+            f"FATAL: uiautomation failed to load ({_UIA_IMPORT_ERROR}). "
+            f"Likely the Visual C++ Redistributable is missing."
+        )
         try:
             ctypes.windll.user32.MessageBoxW(
                 0,
@@ -9868,7 +10425,8 @@ def main():
                 "is missing.\n\nPlease install the Microsoft Visual C++ "
                 "Redistributable (x64), then reopen Comprsly:\n"
                 "https://aka.ms/vs/17/release/vc_redist.x64.exe",
-                "Comprsly", 0x10,  # MB_ICONERROR
+                "Comprsly",
+                0x10,  # MB_ICONERROR
             )
         except Exception:
             pass
@@ -9928,9 +10486,11 @@ def main():
     _apply_font_scaling()
     _scale_listeners.append(_apply_font_scaling)
     _startup_dpi = _active_dpi[0] if _active_dpi[0] is not None else _monitor_dpi()
-    log(f"startup scale {UI_SCALE:.2f}: card {POPUP_WIDTH}px, badge {BADGE_ICON_SIZE}px, "
-        f"text {9 * (96.0/72.0) * UI_SCALE * font_scale_for_dpi(_startup_dpi):.0f}px "
-        f"(font profile: {'laptop' if _startup_dpi >= 120 else 'monitor'})")
+    log(
+        f"startup scale {UI_SCALE:.2f}: card {POPUP_WIDTH}px, badge {BADGE_ICON_SIZE}px, "
+        f"text {9 * (96.0 / 72.0) * UI_SCALE * font_scale_for_dpi(_startup_dpi):.0f}px "
+        f"(font profile: {'laptop' if _startup_dpi >= 120 else 'monitor'})"
+    )
 
     popup = SuggestionPopup(root)
     badge = PersistentBadge(root)
@@ -9992,7 +10552,9 @@ def main():
     warmcard = WarmReviewCard(root, popup)
     # warmcard.launch()  # dormant: native card is the default
 
-    watcher_thread = threading.Thread(target=watch_loop, args=(popup, badge, root, warmcard), daemon=True)
+    watcher_thread = threading.Thread(
+        target=watch_loop, args=(popup, badge, root, warmcard), daemon=True
+    )
     watcher_thread.start()
     log("watcher_thread started")
 
@@ -10066,7 +10628,7 @@ def main():
                         break
                     time.sleep(0.1)
                 else:
-                    return   # still alive past the crash-detection window: trust it
+                    return  # still alive past the crash-detection window: trust it
                 log("warm settings server died immediately, falling back to one-shot")
 
             try:
@@ -10085,6 +10647,7 @@ def main():
             except Exception:
                 log_exception("open web settings")
                 root.after(0, settings_window.show)
+
         threading.Thread(target=_run, daemon=True).start()
 
     # The card's own gear button (see SuggestionPopup header) reaches the
@@ -10092,7 +10655,9 @@ def main():
     # logic (2026-07-23: moved here from the badge, see popup.on_settings_click).
     popup.on_settings_click = open_settings
 
-    tray_thread = threading.Thread(target=run_tray_icon, args=(quit_app, open_settings), daemon=True)
+    tray_thread = threading.Thread(
+        target=run_tray_icon, args=(quit_app, open_settings), daemon=True
+    )
     tray_thread.start()
     log("tray_thread started")
 
@@ -10127,8 +10692,7 @@ def main():
     # already present (real ask 2026-07-22). Flag is persisted immediately so
     # it shows exactly once regardless of how the user dismisses it.
     try:
-        if (not APP_SETTINGS.get("ai_onboarding_shown")
-                and not local_model.is_model_downloaded()):
+        if not APP_SETTINGS.get("ai_onboarding_shown") and not local_model.is_model_downloaded():
             APP_SETTINGS["ai_onboarding_shown"] = True
             save_settings(APP_SETTINGS)
 
@@ -10152,6 +10716,7 @@ def main():
                 except Exception:
                     log_exception("web onboarding launch")
                     root.after(0, lambda: show_ai_onboarding(root, settings_window))
+
             threading.Thread(target=_first_run, daemon=True).start()
     except Exception:
         log_exception("ai onboarding trigger")
@@ -10181,6 +10746,7 @@ if __name__ == "__main__":
     if "--web-settings" in sys.argv:
         try:
             import webui
+
             sys.exit(webui.run())
         except Exception:
             log_exception("web settings")
@@ -10192,6 +10758,7 @@ if __name__ == "__main__":
     if "--web-settings-server" in sys.argv:
         try:
             import webui
+
             sys.exit(webui.run_settings_server())
         except Exception:
             log_exception("web settings server")
@@ -10199,6 +10766,7 @@ if __name__ == "__main__":
     if "--onboarding" in sys.argv:
         try:
             import webui
+
             sys.exit(webui.run_onboarding())
         except Exception:
             log_exception("web onboarding")
@@ -10206,6 +10774,7 @@ if __name__ == "__main__":
     if "--review-card" in sys.argv:
         try:
             import webui
+
             i = sys.argv.index("--review-card")
             payload_path = sys.argv[i + 1]
             sys.exit(webui.run_reviewcard(payload_path))
@@ -10218,6 +10787,7 @@ if __name__ == "__main__":
     if "--review-card-server" in sys.argv:
         try:
             import webui
+
             sys.exit(webui.run_reviewcard_server())
         except Exception:
             log_exception("web review card server")

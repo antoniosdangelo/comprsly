@@ -29,12 +29,12 @@ from platform_linux import window
 
 try:
     from PIL import ImageTk
-except Exception:          # pragma: no cover - a build without Pillow
+except Exception:  # pragma: no cover - a build without Pillow
     ImageTk = None
 
 BRAND_DARK = window.OPAQUE_BACKGROUND
 BRAND_PRIMARY = "#6471db"
-BADGE_SIZE = 38            # pixels: X11 has no points, unlike macOS
+BADGE_SIZE = 38  # pixels: X11 has no points, unlike macOS
 BADGE_INSET = 11
 BADGE_HEAT_MAX = 6
 
@@ -53,6 +53,7 @@ def badge_rect(text_box, size=BADGE_SIZE, inset=BADGE_INSET):
 
 def heat_color(count):
     from engine.geometry import _heat_color
+
     return _heat_color(count, BADGE_HEAT_MAX)
 
 
@@ -65,6 +66,7 @@ def configure_art():
     letter C: a badge that looks broken rather than one that fails.
     """
     from platform_linux import paths
+
     badge_art.configure(asset_path=paths.asset_path, heat_color=heat_color)
 
 
@@ -82,14 +84,13 @@ class LinuxBadge:
         # Forced only by the smoke run, through COMPRSLY_BADGE_TRANSPARENCY,
         # so one CI run can measure both rungs. None means take the best,
         # which is what the product does.
-        self.prefer = transparency or os.environ.get(
-            "COMPRSLY_BADGE_TRANSPARENCY") or None
-        self.transparency = None   # the rung actually reached
+        self.prefer = transparency or os.environ.get("COMPRSLY_BADGE_TRANSPARENCY") or None
+        self.transparency = None  # the rung actually reached
         self.topmost = None
         self.window = None
         self.native = None
-        self._photo = None         # must stay referenced: Tk drops images it
-        self._label = None         # cannot see a reference to
+        self._photo = None  # must stay referenced: Tk drops images it
+        self._label = None  # cannot see a reference to
         self._size = None
         self._heat = None
 
@@ -106,23 +107,29 @@ class LinuxBadge:
         win.geometry("%dx%d+%d+%d" % (size, size, rect.left, rect.top))
 
         image = badge_art.make_heat_badge_image(size, count, checked=checked)
-        self.transparency = window.make_badge_window_transparent(
-            win, image, prefer=self.prefer)
+        self.transparency = window.make_badge_window_transparent(win, image, prefer=self.prefer)
         bg = window.badge_background(self.transparency, BRAND_DARK)
         win.configure(bg=bg)
         self.topmost = window.keep_on_top(win)
 
         if image is not None and ImageTk is not None:
             self._photo = ImageTk.PhotoImage(image)
-            label = tk.Label(win, image=self._photo, bg=bg, borderwidth=0,
-                             highlightthickness=0, cursor="hand2")
+            label = tk.Label(
+                win, image=self._photo, bg=bg, borderwidth=0, highlightthickness=0, cursor="hand2"
+            )
         else:
             # The same fallback the other two have: a glyph rather than no
             # badge, if Pillow or the asset is missing from the build.
-            label = tk.Label(win, text="C", bg=bg, fg=BRAND_PRIMARY,
-                             font=("DejaVu Sans", int(size * 0.5), "bold"),
-                             borderwidth=0, highlightthickness=0,
-                             cursor="hand2")
+            label = tk.Label(
+                win,
+                text="C",
+                bg=bg,
+                fg=BRAND_PRIMARY,
+                font=("DejaVu Sans", int(size * 0.5), "bold"),
+                borderwidth=0,
+                highlightthickness=0,
+                cursor="hand2",
+            )
         label.pack()
         if self.on_click is not None:
             # Bound on the window alone, not on the window AND the label.

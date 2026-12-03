@@ -28,14 +28,14 @@ ENGLISH = "please fix teh code and and tell me whats wrong"
 
 with io.open(os.path.join(HERE, "suggestion_engine.py"), encoding="utf-8") as f:
     SOURCE = f.read()
-ANALYZE = [n for n in ast.parse(SOURCE).body
-           if isinstance(n, ast.FunctionDef) and n.name == "analyze"][0]
+ANALYZE = [
+    n for n in ast.parse(SOURCE).body if isinstance(n, ast.FunctionDef) and n.name == "analyze"
+][0]
 
 
 def offered(text, lang):
     """The edits the rules would make, as (original, replacement) pairs."""
-    return [(s["original"], s["replacement"])
-            for s in se.analyze(text, lang)["suggestions"]]
+    return [(s["original"], s["replacement"]) for s in se.analyze(text, lang)["suggestions"]]
 
 
 class NoRuleGoesUnclassified(unittest.TestCase):
@@ -45,8 +45,11 @@ class NoRuleGoesUnclassified(unittest.TestCase):
     the gate rather than directly."""
 
     def finders_defined(self):
-        return {n.name for n in ast.parse(SOURCE).body
-                if isinstance(n, ast.FunctionDef) and n.name.startswith("_find_")}
+        return {
+            n.name
+            for n in ast.parse(SOURCE).body
+            if isinstance(n, ast.FunctionDef) and n.name.startswith("_find_")
+        }
 
     def test_the_table_names_every_finder_in_the_file(self):
         declared = {f.__name__ for f in se._RULE_LANGUAGES}
@@ -55,18 +58,24 @@ class NoRuleGoesUnclassified(unittest.TestCase):
     def test_analyze_calls_none_of_them_directly(self):
         direct = []
         for node in ast.walk(ANALYZE):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id.startswith("_find_")):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id.startswith("_find_")
+            ):
                 direct.append(node.func.id)
-        self.assertEqual([], direct,
-                         "these run whatever the language is: %s" % direct)
+        self.assertEqual([], direct, "these run whatever the language is: %s" % direct)
 
     def test_every_finder_is_reached_through_run(self):
         gated = set()
         for node in ast.walk(ANALYZE):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id == "run" and node.args
-                    and isinstance(node.args[0], ast.Name)):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "run"
+                and node.args
+                and isinstance(node.args[0], ast.Name)
+            ):
                 gated.add(node.args[0].id)
         self.assertEqual(self.finders_defined(), gated)
 
@@ -85,31 +94,36 @@ class WhatSurvivesOutsideEnglish(unittest.TestCase):
     }
 
     def claiming(self, lang):
-        return {f.__name__ for f, langs in se._RULE_LANGUAGES.items()
-                if lang in langs}
+        return {f.__name__ for f, langs in se._RULE_LANGUAGES.items() if lang in langs}
 
     def test_an_unknown_language_gets_exactly_those(self):
         self.assertEqual(self.STRUCTURAL, self.claiming(None))
 
     def test_english_gets_all_of_them(self):
-        self.assertEqual({f.__name__ for f in se._RULE_LANGUAGES},
-                         self.claiming("en"))
+        self.assertEqual({f.__name__ for f in se._RULE_LANGUAGES}, self.claiming("en"))
 
     def test_french_keeps_everything_structural_but_the_space_rule(self):
         """French puts a space before : ; ! and ?, so the rule that removes
         one is wrong there. French is not offered yet; switching it off now
         means it is not a new bug on the day it is."""
-        self.assertEqual(self.STRUCTURAL - {"_find_space_before_punct_suggestions"},
-                         self.claiming("fr"))
+        self.assertEqual(
+            self.STRUCTURAL - {"_find_space_before_punct_suggestions"}, self.claiming("fr")
+        )
 
     def test_the_other_three_languages_get_the_structural_set(self):
         for code in ("pt", "de", "it"):
             self.assertEqual(self.STRUCTURAL, self.claiming(code), code)
 
     def test_spanish_also_gets_the_three_trims_with_spanish_tables(self):
-        self.assertEqual(self.STRUCTURAL | {
-            "_find_filler_suggestions", "_find_spoken_filler_suggestions",
-            "_find_verbose_suggestions"}, self.claiming("es"))
+        self.assertEqual(
+            self.STRUCTURAL
+            | {
+                "_find_filler_suggestions",
+                "_find_spoken_filler_suggestions",
+                "_find_verbose_suggestions",
+            },
+            self.claiming("es"),
+        )
 
 
 class SpanishTrims(unittest.TestCase):
@@ -120,37 +134,47 @@ class SpanishTrims(unittest.TestCase):
         return se.apply_suggestions(text, se.analyze(text, lang)["suggestions"])
 
     def test_a_spanish_prompt_gets_the_spanish_trims(self):
-        text = ("Me preguntaba si podrías revisar este código con el fin de "
-                "encontrar el error, gracias de antemano.")
+        text = (
+            "Me preguntaba si podrías revisar este código con el fin de "
+            "encontrar el error, gracias de antemano."
+        )
         self.assertEqual("es", language.detect(text))
         edits = offered(text, "es")
         self.assertIn(("con el fin de", "para"), edits)
         self.assertIn(("Me preguntaba si podrías", ""), edits)
         self.assertIn(("gracias de antemano", ""), edits)
-        self.assertEqual(se.analyze(text, "es"),
-                         se.analyze_in_its_own_language(text))
+        self.assertEqual(se.analyze(text, "es"), se.analyze_in_its_own_language(text))
 
     def test_verbose_phrases(self):
-        for wordy, plain in (("debido al hecho de que", "porque"),
-                             ("a pesar del hecho de que", "aunque"),
-                             ("en este momento", "ahora")):
-            self.assertEqual("El servidor falla %s no hay memoria." % plain,
-                             self.applied("El servidor falla %s no hay memoria."
-                                          % wordy), wordy)
-        self.assertEqual("El archivo es grande.",
-                         self.applied("Cabe destacar que el archivo es grande."))
+        for wordy, plain in (
+            ("debido al hecho de que", "porque"),
+            ("a pesar del hecho de que", "aunque"),
+            ("en este momento", "ahora"),
+        ):
+            self.assertEqual(
+                "El servidor falla %s no hay memoria." % plain,
+                self.applied("El servidor falla %s no hay memoria." % wordy),
+                wordy,
+            )
+        self.assertEqual(
+            "El archivo es grande.", self.applied("Cabe destacar que el archivo es grande.")
+        )
 
     def test_sentence_start_keeps_its_capital(self):
-        self.assertIn(("Con el fin de", "Para"),
-                      offered("Con el fin de probarlo, ejecuta los tests", "es"))
+        self.assertIn(
+            ("Con el fin de", "Para"), offered("Con el fin de probarlo, ejecuta los tests", "es")
+        )
 
     def test_spoken_filler(self):
-        self.assertEqual("Necesito ayuda con el script.",
-                         self.applied("o sea, necesito, eh, ayuda con el script"))
+        self.assertEqual(
+            "Necesito ayuda con el script.",
+            self.applied("o sea, necesito, eh, ayuda con el script"),
+        )
 
     def test_este_is_a_word_not_filler(self):
-        self.assertEqual("Revisa este archivo y este otro.",
-                         self.applied("revisa este archivo y este otro"))
+        self.assertEqual(
+            "Revisa este archivo y este otro.", self.applied("revisa este archivo y este otro")
+        )
 
     def test_spanish_tables_never_touch_english(self):
         text = "con el fin de testing, o sea, eh, please note that it works"
@@ -177,8 +201,10 @@ class TheItalianMisfireIsDead(unittest.TestCase):
             self.assertNotIn(("cosa non", "cos anon"), edits, lang)
             self.assertFalse([e for e in edits if "anon" in e[1]], edits)
 
-    @unittest.skipUnless(se.speller is not None and se.speller.is_available(),
-                         "the rule needs a spell checker to fire at all")
+    @unittest.skipUnless(
+        se.speller is not None and se.speller.is_available(),
+        "the rule needs a spell checker to fire at all",
+    )
     def test_it_still_was_a_misfire_before_the_gate(self):
         """The rule itself is unchanged and still does this; what changed is
         that it is no longer asked. Without this, the test above would pass
@@ -241,22 +267,21 @@ class TheWindowsAppAsksForTheRightLanguage(unittest.TestCase):
     def test_it_never_calls_analyze_without_one(self):
         # A call with one argument is a call that takes the English default.
         # The helper's own call passes two and is the point of the exercise.
-        direct = re.findall(r"suggestion_engine\.analyze\([^,)]*\)",
-                            self.main_source())
-        self.assertEqual([], direct,
-                         "a call site that skips detection gets English rules "
-                         "on everyone's text, which is the bug this branch is "
-                         "about")
+        direct = re.findall(r"suggestion_engine\.analyze\([^,)]*\)", self.main_source())
+        self.assertEqual(
+            [],
+            direct,
+            "a call site that skips detection gets English rules "
+            "on everyone's text, which is the bug this branch is "
+            "about",
+        )
 
     def test_it_goes_through_the_one_helper_every_platform_uses(self):
-        self.assertIn("suggestion_engine.analyze_in_its_own_language(",
-                      self.main_source())
+        self.assertIn("suggestion_engine.analyze_in_its_own_language(", self.main_source())
 
     def test_that_helper_detects_and_passes_what_it_found(self):
-        self.assertEqual(se.analyze(ITALIAN, "it"),
-                         se.analyze_in_its_own_language(ITALIAN))
-        self.assertEqual(se.analyze(ENGLISH, "en"),
-                         se.analyze_in_its_own_language(ENGLISH))
+        self.assertEqual(se.analyze(ITALIAN, "it"), se.analyze_in_its_own_language(ITALIAN))
+        self.assertEqual(se.analyze(ENGLISH, "en"), se.analyze_in_its_own_language(ENGLISH))
 
 
 class TheOrderInAnalyzeIsNotTouched(unittest.TestCase):
@@ -266,20 +291,28 @@ class TheOrderInAnalyzeIsNotTouched(unittest.TestCase):
     never move one."""
 
     EXPECTED = [
-        "_find_filler_suggestions", "_find_spoken_filler_suggestions",
-        "_find_verbose_suggestions", "_find_redundant_sentence_suggestions",
-        "_find_repeated_word_suggestions", "_find_missing_space_suggestions",
-        "_find_space_before_punct_suggestions", "_find_doubled_comma_suggestions",
-        "_find_a_an_suggestions", "_find_lowercase_i_suggestions",
-        "_find_capitalization_suggestions", "_find_comma_after_intro_suggestions",
-        "_find_terminal_punctuation_suggestions", "_find_confusable_suggestions",
-        "_find_contraction_suggestions", "_find_orphan_letter_join_suggestions",
-        "_find_misplaced_space_suggestions", "_find_spelling_suggestions",
+        "_find_filler_suggestions",
+        "_find_spoken_filler_suggestions",
+        "_find_verbose_suggestions",
+        "_find_redundant_sentence_suggestions",
+        "_find_repeated_word_suggestions",
+        "_find_missing_space_suggestions",
+        "_find_space_before_punct_suggestions",
+        "_find_doubled_comma_suggestions",
+        "_find_a_an_suggestions",
+        "_find_lowercase_i_suggestions",
+        "_find_capitalization_suggestions",
+        "_find_comma_after_intro_suggestions",
+        "_find_terminal_punctuation_suggestions",
+        "_find_confusable_suggestions",
+        "_find_contraction_suggestions",
+        "_find_orphan_letter_join_suggestions",
+        "_find_misplaced_space_suggestions",
+        "_find_spelling_suggestions",
     ]
 
     def test_the_rules_are_asked_in_the_order_they_always_were(self):
-        asked = re.findall(r"run\((_find_\w+)", ast.get_source_segment(
-            SOURCE, ANALYZE) or SOURCE)
+        asked = re.findall(r"run\((_find_\w+)", ast.get_source_segment(SOURCE, ANALYZE) or SOURCE)
         self.assertEqual(self.EXPECTED, asked)
 
 

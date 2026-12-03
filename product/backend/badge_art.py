@@ -28,7 +28,7 @@ is what a Mac needs.
 
 try:
     from PIL import Image, ImageDraw
-except Exception:          # pragma: no cover - a build without Pillow
+except Exception:  # pragma: no cover - a build without Pillow
     Image = None
     ImageDraw = None
 
@@ -129,7 +129,8 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
         # BADGE_ALPHA_CUTOFF, which erased a faint white one.
         rim = 1 if size < 36 else 2
         ImageDraw.Draw(canvas).ellipse(
-            (0, 0, size - 1, size - 1), outline=(120, 120, 126, 255), width=rim)
+            (0, 0, size - 1, size - 1), outline=(120, 120, 126, 255), width=rim
+        )
         if checked:
             # A terminal row makes the badge 13 to 17 px, where a 9 px dot in
             # a 2 px ring covered the whole mark and the logo vanished
@@ -155,7 +156,8 @@ def make_heat_badge_image(size, count, checked=True, key_color=None):
             # second little black box now that there's nothing behind it.
             draw.ellipse(
                 (x1 - ring, y1 - ring, x1 + d + ring, y1 + d + ring),
-                outline=(255, 255, 255, 210), width=ring,
+                outline=(255, 255, 255, 210),
+                width=ring,
             )
             draw.ellipse((x1, y1, x1 + d, y1 + d), fill=_heat_color(count))
         if key_color is None:
@@ -207,4 +209,4 @@ def flatten_for_colorkey(rgba, key_color):
 
 def hex_to_rgb(value):
     value = value.lstrip("#")
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))

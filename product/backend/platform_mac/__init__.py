@@ -24,6 +24,7 @@ def available():
         try:
             import AppKit  # noqa: F401
             import ApplicationServices  # noqa: F401
+
             AVAILABLE = True
         except Exception:
             AVAILABLE = False

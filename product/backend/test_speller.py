@@ -29,7 +29,6 @@ ROCKET = "\U0001f680"
 
 
 class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
-
     def speller_on(self, platform, offer=None, missing=()):
         """Which checker the engine picks, re-imported as another machine.
 
@@ -39,6 +38,7 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
         caught me out writing this.
         """
         import builtins
+
         real_import, was_platform = builtins.__import__, sys.platform
         planted = []
         if offer is not None:
@@ -126,20 +126,18 @@ class TheEngineTalksToWhicheverCheckerThisMachineHas(unittest.TestCase):
     def test_it_is_chosen_by_platform_not_by_a_lucky_import(self):
         """An import that happens to succeed on the wrong OS fails later, at
         the first call, where it reads as the checker having broken."""
-        with open(os.path.join(HERE, "suggestion_engine.py"),
-                  encoding="utf-8") as handle:
+        with open(os.path.join(HERE, "suggestion_engine.py"), encoding="utf-8") as handle:
             source = handle.read()
         self.assertIn('if sys.platform == "darwin":', source)
         self.assertIn("import macspell as speller", source)
         self.assertIn("import winspell as speller", source)
 
     def test_the_rules_only_ever_ask_the_one_name(self):
-        with open(os.path.join(HERE, "suggestion_engine.py"),
-                  encoding="utf-8") as handle:
-            code = [line for line in handle
-                    if "winspell." in line and not line.lstrip().startswith("#")]
-        self.assertEqual([], code,
-                         "a rule is talking to Windows by name: %s" % code)
+        with open(os.path.join(HERE, "suggestion_engine.py"), encoding="utf-8") as handle:
+            code = [
+                line for line in handle if "winspell." in line and not line.lstrip().startswith("#")
+            ]
+        self.assertEqual([], code, "a rule is talking to Windows by name: %s" % code)
 
 
 class WhereACharacterIsWhenTheSystemCounts(unittest.TestCase):
@@ -163,17 +161,17 @@ class WhereACharacterIsWhenTheSystemCounts(unittest.TestCase):
         # one later than Python does.
         utf16_start = text.index("teh") + 1
         self.assertEqual(text.index("teh"), table[utf16_start])
-        self.assertEqual("teh", text[table[utf16_start]:table[utf16_start + 3]])
+        self.assertEqual("teh", text[table[utf16_start] : table[utf16_start + 3]])
 
     def test_the_slice_is_the_word_the_checker_meant(self):
         """The whole point, stated as the thing that went wrong."""
         text = "hey %s fix teh code" % ROCKET
         table = utf16_index_map(text)
-        start, length = text.index("teh") + 1, 3      # as UTF-16 counts it
+        start, length = text.index("teh") + 1, 3  # as UTF-16 counts it
         # Trusting the checker's offsets is what the bug was:
-        self.assertEqual("eh ", text[start:start + length])
+        self.assertEqual("eh ", text[start : start + length])
         # Translating them is the fix:
-        self.assertEqual("teh", text[table[start]:table[start + length]])
+        self.assertEqual("teh", text[table[start] : table[start + length]])
 
     def test_there_is_an_end_sentinel_to_land_on(self):
         """A (start + length) that lands one past the last character has to
@@ -186,8 +184,7 @@ class WhereACharacterIsWhenTheSystemCounts(unittest.TestCase):
         """It lives in engine/, which a Mac build reuses unchanged.
         test_engine_is_portable enforces that for the whole folder; this
         says why this file in particular belongs there."""
-        with open(os.path.join(HERE, "engine", "text_offsets.py"),
-                  encoding="utf-8") as handle:
+        with open(os.path.join(HERE, "engine", "text_offsets.py"), encoding="utf-8") as handle:
             lines = [l for l in handle if l.startswith(("import ", "from "))]
         self.assertEqual([], lines)
 

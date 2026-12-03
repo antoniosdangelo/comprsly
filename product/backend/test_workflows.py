@@ -49,10 +49,12 @@ class TheWindowsJobMustKeepExisting(unittest.TestCase):
         self.assertTrue(os.path.isfile(path), path)
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-        self.assertIn("windows-latest", text,
-                      "nothing runs the Windows only tests any more")
-        self.assertIn('unittest discover -s product/backend', text,
-                      "the Windows job no longer runs the test suite")
+        self.assertIn("windows-latest", text, "nothing runs the Windows only tests any more")
+        self.assertIn(
+            'unittest discover -s product/backend',
+            text,
+            "the Windows job no longer runs the test suite",
+        )
 
 
 class SecretsAreNotReadableInAnIf(unittest.TestCase):
@@ -68,9 +70,7 @@ class SecretsAreNotReadableInAnIf(unittest.TestCase):
                     if line.lstrip().startswith("#"):
                         continue
                     if SECRETS_IN_IF.match(line):
-                        offences.append(
-                            "%s:%d %s" % (os.path.basename(path), number, line.strip())
-                        )
+                        offences.append("%s:%d %s" % (os.path.basename(path), number, line.strip()))
         self.assertEqual(
             [],
             offences,

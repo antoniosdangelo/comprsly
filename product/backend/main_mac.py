@@ -44,8 +44,8 @@ import platform_mac
 import suggestion_engine
 from platform_mac import accessibility, input, paths, processes
 
-POLL_SECONDS = 0.7          # the same cadence the Windows watch loop uses
-MIN_TEXT_LENGTH_TO_ANALYZE = 20   # main.py's value, same threshold
+POLL_SECONDS = 0.7  # the same cadence the Windows watch loop uses
+MIN_TEXT_LENGTH_TO_ANALYZE = 20  # main.py's value, same threshold
 
 # Roles that hold typed text. The Windows layer asks UI Automation for an
 # editable control; macOS names the roles directly.
@@ -54,7 +54,7 @@ TEXT_ROLES = {"AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"}
 
 def configure_storage():
     """Point the shared engine at the macOS locations."""
-    paths.ensure_support_dir()      # the one place that may create it
+    paths.ensure_support_dir()  # the one place that may create it
     p = paths.storage_paths()
     storage.configure(
         log_dir=p["log_dir"],
@@ -76,8 +76,7 @@ def suggestion_count(text):
     """
     if len(text.strip()) < MIN_TEXT_LENGTH_TO_ANALYZE:
         return 0, False
-    return len(suggestion_engine.analyze_in_its_own_language(
-        text)["suggestions"]), True
+    return len(suggestion_engine.analyze_in_its_own_language(text)["suggestions"]), True
 
 
 def diagnose():
@@ -123,12 +122,17 @@ def diagnose():
         print("  text length: %s" % (len(text) if text is not None else "unreadable"))
         if rect and role in TEXT_ROLES:
             import mac_badge
+
             badge = mac_badge.badge_rect(rect)
-            print("  the badge would sit at: (%d, %d) to (%d, %d)"
-                  % (badge.left, badge.top, badge.right, badge.bottom))
+            print(
+                "  the badge would sit at: (%d, %d) to (%d, %d)"
+                % (badge.left, badge.top, badge.right, badge.bottom)
+            )
             count, checked = suggestion_count(text or "")
-            print("  the rules found: %d suggestion(s)%s"
-                  % (count, "" if checked else ", too little text to judge yet"))
+            print(
+                "  the rules found: %d suggestion(s)%s"
+                % (count, "" if checked else ", too little text to judge yet")
+            )
 
     table = processes.process_table()
     print("  processes visible: %d" % len(table))
@@ -157,8 +161,7 @@ def apply_to_focused():
         print("The focused %s has no readable text." % role)
         return 4
 
-    found = suggestion_engine.analyze_in_its_own_language(
-        text)["suggestions"]
+    found = suggestion_engine.analyze_in_its_own_language(text)["suggestions"]
     fixed = suggestion_engine.apply_suggestions(text, found) if found else text
     if fixed == text:
         print("Nothing to correct in %d characters." % len(text))
@@ -166,8 +169,7 @@ def apply_to_focused():
 
     print("  before: %s" % text)
     print("  after:  %s" % fixed)
-    print("  %d suggestion(s): %s"
-          % (len(found), ", ".join(sorted({s["label"] for s in found}))))
+    print("  %d suggestion(s): %s" % (len(found), ", ".join(sorted({s["label"] for s in found}))))
 
     how = input.write_into(element, fixed)
     if how is None:
@@ -198,8 +200,7 @@ def card_app(seconds=None):
     text = accessibility.read_text(element) or ""
     analysis = suggestion_engine.analyze_in_its_own_language(text)
     if not analysis["suggestions"]:
-        print("Nothing to fix in %d characters, so there is no card to show."
-              % len(text))
+        print("Nothing to fix in %d characters, so there is no card to show." % len(text))
         return 4
 
     import tkinter as tk
@@ -209,8 +210,7 @@ def card_app(seconds=None):
     root = tk.Tk()
     root.withdraw()
     accessory = window.become_accessory_app()
-    print("accessory app (no Dock icon, never activates): %s" % accessory,
-          flush=True)
+    print("accessory app (no Dock icon, never activates): %s" % accessory, flush=True)
     mac_card.configure(root)
 
     done = {"applied": None, "text": None}
@@ -221,8 +221,9 @@ def card_app(seconds=None):
         print("applied: %s" % how, flush=True)
         print("the text is now: %s" % new_text, flush=True)
         front = accessibility.frontmost()
-        print("frontmost after apply: %s"
-              % (front[2] if front else "could not read it"), flush=True)
+        print(
+            "frontmost after apply: %s" % (front[2] if front else "could not read it"), flush=True
+        )
         # Done, so stop rather than sitting out the remaining timeout. Not
         # immediately: the card is mid teardown inside this very callback.
         root.after(300, stop)
@@ -256,9 +257,15 @@ def report_card(card, text, analysis):
     inside.
     """
     popup, win = card.popup, card.popup.window
-    print("the card is reviewing %d character(s), %d suggestion(s): %s"
-          % (len(text), len(analysis["suggestions"]),
-             ", ".join(s["label"] for s in analysis["suggestions"])), flush=True)
+    print(
+        "the card is reviewing %d character(s), %d suggestion(s): %s"
+        % (
+            len(text),
+            len(analysis["suggestions"]),
+            ", ".join(s["label"] for s in analysis["suggestions"]),
+        ),
+        flush=True,
+    )
     try:
         # A full update, not update_idletasks. Measured on Windows before this
         # ever reached a Mac: with idle tasks alone the Apply button inside its
@@ -266,13 +273,17 @@ def report_card(card, text, analysis):
         # below would have sent the smoke run's click to the corner of the
         # screen. update() flushes the geometry pass as well.
         win.update()
-        print("tk says the card is at: %s mapped=%s"
-              % (win.winfo_geometry(), win.winfo_ismapped()), flush=True)
+        print(
+            "tk says the card is at: %s mapped=%s" % (win.winfo_geometry(), win.winfo_ismapped()),
+            flush=True,
+        )
     except Exception as exc:
         print("tk could not place the card: %s" % exc, flush=True)
     from platform_mac import window
-    print("appkit says the card is: %s"
-          % window.describe_native(win, window.tk_rect(win)), flush=True)
+
+    print(
+        "appkit says the card is: %s" % window.describe_native(win, window.tk_rect(win)), flush=True
+    )
     button = getattr(popup, "_apply_btn", None)
     if button is None:
         print("there is no Apply button on this card", flush=True)
@@ -281,8 +292,7 @@ def report_card(card, text, analysis):
         x = button.winfo_rootx() + button.winfo_width() // 2
         y = button.winfo_rooty() + button.winfo_height() // 2
         print("apply button says: %s" % button.cget("text"), flush=True)
-        print("apply button is %dx%d" % (button.winfo_width(),
-                                         button.winfo_height()), flush=True)
+        print("apply button is %dx%d" % (button.winfo_width(), button.winfo_height()), flush=True)
         print("apply button centre: %d,%d" % (x, y), flush=True)
     except Exception as exc:
         print("the Apply button could not be measured: %s" % exc, flush=True)
@@ -306,16 +316,17 @@ def watch(seconds=None):
 
     mac_badge.configure_art()
     root = tk.Tk()
-    root.withdraw()                      # the app has no window of its own
+    root.withdraw()  # the app has no window of its own
     # AFTER the root exists, because creating it is what Tk sets the policy
     # in. LSUIElement in Info.plist is not enough on its own; see
     # platform_mac/window.py.
     accessory = window.become_accessory_app()
-    print("accessory app (no Dock icon, never activates): %s" % accessory,
-          flush=True)
+    print("accessory app (no Dock icon, never activates): %s" % accessory, flush=True)
     mac_card.configure(root)
-    card = mac_card.MacCard(root, on_applied=lambda new_text, how: print(
-        "  applied (%s): %s" % (how, new_text), flush=True))
+    card = mac_card.MacCard(
+        root,
+        on_applied=lambda new_text, how: print("  applied (%s): %s" % (how, new_text), flush=True),
+    )
     # What the badge is for. On Windows this is PersistentBadge's own click
     # handler reaching open_suggestions; here the badge hands over whatever
     # text box it is currently drawn on.
@@ -325,8 +336,9 @@ def watch(seconds=None):
         if focused["rect"] is None:
             return
         card.open_on(focused["element"], focused["rect"], focused["text"])
-        print("  card opened on the %s" % accessibility.element_role(
-            focused["element"]), flush=True)
+        print(
+            "  card opened on the %s" % accessibility.element_role(focused["element"]), flush=True
+        )
 
     badge = mac_badge.MacBadge(root, on_click=open_card)
     last = [None]
@@ -354,14 +366,23 @@ def watch(seconds=None):
                 announced[0] = True
             now = (role, rect, len(text), count, checked)
             if now != last[0]:
-                print("  %-14s rect=%s  %d characters  %d suggestion(s)  "
-                      "badge at (%d, %d) %dx%d"
-                      % (role, rect, len(text), count, where.left, where.top,
-                         where.right - where.left, where.bottom - where.top),
-                      flush=True)
+                print(
+                    "  %-14s rect=%s  %d characters  %d suggestion(s)  "
+                    "badge at (%d, %d) %dx%d"
+                    % (
+                        role,
+                        rect,
+                        len(text),
+                        count,
+                        where.left,
+                        where.top,
+                        where.right - where.left,
+                        where.bottom - where.top,
+                    ),
+                    flush=True,
+                )
                 last[0] = now
-        elif (card.window is not None
-              or accessibility.focused_pid()[0] == os.getpid()):
+        elif card.window is not None or accessibility.focused_pid()[0] == os.getpid():
             # The second half: pressing the badge activates us BEFORE the
             # release runs on_click and the card exists. A tick landing in
             # that gap used to see no text box, hide the badge and forget the
@@ -402,14 +423,16 @@ def watch(seconds=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Comprsly for macOS")
-    parser.add_argument("--check", action="store_true",
-                        help="print a one shot diagnosis and exit")
-    parser.add_argument("--fix-once", action="store_true",
-                        help="correct the focused text box and exit")
-    parser.add_argument("--card-once", action="store_true",
-                        help="open the review card and wait for Apply")
-    parser.add_argument("--seconds", type=float, default=None,
-                        help="watch for this long, then stop")
+    parser.add_argument("--check", action="store_true", help="print a one shot diagnosis and exit")
+    parser.add_argument(
+        "--fix-once", action="store_true", help="correct the focused text box and exit"
+    )
+    parser.add_argument(
+        "--card-once", action="store_true", help="open the review card and wait for Apply"
+    )
+    parser.add_argument(
+        "--seconds", type=float, default=None, help="watch for this long, then stop"
+    )
     args = parser.parse_args(argv)
 
     configure_storage()
@@ -420,8 +443,7 @@ def main(argv=None):
             print("pyobjc is not installed.")
             return 3
         if not accessibility.permission_granted():
-            print("Accessibility permission is off; run with --check for how "
-                  "to fix it.")
+            print("Accessibility permission is off; run with --check for how to fix it.")
             return 2
         if args.card_once:
             return card_app(args.seconds or 30)

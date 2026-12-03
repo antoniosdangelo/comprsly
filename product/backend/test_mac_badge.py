@@ -27,8 +27,7 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
 
     def test_it_sits_inside_the_box_at_the_bottom_right(self):
         rect = badge_in_box(box(100, 0, 500, 400), 38, 11)
-        self.assertEqual((451, 351, 489, 389),
-                          (rect.left, rect.top, rect.right, rect.bottom))
+        self.assertEqual((451, 351, 489, 389), (rect.left, rect.top, rect.right, rect.bottom))
 
     def test_the_inset_is_the_same_on_both_edges(self):
         """It used to be eleven in from the right and flush against the
@@ -44,8 +43,7 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
     def test_it_is_square(self):
         for height in (200, 49, 34):
             rect = badge_in_box(box(0, 0, 300, height), 38, 11)
-            self.assertEqual(rect.right - rect.left, rect.bottom - rect.top,
-                             height)
+            self.assertEqual(rect.right - rect.left, rect.bottom - rect.top, height)
 
     def test_the_inset_is_measured_from_the_right_edge(self):
         self.assertEqual(500, badge_in_box(box(0, 0, 500, 400), 40, 0).right)
@@ -68,10 +66,8 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
         for height in (60, 59, 49, 40, 34, 28, 20, 14):
             top, bottom = 100, 100 + height
             rect = badge_in_box(box(0, top, 600, bottom), 38, 11)
-            self.assertGreaterEqual(rect.top, top, "%d tall: pokes out of "
-                                    "the top" % height)
-            self.assertLessEqual(rect.bottom, bottom, "%d tall: pokes out of "
-                                 "the bottom" % height)
+            self.assertGreaterEqual(rect.top, top, "%d tall: pokes out of the top" % height)
+            self.assertLessEqual(rect.bottom, bottom, "%d tall: pokes out of the bottom" % height)
 
     def test_it_does_not_jump_where_the_two_rules_meet(self):
         """A box growing as you type crosses from the short rule to the
@@ -79,8 +75,7 @@ class ABadgeDockedAtTheRightEndOfTheBottomRow(unittest.TestCase):
         corner = badge_in_box(box(0, 100, 600, 160), 38, 11)
         centred = badge_in_box(box(0, 100, 600, 159), 38, 11)
         self.assertLessEqual(abs(corner.top - centred.top), 1)
-        self.assertEqual(corner.right - corner.left,
-                         centred.right - centred.left)
+        self.assertEqual(corner.right - corner.left, centred.right - centred.left)
 
     def test_it_never_shrinks_below_the_floor(self):
         rect = badge_in_box(box(0, 0, 600, 8), 38, 11, min_size=13)
@@ -123,16 +118,20 @@ class TheMacBadgeAsksTheSharedGeometry(unittest.TestCase):
 
     def test_badge_rect_matches_the_engine(self):
         import mac_badge
+
         text_box = box(79, 156, 665, 538)
         rect = mac_badge.badge_rect(text_box)
-        expected = badge_in_box(text_box, mac_badge.BADGE_SIZE,
-                                mac_badge.BADGE_INSET,
-                                mac_badge.BADGE_MIN_SIZE)
-        self.assertEqual((expected.left, expected.top, expected.right, expected.bottom),
-                          (rect.left, rect.top, rect.right, rect.bottom))
+        expected = badge_in_box(
+            text_box, mac_badge.BADGE_SIZE, mac_badge.BADGE_INSET, mac_badge.BADGE_MIN_SIZE
+        )
+        self.assertEqual(
+            (expected.left, expected.top, expected.right, expected.bottom),
+            (rect.left, rect.top, rect.right, rect.bottom),
+        )
 
     def test_the_badge_is_inside_the_text_box(self):
         import mac_badge
+
         rect = mac_badge.badge_rect((79, 156, 665, 538))
         self.assertLess(rect.right, 665)
         self.assertLessEqual(rect.bottom, 538)
@@ -140,6 +139,7 @@ class TheMacBadgeAsksTheSharedGeometry(unittest.TestCase):
 
     def test_the_heat_colour_runs_green_to_red(self):
         import mac_badge
+
         clean = mac_badge.heat_color(0)
         busy = mac_badge.heat_color(mac_badge.BADGE_HEAT_MAX)
         self.assertGreater(clean[1], clean[0], "clean should be greener than red")
@@ -178,12 +178,13 @@ class ItDrawsTheProductsBadgeAndNotAStandIn(unittest.TestCase):
         self.assertIn("window.badge_background", src)
         tree = self.tree()
         literals = [
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.keyword) and node.arg == "bg"
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.keyword)
+            and node.arg == "bg"
             and isinstance(node.value, ast.Constant)
         ]
-        self.assertEqual([], literals,
-                          "a widget is given a hardcoded background")
+        self.assertEqual([], literals, "a widget is given a hardcoded background")
 
     def test_the_app_turns_itself_into_an_accessory(self):
         """Tk makes this a regular application with a Dock icon and a menu
@@ -199,10 +200,12 @@ class ItDrawsTheProductsBadgeAndNotAStandIn(unittest.TestCase):
         one more candidate for a badge that never appeared. Built in place
         instead, so the only flash possible is one frame in the right spot."""
         build = next(
-            node for cls in ast.walk(self.tree())
+            node
+            for cls in ast.walk(self.tree())
             if isinstance(cls, ast.ClassDef) and cls.name == "MacBadge"
             for node in cls.body
-            if isinstance(node, ast.FunctionDef) and node.name == "_build")
+            if isinstance(node, ast.FunctionDef) and node.name == "_build"
+        )
         src = ast.unparse(build)
         self.assertNotIn("withdraw", src)
         self.assertIn("geometry", src, "it is mapped without a position")
@@ -224,23 +227,30 @@ class ItDrawsTheProductsBadgeAndNotAStandIn(unittest.TestCase):
         of this ran during construction and found nothing on four CI rounds
         in a row, while the report said the ladder had fallen back."""
         show = next(
-            node for cls in ast.walk(self.tree())
+            node
+            for cls in ast.walk(self.tree())
             if isinstance(cls, ast.ClassDef) and cls.name == "MacBadge"
             for node in cls.body
-            if isinstance(node, ast.FunctionDef) and node.name == "show")
+            if isinstance(node, ast.FunctionDef) and node.name == "show"
+        )
         src = ast.unparse(show)
         self.assertIn("deiconify", src)
-        self.assertLess(src.index("deiconify"), src.index("_upgrade"),
-                        "the upgrade runs before the window exists")
+        self.assertLess(
+            src.index("deiconify"),
+            src.index("_upgrade"),
+            "the upgrade runs before the window exists",
+        )
 
     def test_a_cleared_window_moves_its_widgets_backgrounds_too(self):
         """A transparent window with an opaque Label painted over it is an
         opaque badge. That is the whole lesson of the first CI screenshot."""
         upgrade = next(
-            node for cls in ast.walk(self.tree())
+            node
+            for cls in ast.walk(self.tree())
             if isinstance(cls, ast.ClassDef) and cls.name == "MacBadge"
             for node in cls.body
-            if isinstance(node, ast.FunctionDef) and node.name == "_upgrade")
+            if isinstance(node, ast.FunctionDef) and node.name == "_upgrade"
+        )
         src = ast.unparse(upgrade)
         self.assertIn("badge_background", src)
         self.assertIn("_label", src)
@@ -256,10 +266,12 @@ class ItDrawsTheProductsBadgeAndNotAStandIn(unittest.TestCase):
         """Two things can be showing the badge and the count has to move both,
         or the ring freezes on whichever rung the window ended up on."""
         update = next(
-            node for cls in ast.walk(self.tree())
+            node
+            for cls in ast.walk(self.tree())
             if isinstance(cls, ast.ClassDef) and cls.name == "MacBadge"
             for node in cls.body
-            if isinstance(node, ast.FunctionDef) and node.name == "_update_heat")
+            if isinstance(node, ast.FunctionDef) and node.name == "_update_heat"
+        )
         src = ast.unparse(update)
         self.assertIn("_label", src)
         self.assertIn("set_badge_image", src)
@@ -294,15 +306,16 @@ class OneClickIsOneClick(unittest.TestCase):
             tree = ast.parse(handle.read(), filename=path)
         found = []
         for node in ast.walk(tree):
-            if (isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "bind"
-                    and node.args
-                    and isinstance(node.args[0], ast.Constant)
-                    and node.args[0].value == "<ButtonRelease-1>"):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "bind"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value == "<ButtonRelease-1>"
+            ):
                 target = node.func.value
-                found.append(target.id if isinstance(target, ast.Name)
-                             else ast.unparse(target))
+                found.append(target.id if isinstance(target, ast.Name) else ast.unparse(target))
         return found
 
     def test_the_badge_binds_the_click_exactly_once(self):
@@ -318,5 +331,4 @@ class OneClickIsOneClick(unittest.TestCase):
             if not isinstance(node, ast.For):
                 continue
             body = ast.unparse(node)
-            self.assertNotIn("<ButtonRelease-1>", body,
-                             "the click is bound inside a loop again")
+            self.assertNotIn("<ButtonRelease-1>", body, "the click is bound inside a loop again")

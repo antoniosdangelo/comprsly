@@ -68,8 +68,14 @@ HELD_OUT = [
     ("it", "la mia compilazione fallisce al secondo passo e non so perche"),
 ]
 
-TOO_SHORT = ["fix it", "refactor this", "arregla el bug", "mach das kuerzer",
-             "corrige ca", "cosa non va"]
+TOO_SHORT = [
+    "fix it",
+    "refactor this",
+    "arregla el bug",
+    "mach das kuerzer",
+    "corrige ca",
+    "cosa non va",
+]
 
 
 class ItIsNeverWrong(unittest.TestCase):
@@ -78,9 +84,11 @@ class ItIsNeverWrong(unittest.TestCase):
     have had to pay for."""
 
     def no_wrong_answer(self, cases):
-        wrong = [(want, language.detect(text), text)
-                 for want, text in cases
-                 if language.detect(text) not in (want, None)]
+        wrong = [
+            (want, language.detect(text), text)
+            for want, text in cases
+            if language.detect(text) not in (want, None)
+        ]
         self.assertEqual([], wrong)
 
     def test_not_on_the_prompts_the_plan_measured(self):
@@ -90,11 +98,12 @@ class ItIsNeverWrong(unittest.TestCase):
         self.no_wrong_answer(HELD_OUT)
 
     def test_not_on_short_or_code_mixed_prompts(self):
-        self.no_wrong_answer([
-            ("es", "revisa mi funcion get_user_data y dime si el return esta mal"),
-            ("de", "pruefe meine funktion get_user_data und sag mir ob der "
-                   "return falsch ist"),
-        ])
+        self.no_wrong_answer(
+            [
+                ("es", "revisa mi funcion get_user_data y dime si el return esta mal"),
+                ("de", "pruefe meine funktion get_user_data und sag mir ob der return falsch ist"),
+            ]
+        )
 
 
 class AndItAnswersMostOfThem(unittest.TestCase):
@@ -114,7 +123,6 @@ class AndItAnswersMostOfThem(unittest.TestCase):
 
 
 class WhatItRefusesToGuess(unittest.TestCase):
-
     def test_a_prompt_too_short_to_read_is_unknown(self):
         for text in TOO_SHORT:
             self.assertIsNone(language.detect(text), text)
@@ -154,7 +162,6 @@ class SharedWordsCountForLess(unittest.TestCase):
 
 
 class TheListsThemselves(unittest.TestCase):
-
     def test_every_supported_language_has_one(self):
         self.assertEqual(set(language.SUPPORTED), set(language.MARKERS))
 

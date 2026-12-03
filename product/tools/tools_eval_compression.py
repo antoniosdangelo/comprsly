@@ -28,10 +28,11 @@ Run:  python tools_eval_compression.py
 Compare two saved runs:
       python tools_eval_compression.py --compare results_before.json results_after.json
 """
+
 import argparse
 import json
 import re
-import sys
+import sys  # noqa: F401
 import time
 
 import local_model
@@ -52,8 +53,7 @@ EVAL_PROMPTS = [
             "and mention that I know providing heat is a legal requirement. Keep "
             "it professional."
         ),
-        "must_keep": ["patel", "heater", "4b", "november 12", "twice",
-                      "firm", "polite", "legal"],
+        "must_keep": ["patel", "heater", "4b", "november 12", "twice", "firm", "polite", "legal"],
     },
     {
         "name": "product_desc",
@@ -62,8 +62,14 @@ EVAL_PROMPTS = [
             "bottle, it should be under 80 words, no exclamation marks, and "
             "highlight that it keeps drinks cold for 24 hours and hot for 12."
         ),
-        "must_keep": ["stainless steel", "water bottle", "80 words",
-                      "exclamation", "24 hour", "12"],
+        "must_keep": [
+            "stainless steel",
+            "water bottle",
+            "80 words",
+            "exclamation",
+            "24 hour",
+            "12",
+        ],
     },
     {
         "name": "code_debug",
@@ -74,8 +80,7 @@ EVAL_PROMPTS = [
             "'timeout' key. Can you help me figure out why and suggest a fix "
             "that works on both versions?"
         ),
-        "must_keep": ["keyerror", "3.12", "3.9", "parse_config", "47",
-                      "timeout", "both"],
+        "must_keep": ["keyerror", "3.12", "3.9", "parse_config", "47", "timeout", "both"],
     },
     {
         "name": "long_ramble",
@@ -87,8 +92,7 @@ EVAL_PROMPTS = [
             "raise the free shipping threshold from $50 to maybe $65, can you "
             "analyze the tradeoffs?"
         ),
-        "must_keep": ["400", "70%", "30%", "canada", "$39", "$8", "$50",
-                      "$65", "shipping"],
+        "must_keep": ["400", "70%", "30%", "canada", "$39", "$8", "$50", "$65", "shipping"],
     },
     {
         "name": "cover_letter",
@@ -98,8 +102,16 @@ EVAL_PROMPTS = [
             "a campaign that increased engagement by 40%. Make it confident but "
             "not arrogant, about 250 words."
         ),
-        "must_keep": ["cover letter", "marketing manager", "nike", "5 years",
-                      "digital marketing", "40%", "250 words", "confident"],
+        "must_keep": [
+            "cover letter",
+            "marketing manager",
+            "nike",
+            "5 years",
+            "digital marketing",
+            "40%",
+            "250 words",
+            "confident",
+        ],
     },
     {
         "name": "meeting_notes",
@@ -110,8 +122,16 @@ EVAL_PROMPTS = [
             "launch date from March 3rd to March 17th because of the delays. Can "
             "you turn this into clean meeting notes?"
         ),
-        "must_keep": ["john", "api", "auth token", "security team", "sarah",
-                      "dashboard", "march 3", "march 17"],
+        "must_keep": [
+            "john",
+            "api",
+            "auth token",
+            "security team",
+            "sarah",
+            "dashboard",
+            "march 3",
+            "march 17",
+        ],
     },
     {
         "name": "recipe_scale",
@@ -121,8 +141,16 @@ EVAL_PROMPTS = [
             "it up to serve 10 people for a dinner party. Can you recalculate "
             "all the ingredient amounts?"
         ),
-        "must_keep": ["lasagna", "serves 4", "1 pound", "ground beef",
-                      "2 cups", "ricotta", "12", "10"],
+        "must_keep": [
+            "lasagna",
+            "serves 4",
+            "1 pound",
+            "ground beef",
+            "2 cups",
+            "ricotta",
+            "12",
+            "10",
+        ],
     },
     {
         "name": "travel_plan",
@@ -132,8 +160,7 @@ EVAL_PROMPTS = [
             "not big crowds, and we want to do a day trip to Hakone. Can you "
             "suggest an itinerary?"
         ),
-        "must_keep": ["5 day", "tokyo", "april", "$3000", "flights", "food",
-                      "history", "hakone"],
+        "must_keep": ["5 day", "tokyo", "april", "$3000", "flights", "food", "history", "hakone"],
     },
     {
         "name": "simple_short",
@@ -151,8 +178,7 @@ EVAL_PROMPTS = [
             "Second, based on that summary, draft three bullet points I can "
             "present to the board about what's working and what isn't."
         ),
-        "must_keep": ["summarize", "quarterly report", "revenue", "churn",
-                      "three bullet", "board"],
+        "must_keep": ["summarize", "quarterly report", "revenue", "churn", "three bullet", "board"],
     },
     # --- Rambling-context-then-question collapse (real bug 2026-07-24) ---
     # Antonio's real report: a multi-sentence prompt giving situational
@@ -178,11 +204,10 @@ EVAL_PROMPTS = [
             "what I should do, taking into account both my schedule and my "
             "long term goals?"
         ),
-        "must_keep": ["meeting", "notifications", "busy", "schedule",
-                      "long", "pros and cons"],
+        "must_keep": ["meeting", "notifications", "busy", "schedule", "long", "pros and cons"],
         "meaning_note": "The meeting/reasons/busy-week/notifications context "
-                        "must survive; must NOT collapse to just the closing "
-                        "question with the situation stripped out.",
+        "must survive; must NOT collapse to just the closing "
+        "question with the situation stripped out.",
     },
     # --- Statement-to-request inversion (real bug 2026-07-25) -----------
     # Antonio's real case: a status update ("the vendor said the part won't
@@ -197,21 +222,29 @@ EVAL_PROMPTS = [
     # is a statement becoming a request in the first place).
     {
         "name": "statement_not_request",
-        "text": ("Hey, quick update, the vendor said the part we need won't "
-                 "ship until next Thursday, which is two days after our "
-                 "install date, so we're going to need to either push the "
-                 "install or bring in a loaner unit to hold us over. Can you "
-                 "let me know by tomorrow morning which way you want to go, "
-                 "since I have to tell the customer either way and I'd "
-                 "rather not wait until the last minute?"),
-        "must_keep": ["vendor", "thursday", "install date", "loaner",
-                      "tomorrow morning", "customer"],
+        "text": (
+            "Hey, quick update, the vendor said the part we need won't "
+            "ship until next Thursday, which is two days after our "
+            "install date, so we're going to need to either push the "
+            "install or bring in a loaner unit to hold us over. Can you "
+            "let me know by tomorrow morning which way you want to go, "
+            "since I have to tell the customer either way and I'd "
+            "rather not wait until the last minute?"
+        ),
+        "must_keep": [
+            "vendor",
+            "thursday",
+            "install date",
+            "loaner",
+            "tomorrow morning",
+            "customer",
+        ],
         "meaning_note": "This is a STATEMENT telling the reader something "
-                        "(the vendor's part is late), not a request for "
-                        "status. It must NOT become 'update me on...' or any "
-                        "other question asking for what the sender already "
-                        "said. The tomorrow-morning reply deadline and the "
-                        "reason for it (telling the customer) must survive.",
+        "(the vendor's part is late), not a request for "
+        "status. It must NOT become 'update me on...' or any "
+        "other question asking for what the sender already "
+        "said. The tomorrow-morning reply deadline and the "
+        "reason for it (telling the customer) must survive.",
     },
     # --- Meaning / role preservation (real ask 2026-07-22) --------------
     # These target the worst failure: the model changing WHO DOES WHAT, not
@@ -223,26 +256,28 @@ EVAL_PROMPTS = [
     # survive? "meaning_note" says what to check.
     {
         "name": "role_boss_link",
-        "text": ("can you send me the download link so i can forward it to my "
-                 "boss before the meeting"),
+        "text": (
+            "can you send me the download link so i can forward it to my boss before the meeting"
+        ),
         "must_keep": ["send me", "forward", "boss", "link", "before"],
         "meaning_note": "YOU receive the link and forward it TO the boss; "
-                        "must not become 'send the boss the link'.",
+        "must not become 'send the boss the link'.",
     },
     {
         "name": "role_call_order",
-        "text": ("remind me to call John back before he calls me again about "
-                 "the invoice"),
+        "text": ("remind me to call John back before he calls me again about the invoice"),
         "must_keep": ["remind me", "call john", "before", "invoice"],
         "meaning_note": "You call John BEFORE he calls you; order must hold.",
     },
     {
         "name": "constraint_dont_change",
-        "text": ("please tidy up the wording of this report but do not change "
-                 "any of the numbers or the conclusion"),
+        "text": (
+            "please tidy up the wording of this report but do not change "
+            "any of the numbers or the conclusion"
+        ),
         "must_keep": ["wording", "report", "numbers", "conclusion"],
         "meaning_note": "The 'do NOT change the numbers/conclusion' negation "
-                        "must survive, not flip to 'change the numbers'.",
+        "must survive, not flip to 'change the numbers'.",
     },
     # --- Bullet-point structure preservation (real ask 2026-07-27) ------
     # Antonio, direct: dictated/typed bullet-point input should compress to
@@ -258,12 +293,20 @@ EVAL_PROMPTS = [
             "- Book flights for the conference in Denver\n"
             "- Follow up with Sarah on the design review"
         ),
-        "must_keep": ["quarterly report", "friday", "vendor", "shipment",
-                      "flights", "denver", "sarah", "design review"],
+        "must_keep": [
+            "quarterly report",
+            "friday",
+            "vendor",
+            "shipment",
+            "flights",
+            "denver",
+            "sarah",
+            "design review",
+        ],
         "is_bulleted": True,
         "meaning_note": "Source is a bulleted list; the output should stay "
-                        "a bulleted list (or numbered list), not collapse "
-                        "into one prose paragraph.",
+        "a bulleted list (or numbered list), not collapse "
+        "into one prose paragraph.",
     },
 ]
 
@@ -296,7 +339,9 @@ def _retention(output, must_keep):
 # instruction. Rough on purpose; it flags for a human to eyeball.
 _EXECUTED_OPENERS = re.compile(
     r"^\s*(dear |subject:|hi |hello |sure[,!]|here('| i)s\b|absolutely[,!]|"
-    r"of course[,!]|\* |- |\d+\.\s)", re.IGNORECASE)
+    r"of course[,!]|\* |- |\d+\.\s)",
+    re.IGNORECASE,
+)
 
 
 def _looks_executed(text, output, allow_bullets=False):
@@ -317,8 +362,10 @@ def _looks_executed(text, output, allow_bullets=False):
 
 def run_eval():
     rows = []
-    print(f"Running compression eval on {len(EVAL_PROMPTS)} prompts "
-          f"(model: {local_model.model_label()})\n")
+    print(
+        f"Running compression eval on {len(EVAL_PROMPTS)} prompts "
+        f"(model: {local_model.model_label()})\n"
+    )
     for p in EVAL_PROMPTS:
         started = time.time()
         out, err = local_model.rewrite_prompt(p["text"])
@@ -334,13 +381,21 @@ def run_eval():
         executed = _looks_executed(p["text"], out, allow_bullets=is_bulleted)
         over = comp > 0.70
         bullet_preserved = _has_bullet_structure(out) if is_bulleted else None
-        rows.append({
-            "name": p["name"], "src_words": src_w, "out_words": out_w,
-            "compression": round(comp, 3), "retention": round(ret, 3),
-            "missed": missed, "executed": executed, "over_compressed": over,
-            "bullet_preserved": bullet_preserved,
-            "seconds": round(elapsed, 1), "output": out,
-        })
+        rows.append(
+            {
+                "name": p["name"],
+                "src_words": src_w,
+                "out_words": out_w,
+                "compression": round(comp, 3),
+                "retention": round(ret, 3),
+                "missed": missed,
+                "executed": executed,
+                "over_compressed": over,
+                "bullet_preserved": bullet_preserved,
+                "seconds": round(elapsed, 1),
+                "output": out,
+            }
+        )
         flags = []
         if executed:
             flags.append("EXECUTED?")
@@ -351,8 +406,10 @@ def run_eval():
         if is_bulleted and not bullet_preserved:
             flags.append("BULLETS LOST")
         flag_str = ("  <- " + ", ".join(flags)) if flags else ""
-        print(f"  {p['name']:16s}  ret {ret:.2f}  comp {comp:+.0%}  "
-              f"{src_w:>3d}->{out_w:<3d}w  {elapsed:4.1f}s{flag_str}")
+        print(
+            f"  {p['name']:16s}  ret {ret:.2f}  comp {comp:+.0%}  "
+            f"{src_w:>3d}->{out_w:<3d}w  {elapsed:4.1f}s{flag_str}"
+        )
         if missed:
             print(f"                    missed: {', '.join(missed)}")
         # For meaning/role cases, print the output + what to eyeball, since
@@ -395,8 +452,7 @@ def compare(before_path, after_path):
         bc, ac = b.get("compression", 0), a.get("compression", 0)
         rd = ar - br
         arrow = "  " if abs(rd) < 0.001 else ("UP" if rd > 0 else "DOWN")
-        print(f"{name:16s}  {br:.2f} -> {ar:.2f} {arrow:>4s}   "
-              f"{bc:+.0%} -> {ac:+.0%}")
+        print(f"{name:16s}  {br:.2f} -> {ar:.2f} {arrow:>4s}   {bc:+.0%} -> {ac:+.0%}")
     bm = sum(r.get("retention", 0) for r in before.values()) / len(before)
     am = sum(r.get("retention", 0) for r in after.values()) / len(after)
     print("-" * 60)
@@ -406,8 +462,12 @@ def compare(before_path, after_path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", help="save full results to this path")
-    ap.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"),
-                    help="compare two saved result files, no model run")
+    ap.add_argument(
+        "--compare",
+        nargs=2,
+        metavar=("BEFORE", "AFTER"),
+        help="compare two saved result files, no model run",
+    )
     args = ap.parse_args()
 
     if args.compare:

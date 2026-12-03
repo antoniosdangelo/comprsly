@@ -20,15 +20,16 @@ UNVERIFIED on real hardware.
 
 from . import available
 
-CMD_KEY = 0x37        # kVK_Command
-A_KEY = 0x00          # kVK_ANSI_A
-V_KEY = 0x09          # kVK_ANSI_V
+CMD_KEY = 0x37  # kVK_Command
+A_KEY = 0x00  # kVK_ANSI_A
+V_KEY = 0x09  # kVK_ANSI_V
 
 
 def _appkit():
     if not available():
         return None
     import AppKit
+
     return AppKit
 
 
@@ -105,6 +106,7 @@ def send_select_all_and_paste():
         return False
     try:
         import Quartz
+
         src = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStateHIDSystemState)
 
         def tap(keycode, down):
@@ -132,6 +134,7 @@ def install_key_tap(on_key, on_flags_changed=None):
         return None
     try:
         import Quartz
+
         mask = Quartz.CGEventMaskBit(Quartz.kCGEventKeyDown)
         if on_flags_changed is not None:
             mask |= Quartz.CGEventMaskBit(Quartz.kCGEventFlagsChanged)
@@ -142,15 +145,21 @@ def install_key_tap(on_key, on_flags_changed=None):
                     if on_flags_changed:
                         on_flags_changed(Quartz.CGEventGetFlags(event))
                 else:
-                    on_key(Quartz.CGEventGetIntegerValueField(
-                        event, Quartz.kCGKeyboardEventKeycode))
+                    on_key(
+                        Quartz.CGEventGetIntegerValueField(event, Quartz.kCGKeyboardEventKeycode)
+                    )
             except Exception:
-                pass          # a raising tap gets torn down by the system
+                pass  # a raising tap gets torn down by the system
             return event
 
         tap = Quartz.CGEventTapCreate(
-            Quartz.kCGSessionEventTap, Quartz.kCGHeadInsertEventTap,
-            Quartz.kCGEventTapOptionListenOnly, mask, handler, None)
+            Quartz.kCGSessionEventTap,
+            Quartz.kCGHeadInsertEventTap,
+            Quartz.kCGEventTapOptionListenOnly,
+            mask,
+            handler,
+            None,
+        )
         if not tap:
             return None
         source = Quartz.CFMachPortCreateRunLoopSource(None, tap, 0)

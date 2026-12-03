@@ -27,7 +27,7 @@ import badge_art
 
 try:
     from PIL import Image
-except Exception:          # pragma: no cover
+except Exception:  # pragma: no cover
     Image = None
 
 ASSETS = os.path.normpath(os.path.join(HERE, "..", "frontend", "assets"))
@@ -37,6 +37,7 @@ HEAT_MAX = 6
 
 def heat_color(count):
     from engine.geometry import _heat_color
+
     return _heat_color(count, HEAT_MAX)
 
 
@@ -58,8 +59,9 @@ class TheWindowsBadgeIsTheSamePictureItAlwaysWas(unittest.TestCase):
         self.assertEqual("RGB", img.mode)
         key = badge_art.hex_to_rgb(KEY)
         for corner in ((0, 0), (37, 0), (0, 37), (37, 37)):
-            self.assertEqual(key, img.getpixel(corner),
-                             "corner %s is not exactly the key colour" % (corner,))
+            self.assertEqual(
+                key, img.getpixel(corner), "corner %s is not exactly the key colour" % (corner,)
+            )
 
     def test_artwork_never_coincides_with_the_key(self):
         """A pixel of real artwork that happens to be the key colour would
@@ -94,8 +96,7 @@ class TheMacBadgeKeepsItsAlpha(unittest.TestCase):
         img = badge_art.make_heat_badge_image(38, 3)
         self.assertEqual("RGBA", img.mode)
         for corner in ((0, 0), (37, 0), (0, 37), (37, 37)):
-            self.assertEqual(0, img.getpixel(corner)[3],
-                             "corner %s is not transparent" % (corner,))
+            self.assertEqual(0, img.getpixel(corner)[3], "corner %s is not transparent" % (corner,))
 
     def test_the_mark_itself_is_still_opaque(self):
         img = badge_art.make_heat_badge_image(38, 3)
@@ -157,10 +158,8 @@ class ATerminalSizedBadgeStillShowsTheLogo(unittest.TestCase):
         for size in (13, 15, 17):
             bare = badge_art.make_heat_badge_image(size, 0, checked=False)
             dotted = badge_art.make_heat_badge_image(size, 0, checked=True)
-            changed = sum(1 for a, b in zip(bare.getdata(), dotted.getdata())
-                          if a != b)
-            self.assertLess(changed, size * size // 2,
-                            "%d px: the dot hides the logo" % size)
+            changed = sum(1 for a, b in zip(bare.getdata(), dotted.getdata()) if a != b)
+            self.assertLess(changed, size * size // 2, "%d px: the dot hides the logo" % size)
 
 
 @unittest.skipIf(Image is None, "Pillow is not installed on this machine")
@@ -170,9 +169,11 @@ class TheRimSurvivesTheWindowsColourKey(unittest.TestCase):
         screen (2026-12-01). Its top edge, mid width, must be drawn."""
         for size in (26, 38, 58):
             img = badge_art.make_heat_badge_image(size, 0, key_color=KEY)
-            self.assertNotEqual(badge_art.hex_to_rgb(KEY),
-                                img.getpixel((size // 2, 0)),
-                                "%d px: no rim at the top" % size)
+            self.assertNotEqual(
+                badge_art.hex_to_rgb(KEY),
+                img.getpixel((size // 2, 0)),
+                "%d px: no rim at the top" % size,
+            )
 
 
 if __name__ == "__main__":

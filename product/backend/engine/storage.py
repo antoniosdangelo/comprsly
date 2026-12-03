@@ -20,12 +20,16 @@ import os
 _CFG = {}
 
 
-def configure(log_dir, settings_path, history_path, badge_position_path,
-              default_settings, history_max_entries):
+def configure(
+    log_dir, settings_path, history_path, badge_position_path, default_settings, history_max_entries
+):
     """Called once by the platform layer before anything else here is used."""
     _CFG.update(
-        log_dir=log_dir, settings_path=settings_path, history_path=history_path,
-        badge_position_path=badge_position_path, default_settings=default_settings,
+        log_dir=log_dir,
+        settings_path=settings_path,
+        history_path=history_path,
+        badge_position_path=badge_position_path,
+        default_settings=default_settings,
         history_max_entries=history_max_entries,
     )
 
@@ -91,7 +95,7 @@ def load_history():
 def append_history(entry):
     history = load_history()
     history.append(entry)
-    history = history[-_CFG["history_max_entries"]:]
+    history = history[-_CFG["history_max_entries"] :]
     # Rewrites all _CFG["history_max_entries"] rows every time, which is fine at this
     # size and is why the atomic write matters: the blast radius of a torn
     # write here is the whole history, not one row.

@@ -47,16 +47,17 @@ class FakeChecker(object):
     reports and getting that translation wrong is the bug being guarded.
     """
 
-    NOT_FOUND = Range(9223372036854775807, 0)      # NSNotFound, as AppKit sends it
+    NOT_FOUND = Range(9223372036854775807, 0)  # NSNotFound, as AppKit sends it
 
     def __init__(self, misspellings, guesses=None, explode=False):
-        self.misspellings = list(misspellings)     # [(location, length)]
-        self.guesses = guesses or {}               # {(location, length): [...]}
+        self.misspellings = list(misspellings)  # [(location, length)]
+        self.guesses = guesses or {}  # {(location, length): [...]}
         self.explode = explode
         self.asked = []
 
     def checkSpellingOfString_startingAt_language_wrap_inSpellDocumentWithTag_wordCount_(
-            self, text, start, language, wrap, tag, count):
+        self, text, start, language, wrap, tag, count
+    ):
         if self.explode:
             raise RuntimeError("AppKit said no")
         self.asked.append(start)
@@ -68,7 +69,8 @@ class FakeChecker(object):
         return self.NOT_FOUND, 0
 
     def guessesForWordRange_inString_language_inSpellDocumentWithTag_(
-            self, rng, text, language, tag):
+        self, rng, text, language, tag
+    ):
         return self.guesses.get(tuple(rng), ["one", "two", "three", "four"])
 
 
@@ -76,8 +78,12 @@ class WithAChecker(unittest.TestCase):
     """Plants a fake where _spell_checker() would have put a real one."""
 
     def use(self, checker):
-        for name, value in (("_checker", checker), ("_tag", 7),
-                            ("_language", "en"), ("_tried", True)):
+        for name, value in (
+            ("_checker", checker),
+            ("_tag", 7),
+            ("_language", "en"),
+            ("_tried", True),
+        ):
             self.addCleanup(setattr, macspell, name, getattr(macspell, name))
             setattr(macspell, name, value)
         self.addCleanup(macspell._correct_cache.clear)
@@ -86,7 +92,6 @@ class WithAChecker(unittest.TestCase):
 
 
 class WhereAMisspellingIs(WithAChecker):
-
     def test_plain_text_comes_back_at_the_offsets_it_was_given(self):
         text = "fix teh code"
         self.use(FakeChecker([(4, 3)], {(4, 3): ["the"]}))
@@ -105,14 +110,12 @@ class WhereAMisspellingIs(WithAChecker):
         self.assertEqual("teh", word)
         self.assertEqual(here, start)
         self.assertEqual(3, length)
-        self.assertEqual("teh", text[start:start + length])
+        self.assertEqual("teh", text[start : start + length])
 
     def test_two_misspellings_are_both_found(self):
         text = "fix teh cdoe now"
-        self.use(FakeChecker([(4, 3), (8, 4)],
-                             {(4, 3): ["the"], (8, 4): ["code"]}))
-        self.assertEqual([(4, 3, "teh", ["the"]), (8, 4, "cdoe", ["code"])],
-                         macspell.check(text))
+        self.use(FakeChecker([(4, 3), (8, 4)], {(4, 3): ["the"], (8, 4): ["code"]}))
+        self.assertEqual([(4, 3, "teh", ["the"]), (8, 4, "cdoe", ["code"])], macspell.check(text))
 
     def test_the_walk_always_moves_past_what_it_found(self):
         """A checker that keeps reporting the same word would hang the poll
@@ -123,7 +126,6 @@ class WhereAMisspellingIs(WithAChecker):
 
 
 class WhatItRefusesToReport(WithAChecker):
-
     def test_a_word_with_no_suggestion_is_not_reported(self):
         """Windows skips errors it cannot offer a fix for. A flagged word
         with nothing to replace it with is a red underline the user cannot
@@ -132,7 +134,7 @@ class WhatItRefusesToReport(WithAChecker):
         self.assertEqual([], macspell.check("fix asdfghj now"))
 
     def test_only_as_many_suggestions_as_asked_for(self):
-        self.use(FakeChecker([(4, 3)]))          # the fake offers four
+        self.use(FakeChecker([(4, 3)]))  # the fake offers four
         self.assertEqual(3, len(macspell.check("fix teh code")[0][3]))
         self.assertEqual(1, len(macspell.check("fix teh code", 1)[0][3]))
 
@@ -147,7 +149,6 @@ class WhatItRefusesToReport(WithAChecker):
 
 
 class AskingAboutOneWord(WithAChecker):
-
     def test_a_word_the_checker_flags_is_not_correct(self):
         self.use(FakeChecker([(0, 3)]))
         self.assertFalse(macspell.is_correct("teh"))
@@ -227,16 +228,16 @@ class TheRealCheckerOnThisMac(unittest.TestCase):
         self.assertTrue(chosen == "en" or chosen.startswith("en"), chosen)
 
     def test_it_catches_a_word_no_override_table_knows(self):
-        """"teh" proves nothing: the engine's own table fixes it with no
+        """ "teh" proves nothing: the engine's own table fixes it with no
         checker at all. "accomodate" is only ever caught by a dictionary."""
         import suggestion_engine
+
         self.assertNotIn("accomodate", suggestion_engine._SPELLING_OVERRIDES)
         found = macspell.check("please accomodate this change")
         self.assertTrue(found, "the Mac's dictionary found nothing wrong")
         start, length, word, suggestions = found[0]
         self.assertEqual("accomodate", word)
-        self.assertEqual("accomodate", "please accomodate this change"[
-            start:start + length])
+        self.assertEqual("accomodate", "please accomodate this change"[start : start + length])
         self.assertIn("accommodate", suggestions)
 
     def test_it_leaves_correct_english_alone(self):
@@ -246,6 +247,7 @@ class TheRealCheckerOnThisMac(unittest.TestCase):
 
     def test_the_engine_is_wired_to_it(self):
         import suggestion_engine
+
         self.assertIsNotNone(suggestion_engine.speller)
         self.assertEqual("macspell", suggestion_engine.speller.__name__)
 

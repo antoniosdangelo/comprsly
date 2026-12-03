@@ -9,6 +9,7 @@ Read only. Run it while the terminal has focus; it does not steal focus.
 
     python measure_vscode_pane.py
 """
+
 import os
 import sys
 import time
@@ -34,8 +35,10 @@ def dump(tag):
         print("  unreadable caret: %r" % (e,))
         return
     caret_area = max(1, (r.right - r.left) * (r.bottom - r.top))
-    print("\n[%s] caret name=%r rect=(%d,%d,%d,%d) area=%d"
-          % (tag, (node.Name or "")[:40], r.left, r.top, r.right, r.bottom, caret_area))
+    print(
+        "\n[%s] caret name=%r rect=(%d,%d,%d,%d) area=%d"
+        % (tag, (node.Name or "")[:40], r.left, r.top, r.right, r.bottom, caret_area)
+    )
     chosen = None
     cur = node
     for i in range(1, 11):
@@ -55,10 +58,22 @@ def dump(tag):
         if chosen is None and ratio >= 20:
             chosen = i
             mark = "   <-- what the code picks today"
-        print("  up %-2d %-22s %-28s rect=(%5d,%5d,%5d,%5d) %4dx%-4d ratio=%7.1f%s"
-              % (i, cur.ControlTypeName, repr((cur.Name or "")[:24]),
-                 pr.left, pr.top, pr.right, pr.bottom,
-                 pr.right - pr.left, pr.bottom - pr.top, ratio, mark))
+        print(
+            "  up %-2d %-22s %-28s rect=(%5d,%5d,%5d,%5d) %4dx%-4d ratio=%7.1f%s"
+            % (
+                i,
+                cur.ControlTypeName,
+                repr((cur.Name or "")[:24]),
+                pr.left,
+                pr.top,
+                pr.right,
+                pr.bottom,
+                pr.right - pr.left,
+                pr.bottom - pr.top,
+                ratio,
+                mark,
+            )
+        )
 
 
 print("Focus the terminal and type. Sampling 4 times over 12 seconds.")

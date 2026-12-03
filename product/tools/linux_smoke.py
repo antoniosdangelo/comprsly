@@ -74,16 +74,14 @@ class Report(object):
         # what somebody reads a week later.
         self.note()
         self.note("worst verdict: %s" % self.worst)
-        io.open(path, "w", encoding="utf-8", newline="\n").write(
-            "\n".join(self.lines) + "\n")
+        io.open(path, "w", encoding="utf-8", newline="\n").write("\n".join(self.lines) + "\n")
         print("wrote %s" % path, flush=True)
 
 
 def run(command, timeout=20):
     """A shell command's output, or the reason there is none."""
     try:
-        out = subprocess.run(command, shell=True, capture_output=True,
-                             text=True, timeout=timeout)
+        out = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=timeout)
         return (out.stdout or out.stderr or "").strip()
     except Exception as exc:
         return "could not run: %s" % exc
@@ -115,11 +113,19 @@ Gtk.main()
 
 def start_target(report):
     """Launch the GTK window and wait for it to say it is up."""
-    source = GTK_APP % {"typed": TYPED, "x": WINDOW_AT[0], "y": WINDOW_AT[1],
-                        "w": WINDOW_SIZE[0], "h": WINDOW_SIZE[1]}
-    proc = subprocess.Popen(["/usr/bin/python3", "-c", source],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True)
+    source = GTK_APP % {
+        "typed": TYPED,
+        "x": WINDOW_AT[0],
+        "y": WINDOW_AT[1],
+        "w": WINDOW_SIZE[0],
+        "h": WINDOW_SIZE[1],
+    }
+    proc = subprocess.Popen(
+        ["/usr/bin/python3", "-c", source],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
     deadline = time.time() + 20
     while time.time() < deadline:
         line = proc.stdout.readline()
@@ -127,9 +133,10 @@ def start_target(report):
             break
         report.note("    target says: %s" % line.rstrip())
         if line.startswith("ready"):
-            time.sleep(1.0)          # let the window manager finish with it
+            time.sleep(1.0)  # let the window manager finish with it
             return proc
     return None
+
 
 # A sentence with mistakes a dictionary is not needed for, since Linux has no
 # spell checker yet: a doubled word and a typo the engine's own override
@@ -158,6 +165,7 @@ def changed(before, after, box, threshold=24):
     noise line of 6 and the run called it undrawn.
     """
     from PIL import Image, ImageChops
+
     with Image.open(before) as a, Image.open(after) as b:
         pa, pb = a.crop(box).convert("RGB"), b.crop(box).convert("RGB")
         if not pa.width or not pa.height:
@@ -172,9 +180,11 @@ def classify_badge_drawn(share, floor=40.0):
     if share is None:
         return BLOCKED, "no screenshot to measure the badge in"
     if share < floor:
-        return FAILED, ("only %.1f%% of where the app said it drew the badge "
-                        "actually changed, so it is somewhere else or "
-                        "nowhere" % share)
+        return FAILED, (
+            "only %.1f%% of where the app said it drew the badge "
+            "actually changed, so it is somewhere else or "
+            "nowhere" % share
+        )
     return PASS, "%.1f%% of the badge's own rectangle is now the badge" % share
 
 
@@ -189,19 +199,25 @@ def classify_shape(corner, centre, rung):
     if corner is None or centre is None:
         return BLOCKED, "nothing to measure the corners in"
     if centre < 40.0:
-        return FAILED, ("the middle of the badge barely changed (%.1f%%), so "
-                        "there is no badge to call round or square" % centre)
+        return FAILED, (
+            "the middle of the badge barely changed (%.1f%%), so "
+            "there is no badge to call round or square" % centre
+        )
     if rung == "shaped" and corner > 10.0:
-        return FAILED, ("the window says it was cut to shape but its corners "
-                        "changed %.1f%%, so it is drawing a square" % corner)
+        return FAILED, (
+            "the window says it was cut to shape but its corners "
+            "changed %.1f%%, so it is drawing a square" % corner
+        )
     if rung == "shaped":
-        return PASS, ("round: the middle changed %.1f%% and the corners "
-                      "%.1f%%, which is the mark without its box"
-                      % (centre, corner))
-    return BLOCKED, ("square, as the %r rung means: the middle changed %.1f%% "
-                     "and so did the corners, %.1f%%. Visible and usable, "
-                     "but not the badge Antonio approved"
-                     % (rung, centre, corner))
+        return PASS, (
+            "round: the middle changed %.1f%% and the corners "
+            "%.1f%%, which is the mark without its box" % (centre, corner)
+        )
+    return BLOCKED, (
+        "square, as the %r rung means: the middle changed %.1f%% "
+        "and so did the corners, %.1f%%. Visible and usable, "
+        "but not the badge Antonio approved" % (rung, centre, corner)
+    )
 
 
 # How far the badge on screen may sit from the artwork the product draws,
@@ -225,27 +241,30 @@ def classify_mark(out, box, count):
     """
     try:
         from PIL import Image, ImageChops, ImageStat
-        import badge_art, linux_badge
+        import badge_art
+        import linux_badge
+
         linux_badge.configure_art()
-        art = badge_art.make_heat_badge_image(box[2] - box[0], count,
-                                              checked=True)
+        art = badge_art.make_heat_badge_image(box[2] - box[0], count, checked=True)
         if art is None:
             return BLOCKED, "the artwork is missing from this checkout"
         with Image.open(os.path.join(out, "badge-drawn.png")) as shot:
             drawn = shot.convert("RGB").crop(box)
-        solid = art.convert("RGBA").split()[3].point(
-            lambda v: 255 if v > 200 else 0)
+        solid = art.convert("RGBA").split()[3].point(lambda v: 255 if v > 200 else 0)
         gap = ImageChops.difference(art.convert("RGB"), drawn)
         off = sum(ImageStat.Stat(gap, solid).mean) / 3.0
     except Exception as exc:
         return BLOCKED, "could not compare the badge with the artwork: %s" % exc
     if off > BADGE_IS_THE_MARK:
-        return FAILED, ("the badge on screen is %.1f away from the artwork, "
-                        "so it is drawing the fallback letter rather than "
-                        "the mark. Pillow's Tk bridge is probably missing: "
-                        "python3-pil.imagetk" % off)
-    return PASS, ("it is the product's own artwork, %.1f away from the "
-                  "picture badge_art draws" % off)
+        return FAILED, (
+            "the badge on screen is %.1f away from the artwork, "
+            "so it is drawing the fallback letter rather than "
+            "the mark. Pillow's Tk bridge is probably missing: "
+            "python3-pil.imagetk" % off
+        )
+    return PASS, (
+        "it is the product's own artwork, %.1f away from the picture badge_art draws" % off
+    )
 
 
 # How much of the card's own rectangle has to change before the card is
@@ -275,12 +294,16 @@ def classify_card(share, anywhere=None, floor=CARD_IS_DRAWN):
     if share is None:
         return BLOCKED, "no screenshot to measure the card in"
     if anywhere is not None and anywhere <= 0.0:
-        return BLOCKED, ("nothing anywhere on the screen changed between the "
-                         "two photographs, so this run caught the wrong "
-                         "moment rather than the card failing to draw")
+        return BLOCKED, (
+            "nothing anywhere on the screen changed between the "
+            "two photographs, so this run caught the wrong "
+            "moment rather than the card failing to draw"
+        )
     if share < floor:
-        return FAILED, ("only %.1f%% of the card's own rectangle changed, so "
-                        "it is somewhere else or nowhere" % share)
+        return FAILED, (
+            "only %.1f%% of the card's own rectangle changed, so "
+            "it is somewhere else or nowhere" % share
+        )
     return PASS, "the card is on screen: %.1f%% of its rectangle changed" % share
 
 
@@ -301,8 +324,9 @@ def classify_button(geometry, point):
     x, y = point
     left, top, width, height = geometry
     if not (left <= x <= left + width and top <= y <= top + height):
-        return FAILED, ("the Apply button is at (%d, %d), outside the card "
-                        "at %s" % (x, y, geometry))
+        return FAILED, (
+            "the Apply button is at (%d, %d), outside the card at %s" % (x, y, geometry)
+        )
     return PASS, "the Apply button is at (%d, %d), inside the card" % (x, y)
 
 
@@ -320,7 +344,7 @@ def said(lines, prefix):
     """The value the app printed after `prefix`, or None."""
     for line in lines:
         if line.startswith(prefix):
-            return line[len(prefix):].strip()
+            return line[len(prefix) :].strip()
     return None
 
 
@@ -332,10 +356,14 @@ def run_badge(out, label, prefer=None):
     env = dict(os.environ)
     if prefer:
         env["COMPRSLY_BADGE_TRANSPARENCY"] = prefer
-    proc = subprocess.Popen(APP + ["--badge-once", "--seconds", "5"],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, env=env)
-    time.sleep(3.0)          # it is up by now; the badge draws immediately
+    proc = subprocess.Popen(
+        APP + ["--badge-once", "--seconds", "5"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        env=env,
+    )
+    time.sleep(3.0)  # it is up by now; the badge draws immediately
     shot(after)
     try:
         out_text = proc.communicate(timeout=30)[0] or ""
@@ -364,6 +392,7 @@ def main():
         return smoke(r, args)
     except Exception:
         import traceback
+
         r.verdict("the smoke run itself ran", FAILED, "it crashed partway")
         for line in traceback.format_exc().splitlines():
             r.note("    %s" % line)
@@ -377,8 +406,10 @@ def smoke(r, args):
     r.section("1. The machine this ran on")
     r.note("  " + (run("lsb_release -ds") or "unknown distribution"))
     r.note("  python: %s" % sys.version.split()[0])
-    r.note("  DISPLAY=%r  WAYLAND_DISPLAY=%r"
-           % (os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY")))
+    r.note(
+        "  DISPLAY=%r  WAYLAND_DISPLAY=%r"
+        % (os.environ.get("DISPLAY"), os.environ.get("WAYLAND_DISPLAY"))
+    )
     r.note("  screen: %s" % run("xdpyinfo | grep dimensions"))
     # Printed because "the badge came out square" has two causes and only
     # one of them is a bug. Asked of the X server twice, once through the
@@ -387,42 +418,49 @@ def smoke(r, args):
     # away.
     sys.path.insert(0, os.path.join(os.path.dirname(HERE), "backend"))
     from platform_linux import window as linux_window
+
     r.note("  SHAPE, asked by the product: %s" % linux_window.shape_available())
-    r.note("  SHAPE, asked by xdpyinfo   : %s"
-           % ("yes" if "SHAPE" in (run("xdpyinfo -queryExtensions | grep -i shape")
-                                   or "") else "no"))
+    r.note(
+        "  SHAPE, asked by xdpyinfo   : %s"
+        % ("yes" if "SHAPE" in (run("xdpyinfo -queryExtensions | grep -i shape") or "") else "no")
+    )
 
     r.section("2. A text box with mistakes in it")
     target = start_target(r)
     if target is None:
         r.verdict("the target window opens", FAILED, "it never came up")
         return 1
-    r.verdict("the target window opens", PASS,
-              "GTK 3 at %s, holding %d characters" % (WINDOW_AT, len(TYPED)))
+    r.verdict(
+        "the target window opens",
+        PASS,
+        "GTK 3 at %s, holding %d characters" % (WINDOW_AT, len(TYPED)),
+    )
 
     try:
         r.section("3. What the rules make of it")
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "backend"))
         import suggestion_engine
-        found = suggestion_engine.analyze_in_its_own_language(
-            TYPED)["suggestions"]
+
+        found = suggestion_engine.analyze_in_its_own_language(TYPED)["suggestions"]
         for s in found:
-            r.note("    %-26s %r -> %r"
-                   % (s["label"], s["original"], s["replacement"]))
-        r.verdict("the rules find the mistakes",
-                  PASS if found else FAILED,
-                  "%d fix(es), so the badge has something to count"
-                  % len(found))
+            r.note("    %-26s %r -> %r" % (s["label"], s["original"], s["replacement"]))
+        r.verdict(
+            "the rules find the mistakes",
+            PASS if found else FAILED,
+            "%d fix(es), so the badge has something to count" % len(found),
+        )
 
         r.section("4. What Comprsly says about this machine")
         checked = run(" ".join(APP + ["--check"]), timeout=60)
         for line in (checked or "").splitlines():
             r.note("    %s" % line)
-        r.verdict("--check finds the focused box",
-                  PASS if "Accessibility works" in (checked or "") else FAILED,
-                  "it read the box and found somewhere to put the badge"
-                  if "Accessibility works" in (checked or "")
-                  else "it could not, see above")
+        r.verdict(
+            "--check finds the focused box",
+            PASS if "Accessibility works" in (checked or "") else FAILED,
+            "it read the box and found somewhere to put the badge"
+            if "Accessibility works" in (checked or "")
+            else "it could not, see above",
+        )
 
         r.section("5. The real badge, drawn by the app and then measured")
         lines, before, after = run_badge(out, "badge")
@@ -432,8 +470,7 @@ def smoke(r, args):
         drawn = said(lines, "badge drawn at:")
         rung = said(lines, "transparency:")
         if drawn is None:
-            r.verdict("the badge is drawn", FAILED,
-                      "the app never said where it put the badge")
+            r.verdict("the badge is drawn", FAILED, "the app never said where it put the badge")
             return 1
         at, size = drawn.split()
         left, top = (int(n) for n in at.split(","))
@@ -445,15 +482,13 @@ def smoke(r, args):
         r.section("6. Round, or a square with a mark on it")
         edge = max(4, width // 5)
         corner = changed(before, after, (left, top, left + edge, top + edge))
-        middle = changed(before, after,
-                         (left + edge, top + edge,
-                          left + width - edge, top + height - edge))
+        middle = changed(
+            before, after, (left + edge, top + edge, left + width - edge, top + height - edge)
+        )
         r.note("  the top left corner changed %.1f%%" % corner)
         r.note("  the middle changed %.1f%%" % middle)
-        r.verdict("the badge is the mark, not a box",
-                  *classify_shape(corner, middle, rung))
-        r.verdict("the badge is the real artwork",
-                  *classify_mark(out, box, len(found)))
+        r.verdict("the badge is the mark, not a box", *classify_shape(corner, middle, rung))
+        r.verdict("the badge is the real artwork", *classify_mark(out, box, len(found)))
 
         r.section("7. The other rung, measured on purpose")
         r.note("  Forced, so one run says what both look like. A machine")
@@ -462,19 +497,24 @@ def smoke(r, args):
         rung2 = said(lines, "transparency:")
         drawn2 = said(lines, "badge drawn at:")
         if drawn2 is None:
-            r.verdict("the fallback rung still draws a badge", FAILED,
-                      "forcing the fallback stopped the badge entirely")
+            r.verdict(
+                "the fallback rung still draws a badge",
+                FAILED,
+                "forcing the fallback stopped the badge entirely",
+            )
         else:
             at2, size2 = drawn2.split()
             l2, t2 = (int(n) for n in at2.split(","))
             w2, h2 = (int(n) for n in size2.split("x"))
             share2 = changed(before2, after2, (l2, t2, l2 + w2, t2 + h2))
             r.note("  rung: %s, %.1f%% of its rectangle changed" % (rung2, share2))
-            r.verdict("the fallback rung still draws a badge",
-                      PASS if share2 >= 40.0 else FAILED,
-                      "a square badge is still a badge somebody can click"
-                      if share2 >= 40.0
-                      else "forcing the fallback drew %.1f%%" % share2)
+            r.verdict(
+                "the fallback rung still draws a badge",
+                PASS if share2 >= 40.0 else FAILED,
+                "a square badge is still a badge somebody can click"
+                if share2 >= 40.0
+                else "forcing the fallback drew %.1f%%" % share2,
+            )
         r.section("8. The real review card, and a click on its own Apply button")
         r.note("  The card is review_card.py, the same class Windows has shown")
         r.note("  since July. Linux answers a handful of questions for it and")
@@ -485,9 +525,12 @@ def smoke(r, args):
         # "no focused text box to open a card on", which reads as the
         # product failing rather than as the run shooting its own foot.
         if target.poll() is not None:
-            r.verdict("the target window is still open", FAILED,
-                      "it exited before the card could be opened, so this "
-                      "section measured nothing about the card")
+            r.verdict(
+                "the target window is still open",
+                FAILED,
+                "it exited before the card could be opened, so this "
+                "section measured nothing about the card",
+            )
             return 1
         before = os.path.join(out, "card-before.png")
         after = os.path.join(out, "card-open.png")
@@ -500,9 +543,12 @@ def smoke(r, args):
         # already gone: two byte identical screenshots and a verdict of
         # "0.0% of the card's rectangle changed", which reads as the card
         # never being drawn. Measured 2026-12-01.
-        proc = subprocess.Popen(APP + ["--card-once", "--seconds", "30"],
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True)
+        proc = subprocess.Popen(
+            APP + ["--card-once", "--seconds", "30"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
         lines, geometry, button = [], None, None
         deadline = time.time() + 40
         while time.time() < deadline:
@@ -524,14 +570,15 @@ def smoke(r, args):
         share = anywhere = None
         if geometry:
             left, top, width, height = geometry
-            share = changed(before, after,
-                            (left, top, left + width, top + height))
+            share = changed(before, after, (left, top, left + width, top + height))
             from PIL import Image
+
             with Image.open(before) as whole:
-                anywhere = changed(before, after,
-                                   (0, 0, whole.width, whole.height))
-            r.note("  %.1f%% of the card's rectangle changed, and %.1f%% of "
-                   "the whole screen" % (share, anywhere))
+                anywhere = changed(before, after, (0, 0, whole.width, whole.height))
+            r.note(
+                "  %.1f%% of the card's rectangle changed, and %.1f%% of "
+                "the whole screen" % (share, anywhere)
+            )
         r.verdict("the review card draws", *classify_card(share, anywhere))
 
         point = None
@@ -545,8 +592,7 @@ def smoke(r, args):
 
         if state == PASS:
             r.note()
-            r.note("  clicking Apply at (%d, %d), as a real pointer event rather"
-                   % point)
+            r.note("  clicking Apply at (%d, %d), as a real pointer event rather" % point)
             r.note("  than by calling anything inside the app.")
             run("xdotool mousemove %d %d click 1" % point)
         try:
@@ -562,11 +608,13 @@ def smoke(r, args):
                 r.note("    %s" % line)
         lines += tail_lines
         applied = said(lines, "applied:")
-        r.verdict("the card's Apply button works",
-                  PASS if applied and applied != "None" else FAILED,
-                  "Apply ran and wrote the text back by %s" % applied
-                  if applied and applied != "None"
-                  else "the card never reported applying anything")
+        r.verdict(
+            "the card's Apply button works",
+            PASS if applied and applied != "None" else FAILED,
+            "Apply ran and wrote the text back by %s" % applied
+            if applied and applied != "None"
+            else "the card never reported applying anything",
+        )
 
     finally:
         target.terminate()

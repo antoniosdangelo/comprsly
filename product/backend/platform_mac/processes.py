@@ -24,7 +24,7 @@ TERMINAL_HOST_BUNDLES = {
     "dev.warp.Warp-Stable",
     "co.zeit.hyper",
     "com.microsoft.VSCode",
-    "com.todesktop.230313mzl4w4u92",   # Cursor
+    "com.todesktop.230313mzl4w4u92",  # Cursor
     "com.exafunction.windsurf",
 }
 
@@ -62,7 +62,9 @@ def process_table():
     try:
         out = subprocess.run(
             ["ps", "-Ao", "pid=,ppid=,comm=,args="],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         ).stdout
     except Exception:
         return {}

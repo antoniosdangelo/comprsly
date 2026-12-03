@@ -18,6 +18,7 @@ Two case kinds, both required for any new rule:
 Run:  python tools_eval_grammar.py
       python tools_eval_grammar.py --json results.json
 """
+
 import argparse
 import json
 import sys
@@ -185,8 +186,9 @@ def run_eval(cases, label):
     results = []
     for case in cases:
         ok, applied = run_case(case)
-        results.append({"name": case["name"], "ok": ok, "got": applied,
-                         "expected": case["expected"]})
+        results.append(
+            {"name": case["name"], "ok": ok, "got": applied, "expected": case["expected"]}
+        )
         status = "PASS" if ok else "FAIL"
         print(f"  {status}  {case['name']}")
         if not ok:
