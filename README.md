@@ -31,7 +31,7 @@ Everywhere else it stays out of the way, by design.
 
 **Mac (beta):** download [Comprsly-mac.tar.gz](https://github.com/antoniosdangelo/comprsly/releases/download/mac/Comprsly-mac.tar.gz), open it and drag Comprsly into Applications. It is not signed by Apple yet, so the first time you open it go to System Settings, then Privacy & Security, and click Open Anyway. Then allow Accessibility when asked.
 
-**Linux (beta):** download [Comprsly-x86_64.AppImage](https://github.com/antoniosdangelo/comprsly/releases/download/linux/Comprsly-x86_64.AppImage), make it executable (right click, Properties, Allow executing, or `chmod +x` in a terminal) and run it. It works in X11 sessions, not Wayland, so pick "Xorg" or "X11" on the login screen if your desktop offers both. Run it with `--check` from a terminal to see what it can reach.
+**Linux (beta):** download [Comprsly-x86_64.AppImage](https://github.com/antoniosdangelo/comprsly/releases/download/linux/Comprsly-x86_64.AppImage), make it executable (right click, Properties, Allow executing, or `chmod +x` in a terminal) and run it. It works in X11 sessions, not Wayland, so pick "Xorg" or "X11" on the login screen if your desktop offers both. Both steps work on Linux: the first time you click Compress, Comprsly downloads its AI model, about 1 GB, once. Run it with `--check` from a terminal to see what it can reach.
 
 Launch Comprsly once and a short setup screen walks you through it. After that it runs in the background and appears when you type in a supported app. It is free and there is no account.
 
