@@ -51,6 +51,8 @@ a = Analysis(
         'badge_art', 'suggestion_engine', 'language',
         'review_card', 'linux_card', 'linux_badge',
         'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk',
+        # ImageTk finds Tk through this at run time, so nothing static sees it.
+        'PIL._tkinter_finder',
         'tkinter',
     ],
     hookspath=[],
@@ -65,7 +67,9 @@ a = Analysis(
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
-    pyz, a.scripts, [],
+    # Unbuffered output, like python -u: the smoke test reads the app's lines
+    # while it is still running, and a pipe otherwise holds them until exit.
+    pyz, a.scripts, [('u', None, 'OPTION')],
     exclude_binaries=True,
     name='Comprsly',
     debug=False,
