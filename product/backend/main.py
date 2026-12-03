@@ -25,9 +25,7 @@ This is a real, running proof of concept, not a mockup, but it's a v1:
   about proving the detection + suggestion loop works end to end first.
 """
 
-import colorsys
 import json
-import math
 import os
 import re
 import sys
@@ -38,7 +36,6 @@ import traceback
 import ctypes
 from ctypes import wintypes
 import tkinter as tk
-from tkinter import font as tkfont
 
 # uiautomation loads a native DLL (UIAutomationClient_VC140_*.dll) that needs
 # the Visual C++ 2015+ Redistributable. On this dev machine that's always
@@ -66,12 +63,12 @@ except Exception as _uia_e:  # pragma: no cover - only trips on a broken host
 from engine import geometry as _geometry
 from engine.geometry import SHORT_BOX_MARGIN, _SimpleRect, _pane_bottom_row
 from engine.storage import (
-    _write_json_atomically,
+    _write_json_atomically,  # noqa: F401  re-exported, the tests call it here
     load_settings,
     save_settings,
     load_history,
     append_history,
-    save_badge_position,
+    save_badge_position,  # noqa: F401  re-exported, the tests call it here
 )
 import engine.storage as _storage
 
@@ -7135,12 +7132,7 @@ ACCENT_AMBER = "#eab308"
 # The review card moved to review_card.py so that a Mac can import it; see its
 # docstring. Imported back under the same names, so no call site in this file
 # changed.
-from review_card import (  # noqa: E402
-    SuggestionPopup,
-    SUGGESTION_CATEGORY,
-    CORRECTNESS_ACCENT,
-    STEP2_TITLE,
-)
+from review_card import SuggestionPopup  # noqa: E402
 
 review_card.configure(
     scale=S,
