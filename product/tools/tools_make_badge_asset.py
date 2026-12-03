@@ -23,6 +23,7 @@ Removed rather than kept as dead code.
 Run this again only if assets/logo.png is ever replaced:
     python tools_make_badge_asset.py
 """
+
 from PIL import Image
 import numpy as np
 

@@ -23,14 +23,15 @@ if sys.platform != "win32":
 sys.argv = ["test_windows_badge_size.py"]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import main as app                                       # noqa: E402
-from engine.geometry import SHORT_BOX_MARGIN             # noqa: E402
+import main as app  # noqa: E402
+from engine.geometry import SHORT_BOX_MARGIN  # noqa: E402
 
 FULL = app.BADGE_ICON_SIZE
 
 
 class FakeBadge(object):
     """The two pieces of state _position_for reads, and nothing else."""
+
     MIN_SIZE = app.PersistentBadge.MIN_SIZE
 
     def __init__(self):
@@ -61,15 +62,12 @@ def place(rect):
 
 
 class AShortBoxHoldsTheWholeBadge(unittest.TestCase):
-
     def test_every_short_height_keeps_the_badge_inside(self):
         for height in (FULL + 3, 44, 30, 20):
             rect = box(100, height)
             size, _x, y = place(rect)
-            self.assertGreaterEqual(y, rect.top, "%d tall: out of the top"
-                                    % height)
-            self.assertLessEqual(y + size, rect.bottom,
-                                 "%d tall: out of the bottom" % height)
+            self.assertGreaterEqual(y, rect.top, "%d tall: out of the top" % height)
+            self.assertLessEqual(y + size, rect.bottom, "%d tall: out of the bottom" % height)
 
     def test_it_keeps_the_same_margin_the_mac_and_linux_do(self):
         # Relative to the badge, which is 58 on a laptop and about 38 on a
@@ -109,11 +107,14 @@ class EveryBoxThatAlreadyFitIsUntouched(unittest.TestCase):
             rect = app._pane_bottom_row(100, 900, 600, line_h)
             rect.line_h = line_h
             size, _x, y = place(rect)
-            self.assertEqual(max(app.PersistentBadge.MIN_SIZE,
-                                 min(round(line_h * 1.5), FULL)), size)
-            self.assertEqual(SHORT_BOX_MARGIN, 600 - (y + size),
-                             "%d row: not sitting just above the pane edge"
-                             % line_h)
+            self.assertEqual(
+                max(app.PersistentBadge.MIN_SIZE, min(round(line_h * 1.5), FULL)), size
+            )
+            self.assertEqual(
+                SHORT_BOX_MARGIN,
+                600 - (y + size),
+                "%d row: not sitting just above the pane edge" % line_h,
+            )
 
     def test_the_rect_the_watch_loop_builds_keeps_the_row_height(self):
         """The real app rebuilds the terminal row as a _BadgeRect before it

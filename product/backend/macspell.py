@@ -60,7 +60,7 @@ def _spell_checker():
     _tried = True
     try:
         import AppKit
-    except Exception:                      # not a Mac, or no pyobjc
+    except Exception:  # not a Mac, or no pyobjc
         return None, None, None
     try:
         checker = AppKit.NSSpellChecker.sharedSpellChecker()
@@ -74,9 +74,9 @@ def _spell_checker():
         if ENGLISH in available:
             language = ENGLISH
         else:
-            language = next((code for code in available
-                             if code.split("_")[0].split("-")[0] == ENGLISH),
-                            None)
+            language = next(
+                (code for code in available if code.split("_")[0].split("-")[0] == ENGLISH), None
+            )
         if language is None:
             return None, None, None
         _checker = checker
@@ -127,8 +127,11 @@ def is_correct(word):
 def _first_misspelling(checker, tag, language, text, start):
     """(location, length) of the next misspelling at or after `start`, in
     UTF-16 units as AppKit counts them, or None."""
-    found = checker.checkSpellingOfString_startingAt_language_wrap_inSpellDocumentWithTag_wordCount_(
-        text, start, language, False, tag, None)
+    found = (
+        checker.checkSpellingOfString_startingAt_language_wrap_inSpellDocumentWithTag_wordCount_(
+            text, start, language, False, tag, None
+        )
+    )
     # pyobjc hands back the range plus the word count it was asked to fill in
     found = found[0] if isinstance(found, tuple) else found
     location, length = int(found.location), int(found.length)
@@ -152,7 +155,7 @@ def check(text, max_suggestions=3):
     u16map = utf16_index_map(text) if any(ord(c) > 0xFFFF for c in text) else None
     results = []
     at = 0
-    limit = len(text) * 2 + 2          # in UTF-16 units, so never short
+    limit = len(text) * 2 + 2  # in UTF-16 units, so never short
     try:
         while at < limit:
             found = _first_misspelling(checker, tag, language, text, at)
@@ -162,7 +165,7 @@ def check(text, max_suggestions=3):
             at = location + length
             if u16map is not None:
                 if location + length >= len(u16map):
-                    continue           # defensive: past the table, skip it
+                    continue  # defensive: past the table, skip it
                 start = u16map[location]
                 end = u16map[location + length]
             else:
@@ -170,8 +173,12 @@ def check(text, max_suggestions=3):
             word = text[start:end]
             if not word:
                 continue
-            guesses = checker.guessesForWordRange_inString_language_inSpellDocumentWithTag_(
-                (location, length), text, language, tag) or []
+            guesses = (
+                checker.guessesForWordRange_inString_language_inSpellDocumentWithTag_(
+                    (location, length), text, language, tag
+                )
+                or []
+            )
             suggestions = [str(g) for g in guesses[:max_suggestions]]
             if suggestions:
                 results.append((start, end - start, word, suggestions))

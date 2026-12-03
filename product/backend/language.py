@@ -144,8 +144,10 @@ def scores(text):
     words = [w.lower() for w in _WORD.findall(text or "")]
     if not words:
         return {}
-    return {code: sum(WEIGHT[w] for w in words if w in bag) / float(len(words))
-            for code, bag in MARKERS.items()}
+    return {
+        code: sum(WEIGHT[w] for w in words if w in bag) / float(len(words))
+        for code, bag in MARKERS.items()
+    }
 
 
 def detect(text, floor=FLOOR, lead=LEAD, min_words=MIN_WORDS):

@@ -45,10 +45,14 @@ POINT_SCALE = 1 / 1.5
 # choice is printed. A fallback is a card that reads slightly flatter, not a
 # card that fails.
 PLAIN_FAMILIES = ("Helvetica Neue", "Helvetica", "Lucida Grande", "Arial")
-SEMIBOLD_FAMILIES = ("Helvetica Neue Medium", "Helvetica Neue Bold",
-                     "Lucida Grande Bold", "Arial Bold")
+SEMIBOLD_FAMILIES = (
+    "Helvetica Neue Medium",
+    "Helvetica Neue Bold",
+    "Lucida Grande Bold",
+    "Arial Bold",
+)
 
-fonts = (None, None)        # what configure() actually found, for the log
+fonts = (None, None)  # what configure() actually found, for the log
 
 
 def scale(px):
@@ -67,6 +71,7 @@ def pick_fonts(root):
     """
     try:
         from tkinter import font as tkfont
+
         have = set(tkfont.families(root))
     except Exception:
         return PLAIN_FAMILIES[0], PLAIN_FAMILIES[0]
@@ -79,6 +84,7 @@ def mark_image(size):
     """The dark glyph in the card's header, from the bundle's own assets."""
     try:
         from PIL import Image
+
         img = Image.open(paths.asset_path("mark_dark.png")).convert("RGBA")
         return img.resize((size, size), Image.LANCZOS)
     except Exception:
@@ -91,6 +97,7 @@ def app_icon_image(size):
     safety net for whatever Tk does with iconphoto."""
     try:
         from PIL import Image
+
         img = Image.open(paths.asset_path("icon.png")).convert("RGBA")
         return img.resize((size, size), Image.LANCZOS)
     except Exception:
@@ -106,7 +113,7 @@ def configure(root, log=None):
         scale=scale,
         popup_width=scale(560),
         design_width=560,
-        min_text_length=20,          # main.py's MIN_TEXT_LENGTH_TO_ANALYZE
+        min_text_length=20,  # main.py's MIN_TEXT_LENGTH_TO_ANALYZE
         brand_name="Comprsly",
         brand_primary="#6471db",
         ui_font=fonts[0],
@@ -140,25 +147,35 @@ def configure(root, log=None):
 
 def _fit_screen(x, y, width, height):
     from engine.geometry import fit_on_one_screen
+
     return fit_on_one_screen(
-        x, y, width, height,
-        window.screen_work_area(x + width // 2, y + height // 2))
+        x, y, width, height, window.screen_work_area(x + width // 2, y + height // 2)
+    )
 
 
 def _fit_window_and_screen(x, y, width, height, anchor_x, anchor_y):
     from engine.geometry import fit_within_window_and_screen
+
     return fit_within_window_and_screen(
-        x, y, width, height,
+        x,
+        y,
+        width,
+        height,
         window.screen_work_area(x + width // 2, y + height // 2),
-        accessibility.window_rect_at(anchor_x, anchor_y))
+        accessibility.window_rect_at(anchor_x, anchor_y),
+    )
 
 
 def _card_corner(bx, by, anchor_x, anchor_y):
     from engine.geometry import card_corner
+
     return card_corner(
-        bx, mac_badge.BADGE_SIZE, review_card.POPUP_WIDTH,
+        bx,
+        mac_badge.BADGE_SIZE,
+        review_card.POPUP_WIDTH,
         accessibility.window_rect_at(anchor_x, anchor_y)
-        or window.screen_work_area(anchor_x, anchor_y))
+        or window.screen_work_area(anchor_x, anchor_y),
+    )
 
 
 class MacCard:
@@ -175,7 +192,7 @@ class MacCard:
         self.element = None
         self.owner_pid = None
         self.text = ""
-        self.applied = None          # how the last Apply went, for the report
+        self.applied = None  # how the last Apply went, for the report
 
     # ------------------------------------------------------------------ open
 
@@ -193,21 +210,29 @@ class MacCard:
         # of the macOS badge rule.
         self.popup.anchor_provider = lambda: (
             badge.left + (badge.right - badge.left) // 2,
-            badge.top + (badge.bottom - badge.top) // 2)
+            badge.top + (badge.bottom - badge.top) // 2,
+        )
         self.popup.badge_rect_provider = lambda: (
-            badge.left, badge.top,
-            badge.right - badge.left, badge.bottom - badge.top)
-        self.popup.box_rect_provider = lambda: _SimpleRect(
-            left, top, right, bottom)
+            badge.left,
+            badge.top,
+            badge.right - badge.left,
+            badge.bottom - badge.top,
+        )
+        self.popup.box_rect_provider = lambda: _SimpleRect(left, top, right, bottom)
 
         if analysis is None:
             analysis = suggestion_engine.analyze_in_its_own_language(text)
         self.popup.show_suggestions(
-            badge.left, badge.top, analysis,
+            badge.left,
+            badge.top,
+            analysis,
             # The local model is not on macOS yet, so step two has nothing to
             # offer and the card shows step one alone. Same as Windows with
             # the AI toggle off.
-            False, self.apply, len(text.strip()))
+            False,
+            self.apply,
+            len(text.strip()),
+        )
         return self.popup.last_position()
 
     def dismiss(self):
@@ -225,8 +250,7 @@ class MacCard:
         Written to the captured element rather than to whatever has the caret,
         because clicking the card activated us. See the module docstring.
         """
-        fixed = suggestion_engine.apply_suggestions(self.text, checked) \
-            if checked else self.text
+        fixed = suggestion_engine.apply_suggestions(self.text, checked) if checked else self.text
         how = None
         if fixed != self.text:
             how = input.write_into(self.element, fixed)
@@ -238,4 +262,3 @@ class MacCard:
         if self.on_applied is not None:
             self.on_applied(fixed, how)
         return how
-

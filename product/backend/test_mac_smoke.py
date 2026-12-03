@@ -27,7 +27,7 @@ from mac_smoke import BLOCKED, FAILED, PASS, UNKNOWN
 
 try:
     from PIL import Image
-except Exception:          # pragma: no cover
+except Exception:  # pragma: no cover
     Image = None
 
 GRANTED = "  pyobjc: installed\n  Accessibility permission: granted\n"
@@ -143,8 +143,7 @@ class TheBadgeVerdictIsAMeasurement(unittest.TestCase):
         visible, which is not what ships, but the app is behaving as written."""
         for mode in ("alpha", "opaque"):
             with self.subTest(mode=mode):
-                self.assertEqual(
-                    BLOCKED, state(mac_smoke.classify_badge(mode, 214.7, 180.0)))
+                self.assertEqual(BLOCKED, state(mac_smoke.classify_badge(mode, 214.7, 180.0)))
 
     def test_a_badge_that_never_appeared_beats_every_other_complaint(self):
         """Corners that did not move only mean transparency if something was
@@ -187,11 +186,13 @@ class TheMeasurementComesFromTheBadgesOwnArtwork(unittest.TestCase):
     def art(self, size=40, radius=16):
         """A stand in for the badge: an opaque disc on a transparent square."""
         from PIL import ImageDraw
+
         art = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         middle = size / 2
         ImageDraw.Draw(art).ellipse(
             (middle - radius, middle - radius, middle + radius, middle + radius),
-            fill=(20, 20, 24, 255))
+            fill=(20, 20, 24, 255),
+        )
         return art
 
     def shots(self, folder, paint):
@@ -201,13 +202,13 @@ class TheMeasurementComesFromTheBadgesOwnArtwork(unittest.TestCase):
         after = before.copy()
         after.paste(paint, (20, 20), paint)
         after.save(os.path.join(folder, "after.png"))
-        return (os.path.join(folder, "before.png"),
-                os.path.join(folder, "after.png"))
+        return (os.path.join(folder, "before.png"), os.path.join(folder, "after.png"))
 
     def measure(self, folder, paint, scale=1.0, art=None):
         before, after = self.shots(folder, paint)
-        return mac_smoke.badge_deltas(before, after, self.Rect(20, 20, 60, 60),
-                                      scale, art or self.art())
+        return mac_smoke.badge_deltas(
+            before, after, self.Rect(20, 20, 60, 60), scale, art or self.art()
+        )
 
     def test_the_badge_itself_leaves_its_surroundings_untouched(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -247,7 +248,10 @@ class TheMeasurementComesFromTheBadgesOwnArtwork(unittest.TestCase):
             invisible, mark = mac_smoke.badge_deltas(
                 os.path.join(folder, "before.png"),
                 os.path.join(folder, "after.png"),
-                self.Rect(20, 20, 60, 60), 2.0, self.art())
+                self.Rect(20, 20, 60, 60),
+                2.0,
+                self.art(),
+            )
         self.assertLess(invisible, mac_smoke.SQUARE_VISIBLE)
         self.assertGreater(mark, 100)
 
@@ -272,6 +276,7 @@ class WhereDidAnythingChangeAtAll(unittest.TestCase):
 
     def shots(self, folder, paint=None):
         from PIL import ImageDraw
+
         before = Image.new("RGB", (200, 150), (240, 240, 240))
         # A menu bar with a clock in it, and a Dock, both of which move on
         # their own and would swamp a 38 point badge if they counted.
@@ -279,20 +284,18 @@ class WhereDidAnythingChangeAtAll(unittest.TestCase):
         ImageDraw.Draw(before).rectangle((0, 135, 199, 149), fill=(180, 180, 180))
         after = before.copy()
         draw = ImageDraw.Draw(after)
-        draw.rectangle((170, 2, 190, 10), fill=(90, 90, 90))      # the clock
-        draw.rectangle((10, 138, 30, 147), fill=(20, 20, 20))     # the Dock
+        draw.rectangle((170, 2, 190, 10), fill=(90, 90, 90))  # the clock
+        draw.rectangle((10, 138, 30, 147), fill=(20, 20, 20))  # the Dock
         if paint:
             draw.ellipse(paint, fill=(20, 20, 24))
         before.save(os.path.join(folder, "before.png"))
         after.save(os.path.join(folder, "after.png"))
-        return (os.path.join(folder, "before.png"),
-                os.path.join(folder, "after.png"))
+        return (os.path.join(folder, "before.png"), os.path.join(folder, "after.png"))
 
     def test_a_badge_somewhere_else_is_found(self):
         with tempfile.TemporaryDirectory() as folder:
             before, after = self.shots(folder, paint=(60, 60, 97, 97))
-            box = mac_smoke.changed_box(before, after, ignore_top=13,
-                                        ignore_bottom=15)
+            box = mac_smoke.changed_box(before, after, ignore_top=13, ignore_bottom=15)
         self.assertIsNotNone(box, "a badge on screen was reported as nowhere")
         left, top, right, bottom = box
         self.assertTrue(55 <= left <= 65 and 55 <= top <= 65, box)
@@ -300,19 +303,19 @@ class WhereDidAnythingChangeAtAll(unittest.TestCase):
     def test_a_badge_that_never_drew_is_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
             before, after = self.shots(folder)
-            box = mac_smoke.changed_box(before, after, ignore_top=13,
-                                        ignore_bottom=15)
+            box = mac_smoke.changed_box(before, after, ignore_top=13, ignore_bottom=15)
         self.assertIsNone(box, "the clock or the Dock was counted as the badge")
 
     def test_the_box_is_reported_in_points_not_pixels(self):
         """Everything else in the report talks in display points, so a Retina
         screenshot's pixel coordinates would be silently double."""
-        self.assertEqual("(10, 20) to (30, 40), 20x20 points",
-                         mac_smoke.describe_box((20, 40, 60, 80), scale=2.0))
+        self.assertEqual(
+            "(10, 20) to (30, 40), 20x20 points",
+            mac_smoke.describe_box((20, 40, 60, 80), scale=2.0),
+        )
 
     def test_nothing_says_so_in_words(self):
-        self.assertEqual("nothing changed anywhere",
-                         mac_smoke.describe_box(None, scale=1.0))
+        self.assertEqual("nothing changed anywhere", mac_smoke.describe_box(None, scale=1.0))
 
 
 class TheTypedSentenceHasToArrive(unittest.TestCase):
@@ -320,8 +323,7 @@ class TheTypedSentenceHasToArrive(unittest.TestCase):
         self.assertEqual(PASS, state(mac_smoke.classify_typed(SENTENCE, SENTENCE)))
 
     def test_landing_in_a_box_that_was_not_empty_is_still_a_pass(self):
-        self.assertEqual(
-            PASS, state(mac_smoke.classify_typed(SENTENCE, "old. " + SENTENCE)))
+        self.assertEqual(PASS, state(mac_smoke.classify_typed(SENTENCE, "old. " + SENTENCE)))
 
     def test_an_unreadable_box_is_failed(self):
         self.assertEqual(FAILED, state(mac_smoke.classify_typed(SENTENCE, None)))
@@ -330,8 +332,7 @@ class TheTypedSentenceHasToArrive(unittest.TestCase):
         """A paste that went to the wrong window is the realistic way this
         breaks, and it looks like success from the sending end."""
         self.assertEqual(FAILED, state(mac_smoke.classify_typed(SENTENCE, "")))
-        self.assertEqual(
-            FAILED, state(mac_smoke.classify_typed(SENTENCE, "something else")))
+        self.assertEqual(FAILED, state(mac_smoke.classify_typed(SENTENCE, "something else")))
 
 
 class TheBadgeMustNotTakeTheCaret(unittest.TestCase):
@@ -342,8 +343,7 @@ class TheBadgeMustNotTakeTheCaret(unittest.TestCase):
         self.assertEqual(PASS, state(mac_smoke.classify_focus("TextEdit", "TextEdit")))
 
     def test_focus_moving_is_failed(self):
-        self.assertEqual(
-            FAILED, state(mac_smoke.classify_focus("TextEdit", "Comprsly")))
+        self.assertEqual(FAILED, state(mac_smoke.classify_focus("TextEdit", "Comprsly")))
 
     def test_not_being_able_to_tell_is_failed_rather_than_assumed_fine(self):
         self.assertEqual(FAILED, state(mac_smoke.classify_focus("TextEdit", None)))
@@ -351,25 +351,20 @@ class TheBadgeMustNotTakeTheCaret(unittest.TestCase):
 
 class TheCorrectionHasToLand(unittest.TestCase):
     def test_the_corrected_sentence_is_the_pass(self):
-        self.assertEqual(
-            PASS,
-            state(mac_smoke.classify_correction(SENTENCE, CORRECTED, CORRECTED)))
+        self.assertEqual(PASS, state(mac_smoke.classify_correction(SENTENCE, CORRECTED, CORRECTED)))
 
     def test_unchanged_text_is_failed(self):
         """--fix-once can exit 0 having written nothing if the write was
         refused silently, so the box is read rather than the exit code."""
         self.assertEqual(
-            FAILED,
-            state(mac_smoke.classify_correction(SENTENCE, SENTENCE, CORRECTED)))
+            FAILED, state(mac_smoke.classify_correction(SENTENCE, SENTENCE, CORRECTED))
+        )
 
     def test_changed_into_something_else_is_failed(self):
-        self.assertEqual(
-            FAILED,
-            state(mac_smoke.classify_correction(SENTENCE, "", CORRECTED)))
+        self.assertEqual(FAILED, state(mac_smoke.classify_correction(SENTENCE, "", CORRECTED)))
 
     def test_an_unreadable_box_is_failed(self):
-        self.assertEqual(
-            FAILED, state(mac_smoke.classify_correction(SENTENCE, None, CORRECTED)))
+        self.assertEqual(FAILED, state(mac_smoke.classify_correction(SENTENCE, None, CORRECTED)))
 
 
 class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
@@ -379,13 +374,14 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
 
     def test_the_mistakes_that_need_no_dictionary_are_fixed(self):
         import suggestion_engine
+
         sys.path.insert(0, HERE)
         found = suggestion_engine.analyze(mac_smoke.TYPED_TEXT)["suggestions"]
         fixed = suggestion_engine.apply_suggestions(mac_smoke.TYPED_TEXT, found)
         self.assertNotEqual(mac_smoke.TYPED_TEXT, fixed)
         self.assertTrue(fixed.startswith("I think"), fixed)
         self.assertNotIn("and and", fixed)
-        self.assertNotIn("teh", fixed)      # the override table knows this one
+        self.assertNotIn("teh", fixed)  # the override table knows this one
 
     def test_the_one_that_needs_a_dictionary_is_in_the_sentence(self):
         """The sentence carries a word no override table knows, so the run
@@ -393,14 +389,14 @@ class TheRealSentenceReallyDoesGetCorrected(unittest.TestCase):
         still in there and still unknown to the table; whether it gets
         caught is the smoke run's verdict, on the machine itself."""
         import suggestion_engine
+
         self.assertIn(mac_smoke.DICTIONARY_ONLY, mac_smoke.TYPED_TEXT)
-        self.assertNotIn(mac_smoke.DICTIONARY_ONLY,
-                         suggestion_engine._SPELLING_OVERRIDES)
+        self.assertNotIn(mac_smoke.DICTIONARY_ONLY, suggestion_engine._SPELLING_OVERRIDES)
 
     @unittest.skipUnless(
-        suggestion_engine.speller is not None
-        and suggestion_engine.speller.is_available(),
-        "needs a real spell checker on this machine")
+        suggestion_engine.speller is not None and suggestion_engine.speller.is_available(),
+        "needs a real spell checker on this machine",
+    )
     def test_and_a_real_checker_does_catch_it(self):
         found = suggestion_engine.analyze(mac_smoke.TYPED_TEXT)["suggestions"]
         fixed = suggestion_engine.apply_suggestions(mac_smoke.TYPED_TEXT, found)
@@ -413,6 +409,7 @@ class HowMuchOfARectangleChanged(unittest.TestCase):
 
     def shot(self, name, pixels):
         from PIL import Image
+
         path = os.path.join(self.dir, name)
         img = Image.new("RGB", (10, 10), (255, 255, 255))
         for xy, colour in pixels.items():
@@ -425,31 +422,25 @@ class HowMuchOfARectangleChanged(unittest.TestCase):
         self.blank = self.shot("blank.png", {})
 
     def test_an_identical_pair_changed_nothing(self):
-        self.assertEqual(0.0, mac_smoke.changed_share(
-            self.blank, self.shot("same.png", {}), (0, 0, 10, 10)))
+        self.assertEqual(
+            0.0, mac_smoke.changed_share(self.blank, self.shot("same.png", {}), (0, 0, 10, 10))
+        )
 
     def test_ten_pixels_of_a_hundred_is_ten_per_cent(self):
-        drawn = self.shot("drawn.png",
-                          dict(((x, 0), (0, 0, 0)) for x in range(10)))
-        self.assertEqual(10.0, mac_smoke.changed_share(self.blank, drawn,
-                                                       (0, 0, 10, 10)))
+        drawn = self.shot("drawn.png", dict(((x, 0), (0, 0, 0)) for x in range(10)))
+        self.assertEqual(10.0, mac_smoke.changed_share(self.blank, drawn, (0, 0, 10, 10)))
 
     def test_a_shade_too_faint_to_see_does_not_count(self):
         """What the threshold is for: a window server that redraws the same
         pixels a shade apart must not read as a card."""
         faint = 255 - mac_smoke.CARD_PIXEL_CHANGE
-        soft = self.shot("soft.png",
-                         dict(((x, 0), (faint,) * 3) for x in range(10)))
-        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, soft,
-                                                      (0, 0, 10, 10)))
+        soft = self.shot("soft.png", dict(((x, 0), (faint,) * 3) for x in range(10)))
+        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, soft, (0, 0, 10, 10)))
 
     def test_only_the_rectangle_asked_about_is_counted(self):
-        drawn = self.shot("corner.png",
-                          dict(((x, 9), (0, 0, 0)) for x in range(10)))
-        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, drawn,
-                                                      (0, 0, 10, 5)))
-        self.assertEqual(20.0, mac_smoke.changed_share(self.blank, drawn,
-                                                       (0, 5, 10, 10)))
+        drawn = self.shot("corner.png", dict(((x, 9), (0, 0, 0)) for x in range(10)))
+        self.assertEqual(0.0, mac_smoke.changed_share(self.blank, drawn, (0, 0, 10, 5)))
+        self.assertEqual(20.0, mac_smoke.changed_share(self.blank, drawn, (0, 5, 10, 10)))
 
 
 class TheCardVerdictIsAMeasurementToo(unittest.TestCase):
@@ -486,17 +477,15 @@ class TheCardVerdictIsAMeasurementToo(unittest.TestCase):
 
     def test_no_screenshot_is_blocked_rather_than_failed(self):
         """A refused screen recording permission is not a broken card."""
-        self.assertEqual(BLOCKED,
-                         state(mac_smoke.classify_card((0, 0, 10, 10), None)))
+        self.assertEqual(BLOCKED, state(mac_smoke.classify_card((0, 0, 10, 10), None)))
 
     def test_a_few_stray_pixels_do_not_count_as_a_card(self):
         self.assertEqual(
-            FAILED, state(mac_smoke.classify_card(
-                (0, 0, 10, 10), mac_smoke.CARD_DRAWN_SHARE / 2)))
+            FAILED, state(mac_smoke.classify_card((0, 0, 10, 10), mac_smoke.CARD_DRAWN_SHARE / 2))
+        )
 
 
 class TheClickHasToReachTheButton(unittest.TestCase):
-
     def test_an_apply_that_ran_passes_and_says_how(self):
         verdict, why = mac_smoke.classify_click("accessibility", 0)
         self.assertEqual(PASS, verdict)
@@ -523,8 +512,7 @@ class TheButtonPositionIsCheckedBeforeItIsClicked(unittest.TestCase):
     CARD = (120, 40, 680, 635)
 
     def test_a_button_on_the_card_passes(self):
-        self.assertEqual(PASS, state(
-            mac_smoke.classify_button(self.CARD, (200, 560))))
+        self.assertEqual(PASS, state(mac_smoke.classify_button(self.CARD, (200, 560))))
 
     def test_the_tk_not_laid_out_yet_answer_is_caught(self):
         verdict, why = mac_smoke.classify_button(self.CARD, (0, 0))
@@ -532,16 +520,13 @@ class TheButtonPositionIsCheckedBeforeItIsClicked(unittest.TestCase):
         self.assertIn("not inside the card", why)
 
     def test_a_button_nobody_reported_is_a_failure(self):
-        self.assertEqual(FAILED, state(
-            mac_smoke.classify_button(self.CARD, None)))
+        self.assertEqual(FAILED, state(mac_smoke.classify_button(self.CARD, None)))
 
     def test_no_card_means_nothing_to_check_against(self):
-        self.assertEqual(FAILED, state(
-            mac_smoke.classify_button(None, (200, 560))))
+        self.assertEqual(FAILED, state(mac_smoke.classify_button(None, (200, 560))))
 
     def test_the_very_edge_of_the_card_still_counts(self):
-        self.assertEqual(PASS, state(
-            mac_smoke.classify_button(self.CARD, (680, 635))))
+        self.assertEqual(PASS, state(mac_smoke.classify_button(self.CARD, (680, 635))))
 
 
 class FocusComesBackAfterApply(unittest.TestCase):
@@ -550,8 +535,7 @@ class FocusComesBackAfterApply(unittest.TestCase):
     what gets measured rather than claimed."""
 
     def test_the_app_the_user_was_typing_in_is_in_front_again(self):
-        self.assertEqual(PASS, state(
-            mac_smoke.classify_focus_returned("TextEdit", "TextEdit")))
+        self.assertEqual(PASS, state(mac_smoke.classify_focus_returned("TextEdit", "TextEdit")))
 
     def test_being_left_in_front_ourselves_is_a_failure(self):
         verdict, why = mac_smoke.classify_focus_returned("TextEdit", "Comprsly")
@@ -559,8 +543,7 @@ class FocusComesBackAfterApply(unittest.TestCase):
         self.assertIn("Comprsly", why)
 
     def test_an_unreadable_frontmost_app_is_a_failure(self):
-        self.assertEqual(FAILED, state(
-            mac_smoke.classify_focus_returned("TextEdit", None)))
+        self.assertEqual(FAILED, state(mac_smoke.classify_focus_returned("TextEdit", None)))
 
 
 class ReadingTkBackItsOwnGeometry(unittest.TestCase):
@@ -568,14 +551,12 @@ class ReadingTkBackItsOwnGeometry(unittest.TestCase):
     geometry string rather than from anything this script computed."""
 
     def test_a_plain_geometry(self):
-        self.assertEqual((120, 40, 680, 635),
-                         mac_smoke.parse_geometry("560x595+120+40"))
+        self.assertEqual((120, 40, 680, 635), mac_smoke.parse_geometry("560x595+120+40"))
 
     def test_a_window_placed_off_the_left_edge(self):
         """Negative offsets are how Tk reports a second display to the left,
         which is the case the shared geometry is least sure about."""
-        self.assertEqual((-800, 100, -240, 695),
-                         mac_smoke.parse_geometry("560x595-800+100"))
+        self.assertEqual((-800, 100, -240, 695), mac_smoke.parse_geometry("560x595-800+100"))
 
     def test_anything_else_is_no_answer_rather_than_a_crash(self):
         for line in ("", "not a geometry", "560x595", "x+1+1"):
@@ -592,8 +573,7 @@ class TheScriptItselfIsSound(unittest.TestCase):
         left a dialog over every screenshot after it. `open` and CGEvents only.
         osascript is not inherently wrong, but reaching for it is how the
         prompt comes back, so it is pinned out."""
-        with open(os.path.join(HERE, "..", "tools", "mac_smoke.py"),
-                  encoding="utf-8") as handle:
+        with open(os.path.join(HERE, "..", "tools", "mac_smoke.py"), encoding="utf-8") as handle:
             body = handle.read().split('"""', 2)[2]
         self.assertNotIn("osascript", body)
         self.assertNotIn("tell application", body)

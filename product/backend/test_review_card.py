@@ -34,8 +34,7 @@ from engine.geometry import card_corner, fit_on_one_screen, fit_within_window_an
 with io.open(os.path.join(HERE, "review_card.py"), encoding="utf-8") as handle:
     SOURCE = handle.read()
 TREE = ast.parse(SOURCE)
-CARD = [n for n in TREE.body
-        if isinstance(n, ast.ClassDef) and n.name == "SuggestionPopup"][0]
+CARD = [n for n in TREE.body if isinstance(n, ast.ClassDef) and n.name == "SuggestionPopup"][0]
 
 
 def names_the_card_reads():
@@ -53,8 +52,7 @@ def names_the_card_reads():
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             bound.add(node.name)
             args = node.args
-            for arg in (list(args.posonlyargs) + list(args.args)
-                        + list(args.kwonlyargs)):
+            for arg in list(args.posonlyargs) + list(args.args) + list(args.kwonlyargs):
                 bound.add(arg.arg)
             if args.vararg:
                 bound.add(args.vararg.arg)
@@ -105,57 +103,94 @@ class EveryNameTheCardReadsIsOneThePlatformFillsIn(unittest.TestCase):
     forgot it."""
 
     def test_the_module_defines_all_of_them(self):
-        missing = sorted(n for n in names_the_card_reads()
-                         if not hasattr(review_card, n))
-        self.assertEqual([], missing,
-                         "review_card.py has no %s for the card to read"
-                         % ", ".join(missing))
+        missing = sorted(n for n in names_the_card_reads() if not hasattr(review_card, n))
+        self.assertEqual(
+            [], missing, "review_card.py has no %s for the card to read" % ", ".join(missing)
+        )
 
     def test_configure_leaves_none_of_them_empty(self):
         a_full_configure()
-        empty = sorted(n for n in names_the_card_reads()
-                       if getattr(review_card, n, None) is None
-                       # The one legitimate None: a build with no Pillow draws
-                       # a text glyph instead of the logo, exactly as the
-                       # badge does.
-                       and n != "ImageTk")
-        self.assertEqual([], empty,
-                         "configure() does not fill in %s" % ", ".join(empty))
+        empty = sorted(
+            n
+            for n in names_the_card_reads()
+            if getattr(review_card, n, None) is None
+            # The one legitimate None: a build with no Pillow draws
+            # a text glyph instead of the logo, exactly as the
+            # badge does.
+            and n != "ImageTk"
+        )
+        self.assertEqual([], empty, "configure() does not fill in %s" % ", ".join(empty))
 
     def test_the_list_has_not_quietly_grown(self):
         """A reference to something new is not wrong, but it does need a
         platform to answer it, so it has to be noticed. If this fails, add the
         name to configure() and to this list in the same change."""
-        self.assertEqual({
-            "ACCENT_GREEN", "ACCENT_VIOLET", "BRAND_NAME", "BRAND_PRIMARY",
-            "CORRECTNESS_ACCENT", "DESIGN_POPUP_WIDTH", "GAP_PUNCH", "ImageTk",
-            "MIN_TEXT_LENGTH_TO_ANALYZE", "POPUP_BG", "POPUP_BORDER",
-            "POPUP_CARD_BG", "POPUP_MUTED_BTN", "POPUP_SUBTEXT", "POPUP_TEXT",
-            "POPUP_WIDTH", "S", "STEP2_TITLE", "SUGGESTION_CATEGORY",
-            "UI_FONT", "UI_FONT_SEMIBOLD", "_blend", "button_class",
-            "_card_corner",
-            "_draw_header_settings_icon", "_host_window_rect",
-            "_load_app_icon_image", "_load_mark_dark_image",
-            "estimate_tokens", "fit_on_one_monitor",
-            "fit_within_window_and_monitor", "log", "log_exception",
-            "make_window_non_activating", "tk", "tkfont", "window_shown",
-        }, names_the_card_reads())
+        self.assertEqual(
+            {
+                "ACCENT_GREEN",
+                "ACCENT_VIOLET",
+                "BRAND_NAME",
+                "BRAND_PRIMARY",
+                "CORRECTNESS_ACCENT",
+                "DESIGN_POPUP_WIDTH",
+                "GAP_PUNCH",
+                "ImageTk",
+                "MIN_TEXT_LENGTH_TO_ANALYZE",
+                "POPUP_BG",
+                "POPUP_BORDER",
+                "POPUP_CARD_BG",
+                "POPUP_MUTED_BTN",
+                "POPUP_SUBTEXT",
+                "POPUP_TEXT",
+                "POPUP_WIDTH",
+                "S",
+                "STEP2_TITLE",
+                "SUGGESTION_CATEGORY",
+                "UI_FONT",
+                "UI_FONT_SEMIBOLD",
+                "_blend",
+                "button_class",
+                "_card_corner",
+                "_draw_header_settings_icon",
+                "_host_window_rect",
+                "_load_app_icon_image",
+                "_load_mark_dark_image",
+                "estimate_tokens",
+                "fit_on_one_monitor",
+                "fit_within_window_and_monitor",
+                "log",
+                "log_exception",
+                "make_window_non_activating",
+                "tk",
+                "tkfont",
+                "window_shown",
+            },
+            names_the_card_reads(),
+        )
 
 
 class TheCardNeverLearnsWhichPlatformItIsOn(unittest.TestCase):
-
     def test_it_imports_no_platform_module(self):
-        banned = {"ctypes", "winreg", "win32api", "win32gui", "win32con",
-                  "platform_mac", "main", "objc", "AppKit", "Quartz",
-                  "ApplicationServices"}
+        banned = {
+            "ctypes",
+            "winreg",
+            "win32api",
+            "win32gui",
+            "win32con",
+            "platform_mac",
+            "main",
+            "objc",
+            "AppKit",
+            "Quartz",
+            "ApplicationServices",
+        }
         found = set()
         for node in ast.walk(TREE):
             if isinstance(node, ast.Import):
                 found.update(a.name.split(".")[0] for a in node.names)
             elif isinstance(node, ast.ImportFrom) and node.module:
                 found.add(node.module.split(".")[0])
-        self.assertEqual(set(), found & banned,
-                         "review_card.py imports %s" % (found & banned))
+        self.assertEqual(set(), found & banned, "review_card.py imports %s" % (found & banned))
 
     def test_it_names_no_windows_only_font(self):
         """Segoe UI does not exist on a Mac, and Tk substitutes silently, so
@@ -164,8 +199,7 @@ class TheCardNeverLearnsWhichPlatformItIsOn(unittest.TestCase):
         the card's own code, since this file's docstrings say the word too."""
         for node in ast.walk(CARD):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
-                self.assertNotIn("Segoe", node.value,
-                                 "a font family literal is left in the card")
+                self.assertNotIn("Segoe", node.value, "a font family literal is left in the card")
 
 
 class TheCardOpensWithoutPillowsTkBridge(unittest.TestCase):
@@ -181,18 +215,22 @@ class TheCardOpensWithoutPillowsTkBridge(unittest.TestCase):
 
     def test_every_use_of_it_checks_it_is_there_first(self):
         for node in ast.walk(TREE):
-            if not (isinstance(node, ast.Attribute)
-                    and isinstance(node.value, ast.Name)
-                    and node.value.id == "ImageTk"
-                    and node.attr == "PhotoImage"):
+            if not (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "ImageTk"
+                and node.attr == "PhotoImage"
+            ):
                 continue
             line = SOURCE.splitlines()[node.lineno - 1]
-            above = SOURCE.splitlines()[max(0, node.lineno - 4):
-                                        node.lineno - 1]
+            above = SOURCE.splitlines()[max(0, node.lineno - 4) : node.lineno - 1]
             guard = "\n".join(above)
-            self.assertIn("ImageTk is not None", guard,
-                          "line %d uses ImageTk with nothing checking it is "
-                          "there: %s" % (node.lineno, line.strip()))
+            self.assertIn(
+                "ImageTk is not None",
+                guard,
+                "line %d uses ImageTk with nothing checking it is "
+                "there: %s" % (node.lineno, line.strip()),
+            )
 
 
 class TheGapRingIsSkippedWhereThereIsNoColourKey(unittest.TestCase):
@@ -201,8 +239,9 @@ class TheGapRingIsSkippedWhereThereIsNoColourKey(unittest.TestCase):
     magenta disc into the corner of the card."""
 
     def test_the_punch_is_conditional_on_the_platform_saying_it_can(self):
-        finalize = [n for n in ast.walk(CARD)
-                    if isinstance(n, ast.FunctionDef) and n.name == "_finalize"][0]
+        finalize = [
+            n for n in ast.walk(CARD) if isinstance(n, ast.FunctionDef) and n.name == "_finalize"
+        ][0]
         reads = {n.id for n in ast.walk(finalize) if isinstance(n, ast.Name)}
         self.assertIn("GAP_PUNCH", reads)
 
@@ -225,8 +264,7 @@ class TheCardDrawsItsOwnButtonsWhereTheSystemEatsTheColour(unittest.TestCase):
         self.assertIs(review_card._FlatButton, review_card.button_class())
 
 
-@unittest.skipIf(sys.platform == "darwin",
-                 "a Tk root aborts the process on the macOS runner")
+@unittest.skipIf(sys.platform == "darwin", "a Tk root aborts the process on the macOS runner")
 class AFlatButtonBehavesLikeAButton(unittest.TestCase):
     """The card calls four things on its buttons and the fifth is the click
     itself. A Label answers none of them on its own, so each one is pinned.
@@ -246,14 +284,21 @@ class AFlatButtonBehavesLikeAButton(unittest.TestCase):
     def setUp(self):
         try:
             self.root = review_card.tk.Tk()
-        except Exception as exc:              # a machine with no display
+        except Exception as exc:  # a machine with no display
             self.skipTest("no display: %s" % exc)
         self.addCleanup(self.root.destroy)
         self.fired = []
         self.button = review_card._FlatButton(
-            self.root, text="Apply 3 fixes", command=lambda: self.fired.append(1),
-            fg="white", bg="#6471db", activebackground="#7b86e4",
-            activeforeground="white", padx=18, pady=7)
+            self.root,
+            text="Apply 3 fixes",
+            command=lambda: self.fired.append(1),
+            fg="white",
+            bg="#6471db",
+            activebackground="#7b86e4",
+            activeforeground="white",
+            padx=18,
+            pady=7,
+        )
         # A real click only reaches a widget that is really on a screen, and
         # a real click is the whole mechanism here: a Label has no command.
         self.button.pack()
@@ -304,25 +349,31 @@ class EveryButtonTheCardBuildsGoesThroughThatChoice(unittest.TestCase):
             if not isinstance(node, ast.Call):
                 continue
             called = node.func
-            if (isinstance(called, ast.Attribute) and called.attr == "Button"
-                    and isinstance(called.value, ast.Name)
-                    and called.value.id == "tk"):
-                self.fail("a button builder still calls tk.Button directly, "
-                          "so it keeps the system look on every platform")
+            if (
+                isinstance(called, ast.Attribute)
+                and called.attr == "Button"
+                and isinstance(called.value, ast.Name)
+                and called.value.id == "tk"
+            ):
+                self.fail(
+                    "a button builder still calls tk.Button directly, "
+                    "so it keeps the system look on every platform"
+                )
 
     def test_all_three_builders_ask_for_the_platform_s_button(self):
         built = set()
         for node in ast.walk(CARD):
-            if (isinstance(node, ast.FunctionDef)
-                    and node.name.endswith("_button")):
-                calls = {n.func.func.id for n in ast.walk(node)
-                         if isinstance(n, ast.Call)
-                         and isinstance(n.func, ast.Call)
-                         and isinstance(n.func.func, ast.Name)}
+            if isinstance(node, ast.FunctionDef) and node.name.endswith("_button"):
+                calls = {
+                    n.func.func.id
+                    for n in ast.walk(node)
+                    if isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Call)
+                    and isinstance(n.func.func, ast.Name)
+                }
                 if "button_class" in calls:
                     built.add(node.name)
-        self.assertEqual({"_primary_button", "_muted_button", "_ghost_button"},
-                         built)
+        self.assertEqual({"_primary_button", "_muted_button", "_ghost_button"}, built)
 
 
 class WhereACardFits(unittest.TestCase):
@@ -333,49 +384,44 @@ class WhereACardFits(unittest.TestCase):
     SCREEN = (0, 0, 1920, 1040)
 
     def test_a_card_that_fits_is_left_alone(self):
-        self.assertEqual((300, 200),
-                         fit_on_one_screen(300, 200, 560, 600, self.SCREEN))
+        self.assertEqual((300, 200), fit_on_one_screen(300, 200, 560, 600, self.SCREEN))
 
     def test_one_hanging_off_the_right_is_pulled_back(self):
-        self.assertEqual((1360, 200),
-                         fit_on_one_screen(1500, 200, 560, 600, self.SCREEN))
+        self.assertEqual((1360, 200), fit_on_one_screen(1500, 200, 560, 600, self.SCREEN))
 
     def test_one_above_the_top_is_pushed_down(self):
-        self.assertEqual((300, 0),
-                         fit_on_one_screen(300, -120, 560, 600, self.SCREEN))
+        self.assertEqual((300, 0), fit_on_one_screen(300, -120, 560, 600, self.SCREEN))
 
     def test_a_card_wider_than_the_screen_sits_at_its_left_edge(self):
         """It cannot fit, so it is pinned rather than centred: a card half off
         the left edge hides its own checkboxes, which are on that side."""
-        self.assertEqual((0, 0),
-                         fit_on_one_screen(400, 300, 3000, 2000, self.SCREEN))
+        self.assertEqual((0, 0), fit_on_one_screen(400, 300, 3000, 2000, self.SCREEN))
 
     def test_an_unknown_screen_changes_nothing(self):
-        self.assertEqual((400, 300),
-                         fit_on_one_screen(400, 300, 560, 600, None))
+        self.assertEqual((400, 300), fit_on_one_screen(400, 300, 560, 600, None))
 
     def test_the_host_window_is_tighter_than_the_screen(self):
         """The snapped half and half bug from 2026-07-25: the screen has room,
         the window does not, and the card must stay in the window."""
         host = (960, 0, 1920, 1040)
-        self.assertEqual((960, 100),
-                         fit_within_window_and_screen(900, 100, 560, 600,
-                                                      self.SCREEN, host))
+        self.assertEqual(
+            (960, 100), fit_within_window_and_screen(900, 100, 560, 600, self.SCREEN, host)
+        )
 
     def test_without_a_host_window_it_is_the_screen_clamp(self):
         self.assertEqual(
             fit_on_one_screen(1500, 200, 560, 600, self.SCREEN),
-            fit_within_window_and_screen(1500, 200, 560, 600, self.SCREEN, None))
+            fit_within_window_and_screen(1500, 200, 560, 600, self.SCREEN, None),
+        )
 
     def test_a_window_narrower_than_the_card_pins_to_its_left(self):
         host = (700, 200, 1000, 400)
-        self.assertEqual((700, 200),
-                         fit_within_window_and_screen(800, 250, 560, 600,
-                                                      self.SCREEN, host))
+        self.assertEqual(
+            (700, 200), fit_within_window_and_screen(800, 250, 560, 600, self.SCREEN, host)
+        )
 
 
 class WhichCornerTheBadgeNestsAt(unittest.TestCase):
-
     def test_room_to_the_right_grows_right(self):
         """The default, and the fix for the card covering the text being read:
         the box's content sits to the badge's left."""

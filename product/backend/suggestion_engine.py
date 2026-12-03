@@ -34,7 +34,7 @@ import language as _language
 if sys.platform == "darwin":
     try:
         import macspell as speller
-    except ImportError:          # a Mac without pyobjc, or before it exists
+    except ImportError:  # a Mac without pyobjc, or before it exists
         speller = None
 elif sys.platform.startswith("linux"):
     # Deliberately none. Linux spelling is hunspell through enchant when it
@@ -122,8 +122,7 @@ VERBOSE_REPLACEMENTS_ES = [
     (re.compile(r"\ben el momento actual\b", re.IGNORECASE), "ahora"),
     (re.compile(r"\ben un futuro (?:cercano|próximo)\b", re.IGNORECASE), "pronto"),
     (re.compile(r"\bde (?:forma|manera) regular\b", re.IGNORECASE), "regularmente"),
-    (re.compile(r"\bes importante (?:tener en cuenta|señalar|destacar) que\b",
-                re.IGNORECASE), ""),
+    (re.compile(r"\bes importante (?:tener en cuenta|señalar|destacar) que\b", re.IGNORECASE), ""),
     (re.compile(r"\bcabe (?:señalar|destacar|mencionar) que\b", re.IGNORECASE), ""),
 ]
 
@@ -172,7 +171,8 @@ _FILENAME_RE = re.compile(
     r"png|jpe?g|gif|webp|ico|bmp|mp3|mp4|wav|mov|avi|"
     r"zip|tar|gz|7z|rar|"
     r"cpp|hpp|cs|java|kt|rs|go|rb|php|swift|sql|lua|c|h)\b",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 
 # Bare domains without a scheme (audit 2026-07-25, CONFIRMED live: the
 # missing-space rule split "google.com" into "google. com" at tier 1). A
@@ -181,7 +181,9 @@ _FILENAME_RE = re.compile(
 _DOMAIN_RE = re.compile(
     r"\b[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|edu|gov|mil|int|io|ai|co|dev|"
     r"app|me|us|uk|ca|de|fr|au|jp|in|br|info|biz|tv|xyz|cloud|site|online)"
-    r"(?:/\S*)?\b", re.IGNORECASE)
+    r"(?:/\S*)?\b",
+    re.IGNORECASE,
+)
 # Dotted acronyms ("F.B.I.", "a.k.a.", "Ph.D" beyond the fixed _ABBREV_RE
 # list): two or more single-letter-dot groups. Same audit, same tier-1
 # splitting failure ("the F. B. I. report").
@@ -196,8 +198,7 @@ _DOTTED_ACRONYM_RE = re.compile(r"\b(?:[A-Za-z]\.){2,}(?:[A-Za-z]\b)?")
 # space-before-punct rule's span is just the whitespace before ":" and
 # wouldn't otherwise overlap the protected emoticon ("good :D" was still
 # losing its space even with ":D" itself protected).
-_EMOTICON_RE = re.compile(
-    r"(?:^|\s)[:;=8xX][-~']?[)(\[\]DPpOo3*/\\|]+")
+_EMOTICON_RE = re.compile(r"(?:^|\s)[:;=8xX][-~']?[)(\[\]DPpOo3*/\\|]+")
 
 # Code identifiers OUTSIDE backtick fences (audit battery 2026-07-25,
 # CONFIRMED live: pasting a bare snippet -- the normal way people paste code
@@ -209,10 +210,20 @@ _IDENTIFIER_RE = re.compile(r"\b\w+_\w+\b|\b[a-z]+[A-Z]\w*\b")
 _INDENTED_CODE_RE = re.compile(r"(?m)^(?: {4,}|\t).*$")
 
 _PROTECTION_PATTERNS = (
-    _CODE_FENCE_RE, _INLINE_CODE_RE, _URL_RE, _NUMBER_RE,
-    _COMMAND_RE, _NAME_RE, _FORMATTING_RE, _ABBREV_RE, _FILENAME_RE,
-    _DOMAIN_RE, _DOTTED_ACRONYM_RE, _EMOTICON_RE,
-    _IDENTIFIER_RE, _INDENTED_CODE_RE,
+    _CODE_FENCE_RE,
+    _INLINE_CODE_RE,
+    _URL_RE,
+    _NUMBER_RE,
+    _COMMAND_RE,
+    _NAME_RE,
+    _FORMATTING_RE,
+    _ABBREV_RE,
+    _FILENAME_RE,
+    _DOMAIN_RE,
+    _DOTTED_ACRONYM_RE,
+    _EMOTICON_RE,
+    _IDENTIFIER_RE,
+    _INDENTED_CODE_RE,
 )
 
 # Real bug found 2026-07-25 (testing punctuation edge cases): the terminal-
@@ -229,11 +240,18 @@ _PROTECTION_PATTERNS = (
 # in an ordinary word) worked fine. This narrower set is used ONLY for that
 # one decision; the general `protected` list elsewhere is unchanged.
 _TERMINAL_PUNCT_UNSAFE_PATTERNS = (
-    _CODE_FENCE_RE, _INLINE_CODE_RE, _URL_RE,
-    _COMMAND_RE, _FORMATTING_RE, _ABBREV_RE, _FILENAME_RE,
+    _CODE_FENCE_RE,
+    _INLINE_CODE_RE,
+    _URL_RE,
+    _COMMAND_RE,
+    _FORMATTING_RE,
+    _ABBREV_RE,
+    _FILENAME_RE,
     # Same dot-ambiguity as URLs/filenames: appending "." right after
     # "google.com" or "F.B.I." is genuinely unclear (2026-07-25).
-    _DOMAIN_RE, _DOTTED_ACRONYM_RE, _EMOTICON_RE,
+    _DOMAIN_RE,
+    _DOTTED_ACRONYM_RE,
+    _EMOTICON_RE,
 )
 
 
@@ -299,8 +317,12 @@ def _find_filler_suggestions(text, protected, lang="en"):
             if _overlaps_any(start, end, protected):
                 continue
             s = _make_suggestion(
-                "filler", "Drop the pleasantries", start, end,
-                text[start:end], "",
+                "filler",
+                "Drop the pleasantries",
+                start,
+                end,
+                text[start:end],
+                "",
             )
             if s:
                 out.append(s)
@@ -356,7 +378,9 @@ _SPOKEN_FILLER_RE = re.compile(
     # corrupted into "outdated what" (the two deletions ate everything
     # except the one word sitting between them).
     r"\b(?:um+|uhm|uh[\s-]+huh|uh+|erm+|hmm+|you know what i mean|"
-    r"you know|i mean)\b", re.IGNORECASE)
+    r"you know|i mean)\b",
+    re.IGNORECASE,
+)
 
 # Spanish dictation filler. Left out on purpose: "este" is also "this", and
 # its hesitation form "este..." makes the capitalization rule read the
@@ -419,11 +443,17 @@ def _find_spoken_filler_suggestions(text, protected, lang="en"):
                 del_end = end + 1
             elif start > 0 and text[start - 1] == " ":
                 del_start = start - 1
-        if _overlaps_any(del_start, del_end, protected) or _overlaps_any(del_start, del_end, claimed):
+        if _overlaps_any(del_start, del_end, protected) or _overlaps_any(
+            del_start, del_end, claimed
+        ):
             continue
         s = _make_suggestion(
-            "filler", "Drop the verbal filler", del_start, del_end,
-            text[del_start:del_end], "",
+            "filler",
+            "Drop the verbal filler",
+            del_start,
+            del_end,
+            text[del_start:del_end],
+            "",
         )
         if s:
             out.append(s)
@@ -452,8 +482,12 @@ def _find_verbose_suggestions(text, protected, lang="en"):
                 # its first letter and apply_suggestions folds it in.)
                 fixed = fixed[0].upper() + fixed[1:]
             s = _make_suggestion(
-                "verbose", "Simplify a wordy phrase", start, end,
-                text[start:end], fixed,
+                "verbose",
+                "Simplify a wordy phrase",
+                start,
+                end,
+                text[start:end],
+                fixed,
             )
             if s:
                 out.append(s)
@@ -509,8 +543,12 @@ def _find_redundant_sentence_suggestions(text, protected):
 
         if is_dupe:
             s = _make_suggestion(
-                "redundant", "Remove a repeated instruction", start, end,
-                text[start:end], "",
+                "redundant",
+                "Remove a repeated instruction",
+                start,
+                end,
+                text[start:end],
+                "",
             )
             if s:
                 out.append(s)
@@ -530,6 +568,7 @@ def _find_redundant_sentence_suggestions(text, protected):
 # What's real and safe to do with plain rules: a small set of genuinely
 # unambiguous, high-confidence patterns, not comprehensive, but honest
 # about that limit rather than pretending to be a full grammar checker.
+
 
 def _make_grammar_suggestion(kind, label, start, end, original, replacement):
     # Unlike the token-reduction rules above, a grammar fix's value is
@@ -567,9 +606,16 @@ def _find_repeated_word_suggestions(text, protected):
         start, end = m.start(), m.end()
         if _overlaps_any(start, end, protected):
             continue
-        out.append(_make_grammar_suggestion(
-            "grammar", "Remove a repeated word", start, end, text[start:end], m.group(1),
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Remove a repeated word",
+                start,
+                end,
+                text[start:end],
+                m.group(1),
+            )
+        )
     return out
 
 
@@ -583,9 +629,16 @@ def _find_missing_space_suggestions(text, protected):
         if _overlaps_any(start, end, protected):
             continue
         matched = m.group()
-        out.append(_make_grammar_suggestion(
-            "grammar", "Add a missing space", start, end, matched, f"{matched[0]} {matched[1]}",
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Add a missing space",
+                start,
+                end,
+                matched,
+                f"{matched[0]} {matched[1]}",
+            )
+        )
     return out
 
 
@@ -595,22 +648,73 @@ def _find_missing_space_suggestions(text, protected):
 # Anything not on these lists falls back to the plain letter check, correct
 # for the large majority of English words.
 _A_AN_VOWEL_SOUND_EXCEPTIONS = {
-    "one", "once", "unicorn", "unicycle", "unique", "unit", "united",
-    "university", "usual", "useful", "user", "uniform", "unanimous",
-    "european", "eucalyptus", "ewe", "utopia", "utopian",
+    "one",
+    "once",
+    "unicorn",
+    "unicycle",
+    "unique",
+    "unit",
+    "united",
+    "university",
+    "usual",
+    "useful",
+    "user",
+    "uniform",
+    "unanimous",
+    "european",
+    "eucalyptus",
+    "ewe",
+    "utopia",
+    "utopian",
     # Initialisms spoken letter-by-letter whose first letter NAME starts
     # with a consonant sound ("you-...") -- audit 2026-07-25, CONFIRMED
     # live: "give me a url" was "fixed" to "an url". Core-audience words.
-    "url", "urls", "usb", "ui", "ux", "uri", "uris", "utf", "uuid", "uuids",
+    "url",
+    "urls",
+    "usb",
+    "ui",
+    "ux",
+    "uri",
+    "uris",
+    "utf",
+    "uuid",
+    "uuids",
 }
 _A_AN_CONSONANT_SOUND_EXCEPTIONS = {
-    "hour", "hourly", "honest", "honestly", "honor", "honorable", "honorary", "heir", "heiress",
+    "hour",
+    "hourly",
+    "honest",
+    "honestly",
+    "honor",
+    "honorable",
+    "honorary",
+    "heir",
+    "heiress",
     # Initialisms whose first letter NAME starts with a vowel sound
     # ("ex-", "aitch-", "en-", "em-", "ess-"): "an xml file" was being
     # "fixed" to "a xml file" (audit 2026-07-25, CONFIRMED live).
-    "xml", "html", "http", "https", "sms", "ssl", "ssh", "ssd", "svg",
-    "nda", "llm", "llms", "sdk", "sdks", "mri", "fbi", "faq", "faqs",
-    "npm", "mvp", "xl", "lp",
+    "xml",
+    "html",
+    "http",
+    "https",
+    "sms",
+    "ssl",
+    "ssh",
+    "ssd",
+    "svg",
+    "nda",
+    "llm",
+    "llms",
+    "sdk",
+    "sdks",
+    "mri",
+    "fbi",
+    "faq",
+    "faqs",
+    "npm",
+    "mvp",
+    "xl",
+    "lp",
 }
 # Words where BOTH readings are standard ("a SQL query" via "sequel" vs "an
 # SQL query" via "ess-cue-ell"): flagging either direction is a false
@@ -645,10 +749,17 @@ def _find_a_an_suggestions(text, protected):
         # Preserve the ORIGINAL separator (audit 2026-07-25, CONFIRMED live):
         # \s+ crosses newlines, and a hardcoded " " joined "a\napple" onto
         # one line as a side effect of an article fix.
-        sep = text[m.end(1):m.start(2)]
-        out.append(_make_grammar_suggestion(
-            "grammar", "Fix a/an", start, end, text[start:end], f"{new_article}{sep}{word}",
-        ))
+        sep = text[m.end(1) : m.start(2)]
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Fix a/an",
+                start,
+                end,
+                text[start:end],
+                f"{new_article}{sep}{word}",
+            )
+        )
     return out
 
 
@@ -661,12 +772,32 @@ def _find_a_an_suggestions(text, protected):
 # by how plausibly each is a keyboard typo of what was actually typed picks
 # the one the user most likely intended, instead of blindly taking [0].
 _QWERTY_NEIGHBORS = {
-    "q": "was", "w": "qeasd", "e": "wrsdf", "r": "etdfg", "t": "ryfgh",
-    "y": "tughj", "u": "yihjk", "i": "uojkl", "o": "ipkl", "p": "ol",
-    "a": "qwszx", "s": "qweadzxc", "d": "wersfxcv", "f": "ertdgcvb",
-    "g": "rtyfhvbn", "h": "tyugjbnm", "j": "yuihknm", "k": "uiojlm",
-    "l": "iopk", "z": "asx", "x": "asdzc", "c": "sdfxv", "v": "dfgcb",
-    "b": "fghvn", "n": "ghjbm", "m": "hjkn",
+    "q": "was",
+    "w": "qeasd",
+    "e": "wrsdf",
+    "r": "etdfg",
+    "t": "ryfgh",
+    "y": "tughj",
+    "u": "yihjk",
+    "i": "uojkl",
+    "o": "ipkl",
+    "p": "ol",
+    "a": "qwszx",
+    "s": "qweadzxc",
+    "d": "wersfxcv",
+    "f": "ertdgcvb",
+    "g": "rtyfhvbn",
+    "h": "tyugjbnm",
+    "j": "yuihknm",
+    "k": "uiojlm",
+    "l": "iopk",
+    "z": "asx",
+    "x": "asdzc",
+    "c": "sdfxv",
+    "v": "dfgcb",
+    "b": "fghvn",
+    "n": "ghjbm",
+    "m": "hjkn",
 }
 
 
@@ -695,8 +826,13 @@ def _typo_distance(typed, candidate):
             else:
                 cost = 2
             cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-            if (prev2 is not None and i > 1 and j > 1
-                    and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]):
+            if (
+                prev2 is not None
+                and i > 1
+                and j > 1
+                and a[i - 1] == b[j - 2]
+                and a[i - 2] == b[j - 1]
+            ):
                 cur[j] = min(cur[j], prev2[j - 2] + 1)  # transposition
         prev2, prev = prev, cur
     return prev[lb]
@@ -712,23 +848,153 @@ def _typo_distance(typed, candidate):
 # to separate common-vs-exotic at a tie, and a big list would start deciding
 # ties it has no business deciding.
 _COMMON_WORDS = {
-    "the", "be", "to", "of", "and", "a", "in", "that", "have", "it",
-    "for", "not", "on", "with", "he", "as", "you", "do", "at", "this",
-    "but", "his", "by", "from", "they", "we", "say", "her", "she", "or",
-    "an", "will", "my", "one", "all", "would", "there", "their", "what",
-    "so", "up", "out", "if", "about", "who", "get", "which", "go", "me",
-    "when", "make", "can", "like", "time", "no", "just", "him", "know",
-    "take", "people", "into", "year", "your", "good", "some", "could",
-    "them", "see", "other", "than", "then", "now", "look", "only", "come",
-    "its", "over", "think", "also", "back", "after", "use", "two", "how",
-    "our", "work", "first", "well", "way", "even", "new", "want", "because",
-    "any", "these", "give", "day", "most", "us", "should", "need", "much",
-    "right", "where", "too", "very", "still", "being", "here", "why",
-    "does", "doing", "done", "made", "many", "more", "before", "through",
-    "same", "under", "while", "again", "each", "please", "help", "write",
-    "read", "find", "keep", "let", "long", "great", "little", "own",
-    "since", "both", "between", "never", "another", "around", "however",
-    "without", "something", "nothing", "everything", "always", "every",
+    "the",
+    "be",
+    "to",
+    "of",
+    "and",
+    "a",
+    "in",
+    "that",
+    "have",
+    "it",
+    "for",
+    "not",
+    "on",
+    "with",
+    "he",
+    "as",
+    "you",
+    "do",
+    "at",
+    "this",
+    "but",
+    "his",
+    "by",
+    "from",
+    "they",
+    "we",
+    "say",
+    "her",
+    "she",
+    "or",
+    "an",
+    "will",
+    "my",
+    "one",
+    "all",
+    "would",
+    "there",
+    "their",
+    "what",
+    "so",
+    "up",
+    "out",
+    "if",
+    "about",
+    "who",
+    "get",
+    "which",
+    "go",
+    "me",
+    "when",
+    "make",
+    "can",
+    "like",
+    "time",
+    "no",
+    "just",
+    "him",
+    "know",
+    "take",
+    "people",
+    "into",
+    "year",
+    "your",
+    "good",
+    "some",
+    "could",
+    "them",
+    "see",
+    "other",
+    "than",
+    "then",
+    "now",
+    "look",
+    "only",
+    "come",
+    "its",
+    "over",
+    "think",
+    "also",
+    "back",
+    "after",
+    "use",
+    "two",
+    "how",
+    "our",
+    "work",
+    "first",
+    "well",
+    "way",
+    "even",
+    "new",
+    "want",
+    "because",
+    "any",
+    "these",
+    "give",
+    "day",
+    "most",
+    "us",
+    "should",
+    "need",
+    "much",
+    "right",
+    "where",
+    "too",
+    "very",
+    "still",
+    "being",
+    "here",
+    "why",
+    "does",
+    "doing",
+    "done",
+    "made",
+    "many",
+    "more",
+    "before",
+    "through",
+    "same",
+    "under",
+    "while",
+    "again",
+    "each",
+    "please",
+    "help",
+    "write",
+    "read",
+    "find",
+    "keep",
+    "let",
+    "long",
+    "great",
+    "little",
+    "own",
+    "since",
+    "both",
+    "between",
+    "never",
+    "another",
+    "around",
+    "however",
+    "without",
+    "something",
+    "nothing",
+    "everything",
+    "always",
+    "every",
     # Real bug 2026-07-25 (Antonio): "Helloe" (meant "Hello") was corrected to
     # "Helloed" instead. Windows' own checker offers ['Helloed', 'Helloes',
     # 'Hello'] for "Helloe"; _typo_distance ties all three at 1 (Hello is a
@@ -778,18 +1044,83 @@ def _best_typo_candidate(typed, candidates):
 # so typo-dense English can never accidentally register two hits.
 _FOREIGN_FUNCTION_WORDS = {
     # Spanish
-    "el", "los", "las", "una", "uno", "unos", "unas", "que", "por", "para",
-    "pero", "como", "esta", "este", "esto", "del", "usted", "gracias",
+    "el",
+    "los",
+    "las",
+    "una",
+    "uno",
+    "unos",
+    "unas",
+    "que",
+    "por",
+    "para",
+    "pero",
+    "como",
+    "esta",
+    "este",
+    "esto",
+    "del",
+    "usted",
+    "gracias",
     # French
-    "le", "les", "une", "je", "tu", "il", "elle", "nous", "vous", "avec",
-    "pour", "dans", "cette", "qui", "pas", "est", "et", "au", "aux",
+    "le",
+    "les",
+    "une",
+    "je",
+    "tu",
+    "il",
+    "elle",
+    "nous",
+    "vous",
+    "avec",
+    "pour",
+    "dans",
+    "cette",
+    "qui",
+    "pas",
+    "est",
+    "et",
+    "au",
+    "aux",
     # German
-    "der", "das", "und", "ist", "nicht", "ich", "du", "wir", "ein", "eine",
-    "mit", "für", "auf", "zu", "den", "dem", "sie", "bitte", "kannst",
+    "der",
+    "das",
+    "und",
+    "ist",
+    "nicht",
+    "ich",
+    "du",
+    "wir",
+    "ein",
+    "eine",
+    "mit",
+    "für",
+    "auf",
+    "zu",
+    "den",
+    "dem",
+    "sie",
+    "bitte",
+    "kannst",
     # Italian
-    "di", "gli", "non", "sono", "che", "nel", "della", "grazie",
+    "di",
+    "gli",
+    "non",
+    "sono",
+    "che",
+    "nel",
+    "della",
+    "grazie",
     # Portuguese
-    "um", "uma", "não", "em", "com", "você", "por", "para", "obrigado",
+    "um",
+    "uma",
+    "não",
+    "em",
+    "com",
+    "você",
+    "por",
+    "para",
+    "obrigado",
 }
 
 
@@ -800,35 +1131,85 @@ _FOREIGN_FUNCTION_WORDS = {
 # curated table makes these deterministic and correct. Keys are lowercase; the
 # original word's leading case is reapplied when the fix is emitted.
 _SPELLING_OVERRIDES = {
-    "alot": "a lot", "seperate": "separate", "definately": "definitely",
-    "recieve": "receive", "recieved": "received", "untill": "until",
-    "occured": "occurred", "wich": "which", "dosent": "doesn't",
-    "probly": "probably", "rong": "wrong", "supose": "suppose",
-    "loosing": "losing", "truely": "truly", "arguement": "argument",
-    "neccessary": "necessary", "necessary": None, "embarass": "embarrass",
-    "concious": "conscious", "priviledge": "privilege",
-    "independant": "independent", "teh": "the", "adn": "and", "thier": "their",
-    "becuase": "because", "cant": "can't", "wont": "won't", "dont": "don't",
+    "alot": "a lot",
+    "seperate": "separate",
+    "definately": "definitely",
+    "recieve": "receive",
+    "recieved": "received",
+    "untill": "until",
+    "occured": "occurred",
+    "wich": "which",
+    "dosent": "doesn't",
+    "probly": "probably",
+    "rong": "wrong",
+    "supose": "suppose",
+    "loosing": "losing",
+    "truely": "truly",
+    "arguement": "argument",
+    "neccessary": "necessary",
+    "necessary": None,
+    "embarass": "embarrass",
+    "concious": "conscious",
+    "priviledge": "privilege",
+    "independant": "independent",
+    "teh": "the",
+    "adn": "and",
+    "thier": "their",
+    "becuase": "because",
+    "cant": "can't",
+    "wont": "won't",
+    "dont": "don't",
     # "id" is deliberately NOT here (audit 2026-07-25, CONFIRMED live): the
     # contraction rule already excludes it as ambiguous, but this table ran
     # with no ambiguity guard and rewrote "check the user id" to "user I'd"
     # at tier 1. Same class as its/lets/then: too ambiguous to auto-fix.
-    "im": "I'm", "ive": "I've", "youre": "you're",
-    "freind": "friend", "beleive": "believe", "goverment": "government",
-    "tommorow": "tomorrow", "tomorow": "tomorrow", "wierd": "weird",
-    "accross": "across", "agian": "again", "alwasy": "always",
-    "calender": "calendar", "cemetary": "cemetery", "changable": "changeable",
-    "collegue": "colleague", "comming": "coming", "commited": "committed",
-    "completly": "completely", "concious": "conscious", "existance": "existence",
-    "familar": "familiar", "finaly": "finally", "gaurd": "guard",
-    "grammer": "grammar", "happend": "happened", "immediatly": "immediately",
-    "occassion": "occasion", "peice": "piece", "persistant": "persistent",
-    "posession": "possession", "prefered": "preferred", "recomend": "recommend",
-    "refered": "referred", "relevent": "relevant", "religous": "religious",
-    "remeber": "remember", "succesful": "successful", "successfull": "successful",
-    "suprise": "surprise", "thourough": "thorough", "tounge": "tongue",
-    "unfortunatly": "unfortunately", "usualy": "usually", "wan't": "want",
-    "whcih": "which", "yeild": "yield",
+    "im": "I'm",
+    "ive": "I've",
+    "youre": "you're",
+    "freind": "friend",
+    "beleive": "believe",
+    "goverment": "government",
+    "tommorow": "tomorrow",
+    "tomorow": "tomorrow",
+    "wierd": "weird",
+    "accross": "across",
+    "agian": "again",
+    "alwasy": "always",
+    "calender": "calendar",
+    "cemetary": "cemetery",
+    "changable": "changeable",
+    "collegue": "colleague",
+    "comming": "coming",
+    "commited": "committed",
+    "completly": "completely",
+    "concious": "conscious",  # noqa: F601, same value as above, harmless
+    "existance": "existence",
+    "familar": "familiar",
+    "finaly": "finally",
+    "gaurd": "guard",
+    "grammer": "grammar",
+    "happend": "happened",
+    "immediatly": "immediately",
+    "occassion": "occasion",
+    "peice": "piece",
+    "persistant": "persistent",
+    "posession": "possession",
+    "prefered": "preferred",
+    "recomend": "recommend",
+    "refered": "referred",
+    "relevent": "relevant",
+    "religous": "religious",
+    "remeber": "remember",
+    "succesful": "successful",
+    "successfull": "successful",
+    "suprise": "surprise",
+    "thourough": "thorough",
+    "tounge": "tongue",
+    "unfortunatly": "unfortunately",
+    "usualy": "usually",
+    "wan't": "want",
+    "whcih": "which",
+    "yeild": "yield",
     # Internet-speak Windows' own dictionary silently accepts as correct
     # (real bug 2026-07-24, Antonio): "wat" (meaning "what") is a real word
     # to winspell (a name/dialect form), so it's never flagged and this
@@ -870,36 +1251,125 @@ _KNOWN_CORRECT_WORDS = {
     # a/an probe "write an sql query" ALSO got a tier-1 "sql" -> "sol"). This
     # product's core audience types these constantly. Lowercase forms; the
     # check is case-insensitive.
-    "sql", "json", "yaml", "regex", "config", "async", "auth", "npm",
-    "repo", "repos", "backend", "frontend", "middleware", "webhook",
-    "webhooks", "endpoint", "endpoints", "localhost", "stdout", "stderr",
-    "stdin", "kwargs", "args", "bool", "enum", "init",
+    "sql",
+    "json",
+    "yaml",
+    "regex",
+    "config",
+    "async",
+    "auth",
+    "npm",
+    "repo",
+    "repos",
+    "backend",
+    "frontend",
+    "middleware",
+    "webhook",
+    "webhooks",
+    "endpoint",
+    "endpoints",
+    "localhost",
+    "stdout",
+    "stderr",
+    "stdin",
+    "kwargs",
+    "args",
+    "bool",
+    "enum",
+    "init",
     # Second, much larger sweep (2026-07-27, dictation audit): tested every
     # common dev/product/business acronym and tool name against the live
     # spell checker, each entry below is a CONFIRMED mangle, not a guess --
     # "api" -> "apio", "postgres" -> "postures", "mongodb" -> "monody",
     # "vp" -> "vape", "llm" -> "llama", "gpt" -> "got", among many others.
     # Database/API/backend:
-    "postgres", "postgresql", "mongodb", "mongo", "graphql", "oauth",
-    "oauth2", "jwt", "jwts", "cors", "uuid", "uuids", "api", "apis",
-    "grpc", "orm", "nosql", "sdk", "sdks", "crud",
+    "postgres",
+    "postgresql",
+    "mongodb",
+    "mongo",
+    "graphql",
+    "oauth",
+    "oauth2",
+    "jwt",
+    "jwts",
+    "cors",
+    "uuid",
+    "uuids",
+    "api",
+    "apis",
+    "grpc",
+    "orm",
+    "nosql",
+    "sdk",
+    "sdks",
+    "crud",
     # Frontend/tooling:
-    "ux", "ui", "vite", "eslint", "pnpm", "fastapi", "websocket",
-    "websockets", "ssr", "csr", "vscode", "swiftui", "kotlin", "rustlang",
+    "ux",
+    "ui",
+    "vite",
+    "eslint",
+    "pnpm",
+    "fastapi",
+    "websocket",
+    "websockets",
+    "ssr",
+    "csr",
+    "vscode",
+    "swiftui",
+    "kotlin",
+    "rustlang",
     # Infra/networking:
-    "gpu", "gpus", "ssh", "ssl", "tls", "dns", "vpn", "tcp", "udp", "zsh",
-    "devops", "saas", "paas", "iaas",
+    "gpu",
+    "gpus",
+    "ssh",
+    "ssl",
+    "tls",
+    "dns",
+    "vpn",
+    "tcp",
+    "udp",
+    "zsh",
+    "devops",
+    "saas",
+    "paas",
+    "iaas",
     # Companies/products/platforms (proper nouns winspell doesn't know and
     # edit-distance mangles into an unrelated real word):
-    "circleci", "vercel", "netlify", "aws", "gcp", "supabase", "symfony",
-    "shopify", "figma",
+    "circleci",
+    "vercel",
+    "netlify",
+    "aws",
+    "gcp",
+    "supabase",
+    "symfony",
+    "shopify",
+    "figma",
     # Business/product acronyms (this app's stated goal is dictating real
     # work prompts, not just code -- these are exactly as core-audience as
     # the technical ones above):
-    "mvp", "poc", "kpi", "kpis", "seo", "cta", "cpc", "cpa", "nda", "rfp",
-    "cto", "cfo", "vp",
+    "mvp",
+    "poc",
+    "kpi",
+    "kpis",
+    "seo",
+    "cta",
+    "cpc",
+    "cpa",
+    "nda",
+    "rfp",
+    "cto",
+    "cfo",
+    "vp",
     # AI/ML (this app's own domain):
-    "llm", "llms", "gpt", "genai", "nlp", "ocr", "svg", "png", "tsv",
+    "llm",
+    "llms",
+    "gpt",
+    "genai",
+    "nlp",
+    "ocr",
+    "svg",
+    "png",
+    "tsv",
 }
 
 # Fast-typing slip (real bug 2026-07-24, Antonio): dropping the space before
@@ -913,9 +1383,27 @@ _KNOWN_CORRECT_WORDS = {
 # flagged non-word like "hii" or "toi" isn't in the set either, so it falls
 # through to the normal typo-distance guess as before.
 _I_MERGE_PRECEDERS = {
-    "after", "before", "until", "since", "when", "if", "once", "though",
-    "although", "because", "while", "unless", "whether", "that", "so",
-    "and", "but", "or", "as", "than", "then",
+    "after",
+    "before",
+    "until",
+    "since",
+    "when",
+    "if",
+    "once",
+    "though",
+    "although",
+    "because",
+    "while",
+    "unless",
+    "whether",
+    "that",
+    "so",
+    "and",
+    "but",
+    "or",
+    "as",
+    "than",
+    "then",
 }
 
 
@@ -993,10 +1481,16 @@ def _find_spelling_suggestions(text, protected):
         start, end = m.start(), m.end()
         if _overlaps_any(start, end, protected):
             continue
-        out.append(_make_grammar_suggestion(
-            "spelling", "Fix spelling", start, end, word,
-            _apply_case(word[:1].isupper(), override),
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "spelling",
+                "Fix spelling",
+                start,
+                end,
+                word,
+                _apply_case(word[:1].isupper(), override),
+            )
+        )
         claimed.append((start, end))
 
     for start, length, word, suggestions in flagged:
@@ -1012,9 +1506,16 @@ def _find_spelling_suggestions(text, protected):
         best = merge_fix if merge_fix is not None else _best_typo_candidate(word, suggestions)
         if not best:
             continue
-        out.append(_make_grammar_suggestion(
-            "spelling", "Fix spelling", start, end, word, best,
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "spelling",
+                "Fix spelling",
+                start,
+                end,
+                word,
+                best,
+            )
+        )
     return out
 
 
@@ -1066,8 +1567,7 @@ def _find_orphan_letter_join_suggestions(text, protected):
         return []
     out = []
     consumed = []
-    tokens = [(m.group(0), m.start(), m.end())
-              for m in _WORD_TOKEN_RE.finditer(text)]
+    tokens = [(m.group(0), m.start(), m.end()) for m in _WORD_TOKEN_RE.finditer(text)]
     for (first, s1, e1), (second, s2, e2) in zip(tokens, tokens[1:]):
         if text[e1:s2] != " ":
             continue
@@ -1091,10 +1591,16 @@ def _find_orphan_letter_join_suggestions(text, protected):
         elif speller.is_correct(first):
             continue
         if speller.is_correct(joined):
-            out.append(_make_grammar_suggestion(
-                "spelling", "Fix spacing", start, end,
-                text[start:end], joined,
-            ))
+            out.append(
+                _make_grammar_suggestion(
+                    "spelling",
+                    "Fix spacing",
+                    start,
+                    end,
+                    text[start:end],
+                    joined,
+                )
+            )
             consumed.append((start, end))
     return out
 
@@ -1159,8 +1665,11 @@ def _find_misplaced_space_suggestions(text, protected):
             continue
         here = len(first)
         candidates = sorted(
-            (i for i in range(1, len(joined)) if i != here
-             and abs(i - here) <= _SPLIT_SEARCH_RADIUS),
+            (
+                i
+                for i in range(1, len(joined))
+                if i != here and abs(i - here) <= _SPLIT_SEARCH_RADIUS
+            ),
             # distance first, then prefer moving the space right (i > here)
             key=lambda i: (abs(i - here), 0 if i > here else 1),
         )
@@ -1169,10 +1678,16 @@ def _find_misplaced_space_suggestions(text, protected):
             if not (_plausible_half(left) and _plausible_half(right)):
                 continue
             if speller.is_correct(left) and speller.is_correct(right):
-                out.append(_make_grammar_suggestion(
-                    "spelling", "Fix spacing", start, end,
-                    text[start:end], f"{left} {right}",
-                ))
+                out.append(
+                    _make_grammar_suggestion(
+                        "spelling",
+                        "Fix spacing",
+                        start,
+                        end,
+                        text[start:end],
+                        f"{left} {right}",
+                    )
+                )
                 consumed.append((start, end))
                 break
     return out
@@ -1198,10 +1713,42 @@ def _find_misplaced_space_suggestions(text, protected):
 # "see e.g. the docs" from capitalizing "the", and "Mr. Smith" from being
 # read as two sentences.
 _ABBREVIATIONS = {
-    "e.g", "i.e", "etc", "vs", "mr", "mrs", "ms", "dr", "prof", "sr", "jr",
-    "st", "inc", "ltd", "co", "corp", "dept", "est", "fig", "no", "vol",
-    "approx", "min", "max", "a.m", "p.m", "u.s", "u.k", "ph.d", "jan", "feb",
-    "aug", "sept", "oct", "nov", "dec",
+    "e.g",
+    "i.e",
+    "etc",
+    "vs",
+    "mr",
+    "mrs",
+    "ms",
+    "dr",
+    "prof",
+    "sr",
+    "jr",
+    "st",
+    "inc",
+    "ltd",
+    "co",
+    "corp",
+    "dept",
+    "est",
+    "fig",
+    "no",
+    "vol",
+    "approx",
+    "min",
+    "max",
+    "a.m",
+    "p.m",
+    "u.s",
+    "u.k",
+    "ph.d",
+    "jan",
+    "feb",
+    "aug",
+    "sept",
+    "oct",
+    "nov",
+    "dec",
 }
 
 
@@ -1211,7 +1758,7 @@ def _preceded_by_abbreviation(text, period_pos):
     i = period_pos - 1
     while i >= 0 and (text[i].isalpha() or text[i] == "."):
         i -= 1
-    word = text[i + 1:period_pos].lower()
+    word = text[i + 1 : period_pos].lower()
     if not word:
         return False
     if len(word) == 1 and word.isalpha():
@@ -1253,8 +1800,12 @@ def _capitalize_after_deletion(text, start, end, protected):
         return None
     ch = text[pos]
     return _make_grammar_suggestion(
-        "grammar", "Capitalize the start of a sentence", pos, pos + 1,
-        ch, ch.upper(),
+        "grammar",
+        "Capitalize the start of a sentence",
+        pos,
+        pos + 1,
+        ch,
+        ch.upper(),
     )
 
 
@@ -1267,20 +1818,53 @@ def _capitalize_after_deletion(text, start, end, protected):
 # comma would be wrong. Comma placement anywhere else (compound clauses, lists)
 # needs real parsing and rides on the AI pass, not a blunt rule.
 _INTRO_TRANSITIONS = [
-    "on the other hand", "as a result", "for example", "for instance",
-    "in addition", "in conclusion", "in summary", "in contrast", "in general",
-    "in fact", "in short", "by the way", "of course", "that said", "even so",
-    "however", "therefore", "moreover", "furthermore", "meanwhile",
-    "nevertheless", "nonetheless", "consequently", "additionally", "otherwise",
-    "similarly", "likewise", "unfortunately",
-    "fortunately", "honestly", "basically", "essentially", "ultimately",
-    "surprisingly", "interestingly", "importantly", "admittedly",
-    "also", "thus", "hence",
+    "on the other hand",
+    "as a result",
+    "for example",
+    "for instance",
+    "in addition",
+    "in conclusion",
+    "in summary",
+    "in contrast",
+    "in general",
+    "in fact",
+    "in short",
+    "by the way",
+    "of course",
+    "that said",
+    "even so",
+    "however",
+    "therefore",
+    "moreover",
+    "furthermore",
+    "meanwhile",
+    "nevertheless",
+    "nonetheless",
+    "consequently",
+    "additionally",
+    "otherwise",
+    "similarly",
+    "likewise",
+    "unfortunately",
+    "fortunately",
+    "honestly",
+    "basically",
+    "essentially",
+    "ultimately",
+    "surprisingly",
+    "interestingly",
+    "importantly",
+    "admittedly",
+    "also",
+    "thus",
+    "hence",
     # Opening interjections/acknowledgements (real ask 2026-07-22, "okay so ..."
     # should get a comma). Standard placement is a comma after the interjection:
     # "Okay, so I think ..." (not "Okay so,"). "so" itself is NOT here, since
     # "so much"/"so far"/"so many" would get a wrong comma.
-    "okay", "ok", "alright",
+    "okay",
+    "ok",
+    "alright",
     # Deliberately EXCLUDED as too often prepositions/adjectives at a sentence
     # start, where a comma would be wrong: "instead of", "besides that",
     # "regardless of", "overall <noun>", "so <intensifier>". Those ride on the
@@ -1324,21 +1908,29 @@ def _find_comma_after_intro_suggestions(text, protected):
             #   - "thus far": a fixed collocation ("so far"), never "Thus,
             #     far" ("thus we should deploy" still fires).
             #   - "also known as": a fixed collocation, never "Also, known".
-            tail = re.match(r"[ \t]+([A-Za-z']+)(?:\s+([A-Za-z']+))?",
-                            text[after:])
+            tail = re.match(r"[ \t]+([A-Za-z']+)(?:\s+([A-Za-z']+))?", text[after:])
             w1 = tail.group(1).lower() if tail else ""
             w2 = (tail.group(2) or "").lower() if tail else ""
             if phrase == "however" and w1.split("'")[0] in (
-                    "you", "we", "i", "they", "he", "she", "it"):
+                "you",
+                "we",
+                "i",
+                "they",
+                "he",
+                "she",
+                "it",
+            ):
                 break
             if phrase == "thus" and w1 == "far":
                 break
             if phrase == "also" and w1 == "known" and w2 == "as":
                 break
             orig = text[s:after]
-            out.append(_make_grammar_suggestion(
-                "grammar", "Add a comma after the opening word",
-                s, after, orig, orig + ","))
+            out.append(
+                _make_grammar_suggestion(
+                    "grammar", "Add a comma after the opening word", s, after, orig, orig + ","
+                )
+            )
             break  # matched the longest phrase at this start; done
     return out
 
@@ -1366,10 +1958,16 @@ def _find_capitalization_suggestions(text, protected):
         if _overlaps_any(letter_pos, letter_pos + 1, protected):
             continue
         ch = text[letter_pos]
-        out.append(_make_grammar_suggestion(
-            "grammar", "Capitalize the start of a sentence",
-            letter_pos, letter_pos + 1, ch, ch.upper(),
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Capitalize the start of a sentence",
+                letter_pos,
+                letter_pos + 1,
+                ch,
+                ch.upper(),
+            )
+        )
     return out
 
 
@@ -1389,10 +1987,16 @@ def _find_space_before_punct_suggestions(text, protected):
         start, end = m.start(), m.end()
         if _overlaps_any(start, end, protected):
             continue
-        out.append(_make_grammar_suggestion(
-            "grammar", "Remove the space before punctuation",
-            start, end, text[start:end], "",
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Remove the space before punctuation",
+                start,
+                end,
+                text[start:end],
+                "",
+            )
+        )
     return out
 
 
@@ -1415,10 +2019,16 @@ def _find_doubled_comma_suggestions(text, protected):
         # protected number ("1,,2") must stay untouched.
         if _overlaps_any(start, end + 1, protected):
             continue
-        out.append(_make_grammar_suggestion(
-            "grammar", "Remove the doubled comma", start, end,
-            text[start:end], "",
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Remove the doubled comma",
+                start,
+                end,
+                text[start:end],
+                "",
+            )
+        )
     return out
 
 
@@ -1428,23 +2038,76 @@ def _find_doubled_comma_suggestions(text, protected):
 # a wrong "?" or "!" is worse than a plain ".", so anything uncertain stays a
 # period. Real grammar-level question detection needs POS/parsing (out of
 # scope, see §7), so this is the honest rule-based subset.
-_WH_WORDS = {"how", "what", "why", "where", "when", "who", "whom", "whose",
-             "which"}
-_AUX_WORDS = {"is", "are", "am", "was", "were", "do", "does", "did", "can",
-              "could", "would", "should", "will", "shall", "may", "might",
-              "must", "have", "has", "had"}
-_SUBJECT_WORDS = {"i", "you", "we", "they", "he", "she", "it", "there",
-                  "this", "that", "these", "those"}
-_EXCLAM_OPENERS = {"wow", "congrats", "congratulations", "yay", "hooray",
-                   "awesome", "amazing", "yikes", "oops", "hurray", "woohoo"}
+_WH_WORDS = {"how", "what", "why", "where", "when", "who", "whom", "whose", "which"}
+_AUX_WORDS = {
+    "is",
+    "are",
+    "am",
+    "was",
+    "were",
+    "do",
+    "does",
+    "did",
+    "can",
+    "could",
+    "would",
+    "should",
+    "will",
+    "shall",
+    "may",
+    "might",
+    "must",
+    "have",
+    "has",
+    "had",
+}
+_SUBJECT_WORDS = {
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "it",
+    "there",
+    "this",
+    "that",
+    "these",
+    "those",
+}
+_EXCLAM_OPENERS = {
+    "wow",
+    "congrats",
+    "congratulations",
+    "yay",
+    "hooray",
+    "awesome",
+    "amazing",
+    "yikes",
+    "oops",
+    "hurray",
+    "woohoo",
+}
 # Contracted wh-openers ("what's the status", "how's it going") are still
 # questions; the classifier runs on the raw text before contraction fixes,
 # so both "whats" and "what's" reduce to these once apostrophes are stripped.
 _WH_CONTRACTIONS = {"whats", "hows", "wheres", "whos", "whens", "whys"}
 # Discourse fillers that commonly precede the real question ("hey can you...",
 # "so what is...", "please could you..."). Skipped before classifying.
-_FILLER_OPENERS = {"hey", "hi", "hello", "so", "ok", "okay", "well", "um",
-                   "uh", "please", "yo", "hmm"}
+_FILLER_OPENERS = {
+    "hey",
+    "hi",
+    "hello",
+    "so",
+    "ok",
+    "okay",
+    "well",
+    "um",
+    "uh",
+    "please",
+    "yo",
+    "hmm",
+}
 # A comma clause opening with a coordinator CONTINUES the previous clause
 # ("can you review it, and send it over") rather than starting a new one, so
 # the comma-splice walk below steps back over it instead of classifying it.
@@ -1476,12 +2139,12 @@ def _classify_clause(words):
     if w0 in _EXCLAM_OPENERS:
         return "!"
     if w0 == "what" and w1 in ("a", "an"):
-        return "!"                       # "what a great idea" (exclamatory)
+        return "!"  # "what a great idea" (exclamatory)
     if w0 in _WH_CONTRACTIONS:
-        return "?"                       # "whats the status" -- aux built in
+        return "?"  # "whats the status" -- aux built in
     if w0 in _WH_WORDS:
         if w0 == "how" and w1 == "to":
-            return "."                   # "how to X" is a topic, not a question
+            return "."  # "how to X" is a topic, not a question
         # A wh-opener alone is NOT interrogative structure (audit 2026-07-25,
         # both CONFIRMED live: "when I run the build it fails" and "what I
         # need is a smaller bundle" got '?'). A real wh-question fronts an
@@ -1532,9 +2195,9 @@ def _infer_terminal_mark(sentence):
             for clause in reversed(clauses):
                 words = _clause_words(clause)
                 if not words:
-                    continue             # filler-only tail ("..., please")
+                    continue  # filler-only tail ("..., please")
                 if words[0] in _COORD_OPENERS:
-                    continue             # coordination, not a new clause
+                    continue  # coordination, not a new clause
                 return _classify_clause(words)
             return "."
     return _classify_clause(_clause_words(sentence))
@@ -1563,14 +2226,22 @@ def _find_terminal_punctuation_suggestions(text, protected):
         return []  # last word is a URL/filename/code snippet/etc.
     # Classify the LAST sentence (from the last . ! ? or newline to the end).
     bounds = list(re.finditer(r"[.!?\n]", stripped))
-    last_sentence = stripped[bounds[-1].end():] if bounds else stripped
+    last_sentence = stripped[bounds[-1].end() :] if bounds else stripped
     mark = _infer_terminal_mark(last_sentence)
-    label = {"?": "End the question with a question mark",
-             "!": "End with an exclamation point"}.get(mark,
-             "End the sentence with a period")
-    return [_make_grammar_suggestion(
-        "grammar", label, pos, pos + 1, last, last + mark,
-    )]
+    label = {
+        "?": "End the question with a question mark",
+        "!": "End with an exclamation point",
+    }.get(mark, "End the sentence with a period")
+    return [
+        _make_grammar_suggestion(
+            "grammar",
+            label,
+            pos,
+            pos + 1,
+            last,
+            last + mark,
+        )
+    ]
 
 
 _LOWER_I_RE = re.compile(r"(?<![\w'])i(?![\w'])")
@@ -1588,9 +2259,16 @@ def _find_lowercase_i_suggestions(text, protected):
         start, end = m.start(), m.end()
         if _overlaps_any(start, end, protected):
             continue
-        out.append(_make_grammar_suggestion(
-            "grammar", "Capitalize I", start, end, text[start:end], "I",
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Capitalize I",
+                start,
+                end,
+                text[start:end],
+                "I",
+            )
+        )
     return out
 
 
@@ -1607,17 +2285,39 @@ def _find_lowercase_i_suggestions(text, protected):
 #     fix would visibly corrupt real text: its ("its color"), lets ("this lets
 #     you"), were, well, id, wed, then/than. Those need context -> AI pass.
 _CONTRACTIONS = {
-    "youre": "you're", "theyre": "they're", "im": "I'm", "ive": "I've",
-    "youve": "you've", "youll": "you'll", "youd": "you'd",
-    "theyll": "they'll", "theyve": "they've", "weve": "we've",
-    "dont": "don't", "doesnt": "doesn't", "didnt": "didn't",
-    "isnt": "isn't", "arent": "aren't", "wasnt": "wasn't",
-    "werent": "weren't", "couldnt": "couldn't", "wouldnt": "wouldn't",
-    "shouldnt": "shouldn't", "hasnt": "hasn't", "havent": "haven't",
-    "hadnt": "hadn't", "hes": "he's", "shes": "she's",
-    "thats": "that's", "whats": "what's", "wheres": "where's",
-    "theres": "there's", "heres": "here's", "hows": "how's",
-    "cant": "can't", "wont": "won't",
+    "youre": "you're",
+    "theyre": "they're",
+    "im": "I'm",
+    "ive": "I've",
+    "youve": "you've",
+    "youll": "you'll",
+    "youd": "you'd",
+    "theyll": "they'll",
+    "theyve": "they've",
+    "weve": "we've",
+    "dont": "don't",
+    "doesnt": "doesn't",
+    "didnt": "didn't",
+    "isnt": "isn't",
+    "arent": "aren't",
+    "wasnt": "wasn't",
+    "werent": "weren't",
+    "couldnt": "couldn't",
+    "wouldnt": "wouldn't",
+    "shouldnt": "shouldn't",
+    "hasnt": "hasn't",
+    "havent": "haven't",
+    "hadnt": "hadn't",
+    "hes": "he's",
+    "shes": "she's",
+    "thats": "that's",
+    "whats": "what's",
+    "wheres": "where's",
+    "theres": "there's",
+    "heres": "here's",
+    "hows": "how's",
+    "cant": "can't",
+    "wont": "won't",
     # Added 2026-07-22 (second market audit, mis-correction class): these
     # were falling through to spell-check, which confidently picked a WRONG
     # real word. "whos" -> "whose" (tie on typo distance, Windows' order
@@ -1627,10 +2327,13 @@ _CONTRACTIONS = {
     # adjacent-key substitution scored better than the apostrophe+transpose
     # to "doesn't"); both are common misspellings of "doesn't" and neither
     # is a real word.
-    "whos": "who's", "dosent": "doesn't", "doesent": "doesn't",
+    "whos": "who's",
+    "dosent": "doesn't",
+    "doesent": "doesn't",
 }
 _CONTRACTION_RE = re.compile(
-    r"(?<![\w'])(" + "|".join(_CONTRACTIONS) + r")(?![\w'])", re.IGNORECASE)
+    r"(?<![\w'])(" + "|".join(_CONTRACTIONS) + r")(?![\w'])", re.IGNORECASE
+)
 
 
 def _find_contraction_suggestions(text, protected):
@@ -1645,9 +2348,16 @@ def _find_contraction_suggestions(text, protected):
         # their inherent capital I regardless of how the user typed it.
         if word[0].isupper():
             fixed = fixed[0].upper() + fixed[1:]
-        out.append(_make_grammar_suggestion(
-            "grammar", "Add the missing apostrophe", start, end, text[start:end], fixed,
-        ))
+        out.append(
+            _make_grammar_suggestion(
+                "grammar",
+                "Add the missing apostrophe",
+                start,
+                end,
+                text[start:end],
+                fixed,
+            )
+        )
     return out
 
 
@@ -1671,8 +2381,8 @@ def _find_contraction_suggestions(text, protected):
 # "could of all people") -- exclude them, or the rule mis-reads the idiom as
 # the error (real FP found in the precision corpus 2026-07-22).
 _MODAL_OF_RE = re.compile(
-    r"\b(should|would|could|must|might|may)\s+(of)\b(?!\s+(?:course|all)\b)",
-    re.IGNORECASE)
+    r"\b(should|would|could|must|might|may)\s+(of)\b(?!\s+(?:course|all)\b)", re.IGNORECASE
+)
 
 # 2. Third-person-singular subject + "dont"/"have" -> "doesn't"/"has". Fixes
 #    the interaction bug the 2nd audit surfaced: the plain contraction rule
@@ -1684,8 +2394,7 @@ _MODAL_OF_RE = re.compile(
 # "skip the tests that dont pass" was rewritten to "that doesn't pass" when
 # the right fix was the plain contraction "don't" (which now claims it).
 # "this" stays: it can't head a relative clause the same way.
-_SV_DONT_RE = re.compile(
-    r"\b(he|she|it|this)\s+(dont|doesnt|dosent|doesent)\b", re.IGNORECASE)
+_SV_DONT_RE = re.compile(r"\b(he|she|it|this)\s+(dont|doesnt|dosent|doesent)\b", re.IGNORECASE)
 _SV_HAVE_RE = re.compile(r"\b(he|she|it)\s+(have)\b", re.IGNORECASE)
 # Real compounding bug 2026-07-24 (Antonio): the plain spelling fix for
 # "dosent"/"doesent" always targets "doesn't" (the phonetically closer real
@@ -1694,8 +2403,7 @@ _SV_HAVE_RE = re.compile(r"\b(he|she|it)\s+(have)\b", re.IGNORECASE)
 # before the plain spelling/contraction fixes in analyze()), the same way
 # _SV_DONT_RE above already claims priority over the plain "dont"->"don't"
 # contraction for the opposite subject set.
-_SV_DOESNT_TO_DONT_RE = re.compile(
-    r"\b(I|you|we|they)\s+(doesnt|dosent|doesent)\b", re.IGNORECASE)
+_SV_DOESNT_TO_DONT_RE = re.compile(r"\b(I|you|we|they)\s+(doesnt|dosent|doesent)\b", re.IGNORECASE)
 
 # 3. "to" -> "too" before a degree word. "to much/many/late/hard/..." is
 #    almost always the "too" error; the risk is the preposition reading
@@ -1704,10 +2412,38 @@ _SV_DOESNT_TO_DONT_RE = re.compile(
 #    that "to" not directly follow a verb of motion/transfer (go/talk/listen/
 #    send/give/...), which is where a legit "to X" mostly lives.
 _TOO_WORDS = {
-    "much", "many", "late", "early", "soon", "hard", "easy", "big", "small",
-    "long", "short", "expensive", "cheap", "fast", "slow", "old", "young",
-    "hot", "cold", "tired", "busy", "difficult", "far", "high", "low",
-    "heavy", "light", "loud", "quiet", "strong", "weak", "close",
+    "much",
+    "many",
+    "late",
+    "early",
+    "soon",
+    "hard",
+    "easy",
+    "big",
+    "small",
+    "long",
+    "short",
+    "expensive",
+    "cheap",
+    "fast",
+    "slow",
+    "old",
+    "young",
+    "hot",
+    "cold",
+    "tired",
+    "busy",
+    "difficult",
+    "far",
+    "high",
+    "low",
+    "heavy",
+    "light",
+    "loud",
+    "quiet",
+    "strong",
+    "weak",
+    "close",
 }
 # "to X" is only read as the "too" error when a linking/copular verb sits
 # right before it ("this IS to hard", "there ARE to many", "that FEELS to
@@ -1717,24 +2453,83 @@ _TOO_WORDS = {
 # late" with no visible verb) in exchange for near-zero false positives, the
 # right trade for a floating writing tool.
 _TO_LINKING_PRECEDERS = {
-    "is", "are", "was", "were", "am", "be", "been", "being", "im", "its",
-    "thats", "theres", "hes", "shes", "feels", "feel", "seems", "seem",
-    "looks", "look", "gets", "get", "got", "getting", "become", "becomes",
-    "became", "way", "not", "so", "too", "still", "always", "really",
+    "is",
+    "are",
+    "was",
+    "were",
+    "am",
+    "be",
+    "been",
+    "being",
+    "im",
+    "its",
+    "thats",
+    "theres",
+    "hes",
+    "shes",
+    "feels",
+    "feel",
+    "seems",
+    "seem",
+    "looks",
+    "look",
+    "gets",
+    "get",
+    "got",
+    "getting",
+    "become",
+    "becomes",
+    "became",
+    "way",
+    "not",
+    "so",
+    "too",
+    "still",
+    "always",
+    "really",
 }
-_TO_TOO_RE = re.compile(r"\b(to)\s+(" + "|".join(_TOO_WORDS) + r")\b",
-                        re.IGNORECASE)
+_TO_TOO_RE = re.compile(r"\b(to)\s+(" + "|".join(_TOO_WORDS) + r")\b", re.IGNORECASE)
 
 # 4. "then" -> "than" in a comparative frame. Gated to an explicit comparative
 #    trigger earlier in the clause (a -er word, or more/less/better/worse/
 #    rather/other/etc.), because bare "then" is far more often the correct
 #    sequential word ("do this then that").
 _COMPARATIVE_TRIGGERS = {
-    "more", "less", "better", "worse", "rather", "other", "greater", "fewer",
-    "larger", "smaller", "faster", "slower", "higher", "lower", "bigger",
-    "older", "younger", "sooner", "later", "cheaper", "easier", "harder",
-    "stronger", "weaker", "longer", "shorter", "closer", "further", "farther",
-    "nicer", "safer", "richer", "poorer", "warmer", "cooler",
+    "more",
+    "less",
+    "better",
+    "worse",
+    "rather",
+    "other",
+    "greater",
+    "fewer",
+    "larger",
+    "smaller",
+    "faster",
+    "slower",
+    "higher",
+    "lower",
+    "bigger",
+    "older",
+    "younger",
+    "sooner",
+    "later",
+    "cheaper",
+    "easier",
+    "harder",
+    "stronger",
+    "weaker",
+    "longer",
+    "shorter",
+    "closer",
+    "further",
+    "farther",
+    "nicer",
+    "safer",
+    "richer",
+    "poorer",
+    "warmer",
+    "cooler",
 }
 _THEN_RE = re.compile(r"\b(then)\b", re.IGNORECASE)
 # Conditional-imperative guard for the rule above (audit 2026-07-25,
@@ -1744,14 +2539,68 @@ _THEN_RE = re.compile(r"\b(then)\b", re.IGNORECASE)
 # stands down. Bare imperative-position verbs this audience actually chains
 # after "then"; inflected -s/-es forms are folded in by the check itself.
 _THEN_ACTION_VERBS = {
-    "deploy", "go", "do", "run", "try", "use", "check", "test", "ship",
-    "merge", "commit", "push", "send", "stop", "start", "call", "make",
-    "take", "add", "remove", "delete", "keep", "switch", "move", "revert",
-    "restart", "rerun", "retry", "apply", "save", "close", "open", "submit",
-    "release", "update", "upgrade", "install", "skip", "wait", "proceed",
-    "continue", "launch", "build", "rebuild", "fix", "escalate", "notify",
-    "email", "ping", "ask", "tell", "let", "leave", "come", "see", "pick",
-    "choose", "write", "read", "review", "verify", "report",
+    "deploy",
+    "go",
+    "do",
+    "run",
+    "try",
+    "use",
+    "check",
+    "test",
+    "ship",
+    "merge",
+    "commit",
+    "push",
+    "send",
+    "stop",
+    "start",
+    "call",
+    "make",
+    "take",
+    "add",
+    "remove",
+    "delete",
+    "keep",
+    "switch",
+    "move",
+    "revert",
+    "restart",
+    "rerun",
+    "retry",
+    "apply",
+    "save",
+    "close",
+    "open",
+    "submit",
+    "release",
+    "update",
+    "upgrade",
+    "install",
+    "skip",
+    "wait",
+    "proceed",
+    "continue",
+    "launch",
+    "build",
+    "rebuild",
+    "fix",
+    "escalate",
+    "notify",
+    "email",
+    "ping",
+    "ask",
+    "tell",
+    "let",
+    "leave",
+    "come",
+    "see",
+    "pick",
+    "choose",
+    "write",
+    "read",
+    "review",
+    "verify",
+    "report",
 }
 
 # 5. "your" -> "you're" ONLY in the constructions where the possessive reading
@@ -1759,13 +2608,11 @@ _THEN_ACTION_VERBS = {
 #    clear predicate adjective/state or a gerund-plus-"to" ("your going to").
 #    Deliberately NOT the general case -- "your right" (your right hand),
 #    "your parking" (your parking spot) etc. are real possessives, left alone.
-_YOURE_RE = re.compile(
-    r"\b(your)\s+(welcome|gonna|about\s+to)\b", re.IGNORECASE)
+_YOURE_RE = re.compile(r"\b(your)\s+(welcome|gonna|about\s+to)\b", re.IGNORECASE)
 # "your <gerund> to" -> "you're <gerund> to" (your going to, your coming to).
 # The trailing "to" is what makes it safe: a possessive "your Xing" is almost
 # never followed by "to".
-_YOURE_GERUND_RE = re.compile(
-    r"\b(your)\s+(\w+ing)\s+to\b", re.IGNORECASE)
+_YOURE_GERUND_RE = re.compile(r"\b(your)\s+(\w+ing)\s+to\b", re.IGNORECASE)
 
 # 6. "except" used as a VERB ("should except the offer") -> "accept". Real
 # "except" (excluding) almost never sits directly after a modal or infinitive
@@ -1773,8 +2620,8 @@ _YOURE_GERUND_RE = re.compile(
 # never a genuine verb in casual writing, so a modal/infinitive right before
 # it is the tell, same modal-position gate as _MODAL_OF_RE above.
 _ACCEPT_RE = re.compile(
-    r"\b(should|would|could|will|can|must|to)(?:n't|\s+not)?\s+(except)\b",
-    re.IGNORECASE)
+    r"\b(should|would|could|will|can|must|to)(?:n't|\s+not)?\s+(except)\b", re.IGNORECASE
+)
 
 # 7. "were" -> "where" after a small set of verbs that almost always
 # introduce a LOCATION clause (stay were I am, dont know were it is). A real
@@ -1782,10 +2629,36 @@ _ACCEPT_RE = re.compile(
 # not immediately after one of these verbs, so this set is the gate rather
 # than a general "were" scan.
 _WHERE_PRECEDERS = {
-    "know", "knew", "see", "saw", "ask", "asked", "wonder", "wondered",
-    "find", "found", "tell", "told", "remember", "remembered", "forgot",
-    "forget", "stay", "stayed", "live", "lived", "remain", "remained",
-    "wait", "waited", "meet", "met", "park", "parked", "sit", "sat",
+    "know",
+    "knew",
+    "see",
+    "saw",
+    "ask",
+    "asked",
+    "wonder",
+    "wondered",
+    "find",
+    "found",
+    "tell",
+    "told",
+    "remember",
+    "remembered",
+    "forgot",
+    "forget",
+    "stay",
+    "stayed",
+    "live",
+    "lived",
+    "remain",
+    "remained",
+    "wait",
+    "waited",
+    "meet",
+    "met",
+    "park",
+    "parked",
+    "sit",
+    "sat",
 }
 _WERE_RE = re.compile(r"\b(were)\b", re.IGNORECASE)
 # The preceder-verb gate's premise breaks on reduced relative clauses (audit
@@ -1801,23 +2674,68 @@ _WERE_RE = re.compile(r"\b(were)\b", re.IGNORECASE)
 # suppress the rule's true positives ("I always wondered were she goes").
 # -ss endings ("across", "unless") are already exempt in _looks_plural.
 _PLURAL_EXEMPT = {
-    "is", "was", "has", "does", "its", "his", "hers", "ours", "yours",
-    "theirs", "this", "thus", "plus", "yes", "lets", "thats", "whats",
-    "theres", "heres", "wheres", "hows", "whos", "always", "perhaps",
-    "sometimes", "besides", "towards", "afterwards", "backwards",
-    "forwards", "whereas", "anyways",
+    "is",
+    "was",
+    "has",
+    "does",
+    "its",
+    "his",
+    "hers",
+    "ours",
+    "yours",
+    "theirs",
+    "this",
+    "thus",
+    "plus",
+    "yes",
+    "lets",
+    "thats",
+    "whats",
+    "theres",
+    "heres",
+    "wheres",
+    "hows",
+    "whos",
+    "always",
+    "perhaps",
+    "sometimes",
+    "besides",
+    "towards",
+    "afterwards",
+    "backwards",
+    "forwards",
+    "whereas",
+    "anyways",
 }
 _WHERE_CLAUSE_OPENERS = {
-    "i", "you", "we", "they", "he", "she", "it", "the", "a", "an", "my",
-    "our", "your", "his", "her", "its", "their", "this", "that", "these",
+    "i",
+    "you",
+    "we",
+    "they",
+    "he",
+    "she",
+    "it",
+    "the",
+    "a",
+    "an",
+    "my",
+    "our",
+    "your",
+    "his",
+    "her",
+    "its",
+    "their",
+    "this",
+    "that",
+    "these",
     "those",
 }
 
 
 def _looks_plural(word):
     w = word.lower().strip("'")
-    return (len(w) >= 3 and w.endswith("s") and not w.endswith("ss")
-            and w not in _PLURAL_EXEMPT)
+    return len(w) >= 3 and w.endswith("s") and not w.endswith("ss") and w not in _PLURAL_EXEMPT
+
 
 # 8. "its" -> "it's" (real ask 2026-07-24, Antonio, repeated miss). General
 # its/it's is deliberately still excluded (needs real context -- "its color"
@@ -1833,25 +2751,87 @@ def _looks_plural(word):
 _ITS_BEEN_RE = re.compile(r"\b(its)\s+been\b", re.IGNORECASE)
 _ITS_DETERMINER_RE = re.compile(r"\b(its)\s+(?=(?:a|an|the)\b)", re.IGNORECASE)
 _ITS_PREDICATE_WORDS = {
-    "not", "gonna", "unfair", "fair", "great", "awesome", "cool", "fine",
+    "not",
+    "gonna",
+    "unfair",
+    "fair",
+    "great",
+    "awesome",
+    "cool",
+    "fine",
     # "working" and "safe" removed (audit 2026-07-25, CONFIRMED live): the
     # premise "none of these can follow a possessive" is false for
     # adjective+noun compounds this audience types daily -- "check its
     # working directory" and "boot into its safe mode" both got a wrong
     # "it's". The rest of the list doesn't form common technical compounds.
-    "ready", "done", "over", "broken", "raining", "snowing",
-    "hot", "cold", "late", "early", "funny", "weird", "crazy", "amazing",
-    "terrible", "awful", "good", "bad", "nice", "perfect", "obvious",
-    "clear", "true", "false", "possible", "impossible", "important",
-    "necessary", "worth", "better", "worse", "easier", "harder",
-    "difficult", "easy", "hard", "simple", "complicated", "fun", "boring",
-    "interesting", "annoying", "frustrating", "exciting", "scary",
-    "dangerous", "useful", "useless", "pointless",
+    "ready",
+    "done",
+    "over",
+    "broken",
+    "raining",
+    "snowing",
+    "hot",
+    "cold",
+    "late",
+    "early",
+    "funny",
+    "weird",
+    "crazy",
+    "amazing",
+    "terrible",
+    "awful",
+    "good",
+    "bad",
+    "nice",
+    "perfect",
+    "obvious",
+    "clear",
+    "true",
+    "false",
+    "possible",
+    "impossible",
+    "important",
+    "necessary",
+    "worth",
+    "better",
+    "worse",
+    "easier",
+    "harder",
+    "difficult",
+    "easy",
+    "hard",
+    "simple",
+    "complicated",
+    "fun",
+    "boring",
+    "interesting",
+    "annoying",
+    "frustrating",
+    "exciting",
+    "scary",
+    "dangerous",
+    "useful",
+    "useless",
+    "pointless",
     # Adverbs: also can't follow a possessive determiner (nothing to modify),
     # so this is the same safety argument as the adjectives above.
-    "probably", "definitely", "certainly", "actually", "really", "clearly",
-    "obviously", "apparently", "surely", "literally", "honestly", "finally",
-    "currently", "generally", "usually", "basically", "technically",
+    "probably",
+    "definitely",
+    "certainly",
+    "actually",
+    "really",
+    "clearly",
+    "obviously",
+    "apparently",
+    "surely",
+    "literally",
+    "honestly",
+    "finally",
+    "currently",
+    "generally",
+    "usually",
+    "basically",
+    "technically",
     # Added 2026-07-25 (testing punctuation/grammar edge cases): "its already
     # planned" was silently uncorrected -- same adverb argument as the rest
     # of this group, just missing. Verified: "its already-scheduled meeting"
@@ -1861,7 +2841,8 @@ _ITS_PREDICATE_WORDS = {
     "already",
 }
 _ITS_PREDICATE_RE = re.compile(
-    r"\b(its)\s+(" + "|".join(_ITS_PREDICATE_WORDS) + r")\b", re.IGNORECASE)
+    r"\b(its)\s+(" + "|".join(_ITS_PREDICATE_WORDS) + r")\b", re.IGNORECASE
+)
 
 # 9. "you're" -> "your" (the REVERSE of rule 5 above -- neither direction was
 # covered before this). Gated to "you're NOUN is/are/was/were", where the
@@ -1872,23 +2853,101 @@ _ITS_PREDICATE_RE = re.compile(
 # "you're smart is what everyone says" -- "smart" completes the you're
 # clause, "is" starts a new one, and a generic gate would wrongly rewrite it.
 _YOURE_TO_YOUR_NOUNS = {
-    "bag", "car", "phone", "keys", "wallet", "house", "room", "book",
-    "jacket", "coat", "shoes", "laptop", "computer", "dog", "cat", "friend",
-    "family", "mom", "dad", "mother", "father", "sister", "brother", "job",
-    "boss", "teacher", "doctor", "appointment", "meeting", "flight",
-    "ticket", "order", "package", "account", "password", "email", "name",
-    "address", "number", "code", "seat", "table", "desk", "chair", "bike",
-    "watch", "ring", "shirt", "pants", "hat", "glasses", "headphones",
-    "charger", "luggage", "suitcase", "passport", "license", "card", "rent",
-    "lease", "apartment", "kitchen", "bathroom", "garden", "yard", "garage",
-    "neighbor", "roommate", "partner", "spouse", "husband", "wife", "kid",
-    "kids", "child", "children", "pet", "homework", "assignment", "project",
-    "presentation", "resume", "interview", "subscription", "membership",
-    "warranty", "receipt", "invoice", "bill", "payment",
+    "bag",
+    "car",
+    "phone",
+    "keys",
+    "wallet",
+    "house",
+    "room",
+    "book",
+    "jacket",
+    "coat",
+    "shoes",
+    "laptop",
+    "computer",
+    "dog",
+    "cat",
+    "friend",
+    "family",
+    "mom",
+    "dad",
+    "mother",
+    "father",
+    "sister",
+    "brother",
+    "job",
+    "boss",
+    "teacher",
+    "doctor",
+    "appointment",
+    "meeting",
+    "flight",
+    "ticket",
+    "order",
+    "package",
+    "account",
+    "password",
+    "email",
+    "name",
+    "address",
+    "number",
+    "code",
+    "seat",
+    "table",
+    "desk",
+    "chair",
+    "bike",
+    "watch",
+    "ring",
+    "shirt",
+    "pants",
+    "hat",
+    "glasses",
+    "headphones",
+    "charger",
+    "luggage",
+    "suitcase",
+    "passport",
+    "license",
+    "card",
+    "rent",
+    "lease",
+    "apartment",
+    "kitchen",
+    "bathroom",
+    "garden",
+    "yard",
+    "garage",
+    "neighbor",
+    "roommate",
+    "partner",
+    "spouse",
+    "husband",
+    "wife",
+    "kid",
+    "kids",
+    "child",
+    "children",
+    "pet",
+    "homework",
+    "assignment",
+    "project",
+    "presentation",
+    "resume",
+    "interview",
+    "subscription",
+    "membership",
+    "warranty",
+    "receipt",
+    "invoice",
+    "bill",
+    "payment",
 }
 _YOURE_TO_YOUR_RE = re.compile(
     r"\b(you're)\s+(?:" + "|".join(_YOURE_TO_YOUR_NOUNS) + r")\s+(?:is|are|was|were)\b",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 
 # 10. "principle" -> "principal" when it refers to a school/institution's
 # head, not a rule or belief. Gated to "principle of THE/A/AN <institution>",
@@ -1897,21 +2956,47 @@ _YOURE_TO_YOUR_RE = re.compile(
 # "of"). The reverse (a genuine "principal" meaning a rule) is NOT attempted
 # -- rarer, and forcing it wrong would be worse than leaving it.
 _PRINCIPAL_INSTITUTIONS = {
-    "school", "schools", "university", "universities", "college", "colleges",
-    "academy", "academies", "company", "companies", "firm", "firms",
-    "office", "agency", "bank", "department", "district",
+    "school",
+    "schools",
+    "university",
+    "universities",
+    "college",
+    "colleges",
+    "academy",
+    "academies",
+    "company",
+    "companies",
+    "firm",
+    "firms",
+    "office",
+    "agency",
+    "bank",
+    "department",
+    "district",
 }
 _PRINCIPLE_TO_PRINCIPAL_RE = re.compile(
-    r"\b(principle)\s+of\s+(?:the\s+|an?\s+)?(?=(?:" +
-    "|".join(_PRINCIPAL_INSTITUTIONS) + r")\b)", re.IGNORECASE)
+    r"\b(principle)\s+of\s+(?:the\s+|an?\s+)?(?=(?:" + "|".join(_PRINCIPAL_INSTITUTIONS) + r")\b)",
+    re.IGNORECASE,
+)
 # Value-reading adjectives (audit 2026-07-25, CONFIRMED live: "the guiding
 # principle of the company is transparency"). One of these right before
 # "principle" marks the rule-or-belief sense even with an institution after
 # "of"; the person sense is bare ("the principal of the school").
 _PRINCIPLE_VALUE_ADJECTIVES = {
-    "guiding", "basic", "core", "first", "general", "founding",
-    "fundamental", "key", "main", "central", "underlying", "organizing",
-    "governing", "primary",
+    "guiding",
+    "basic",
+    "core",
+    "first",
+    "general",
+    "founding",
+    "fundamental",
+    "key",
+    "main",
+    "central",
+    "underlying",
+    "organizing",
+    "governing",
+    "primary",
 }
 
 # 11. "led" -> "lead" in a fixed noun-phrase role ("led singer", "led
@@ -1922,11 +3007,32 @@ _PRINCIPLE_VALUE_ADJECTIVES = {
 # Gated to a small set of role nouns this modifier pattern actually occurs
 # with.
 _LEAD_ROLE_NOUNS = {
-    "singer", "guitarist", "vocalist", "actor", "actress", "role", "dancer",
-    "performer", "character", "writer", "designer", "engineer", "developer",
-    "programmer", "author", "artist", "drummer", "bassist", "researcher",
-    "scientist", "investigator", "detective", "attorney", "counsel",
-    "architect", "consultant",
+    "singer",
+    "guitarist",
+    "vocalist",
+    "actor",
+    "actress",
+    "role",
+    "dancer",
+    "performer",
+    "character",
+    "writer",
+    "designer",
+    "engineer",
+    "developer",
+    "programmer",
+    "author",
+    "artist",
+    "drummer",
+    "bassist",
+    "researcher",
+    "scientist",
+    "investigator",
+    "detective",
+    "attorney",
+    "counsel",
+    "architect",
+    "consultant",
 }
 # The role noun is captured (not a lookahead) so the gates below can see
 # what follows it (audit 2026-07-25, CONFIRMED live: "Sarah led developer
@@ -1938,18 +3044,65 @@ _LEAD_ROLE_NOUNS = {
 #   - the role noun be terminal, punctuated, or followed by a function word
 #     ("of the band", "is on leave") -- another plain word after it
 #     ("developer ONBOARDING") is a compound noun the verb reading owns.
-_LED_TO_LEAD_RE = re.compile(
-    r"\b(led)\s+(" + "|".join(_LEAD_ROLE_NOUNS) + r")\b", re.IGNORECASE)
+_LED_TO_LEAD_RE = re.compile(r"\b(led)\s+(" + "|".join(_LEAD_ROLE_NOUNS) + r")\b", re.IGNORECASE)
 _LEAD_MODIFIER_DETERMINERS = {
-    "the", "a", "an", "our", "your", "their", "his", "her", "its", "my",
-    "this", "that", "new", "former", "current",
+    "the",
+    "a",
+    "an",
+    "our",
+    "your",
+    "their",
+    "his",
+    "her",
+    "its",
+    "my",
+    "this",
+    "that",
+    "new",
+    "former",
+    "current",
 }
 _LEAD_ROLE_FOLLOWERS = {
-    "of", "in", "at", "on", "for", "from", "with", "by", "to", "into",
-    "about", "over", "during", "since", "until", "before", "after", "as",
-    "than", "is", "was", "are", "were", "has", "had", "have", "will",
-    "would", "can", "could", "should", "does", "did", "who", "whose",
-    "whom", "which", "when", "where", "while",
+    "of",
+    "in",
+    "at",
+    "on",
+    "for",
+    "from",
+    "with",
+    "by",
+    "to",
+    "into",
+    "about",
+    "over",
+    "during",
+    "since",
+    "until",
+    "before",
+    "after",
+    "as",
+    "than",
+    "is",
+    "was",
+    "are",
+    "were",
+    "has",
+    "had",
+    "have",
+    "will",
+    "would",
+    "can",
+    "could",
+    "should",
+    "does",
+    "did",
+    "who",
+    "whose",
+    "whom",
+    "which",
+    "when",
+    "where",
+    "while",
 }
 
 # 12. "less" -> "fewer" before a countable plural noun (the single
@@ -1958,18 +3111,67 @@ _LEAD_ROLE_FOLLOWERS = {
 # exceptions ("less news", "less stress") are common enough that a generic
 # plural-detector would misfire on them.
 _FEWER_NOUNS = {
-    "people", "items", "things", "cars", "books", "dollars", "minutes",
-    "days", "students", "employees", "calories", "points", "problems",
-    "options", "choices", "opportunities", "jobs", "chances", "friends",
-    "followers", "customers", "users", "clicks", "views", "likes",
-    "comments", "replies", "messages", "emails", "files", "photos",
-    "pictures", "images", "songs", "videos", "episodes", "pages", "words",
-    "letters", "characters", "steps", "tasks", "errors", "bugs", "issues",
-    "complaints", "requests", "orders", "sales", "units", "products",
-    "cases", "incidents", "accidents", "crashes", "deaths", "injuries",
+    "people",
+    "items",
+    "things",
+    "cars",
+    "books",
+    "dollars",
+    "minutes",
+    "days",
+    "students",
+    "employees",
+    "calories",
+    "points",
+    "problems",
+    "options",
+    "choices",
+    "opportunities",
+    "jobs",
+    "chances",
+    "friends",
+    "followers",
+    "customers",
+    "users",
+    "clicks",
+    "views",
+    "likes",
+    "comments",
+    "replies",
+    "messages",
+    "emails",
+    "files",
+    "photos",
+    "pictures",
+    "images",
+    "songs",
+    "videos",
+    "episodes",
+    "pages",
+    "words",
+    "letters",
+    "characters",
+    "steps",
+    "tasks",
+    "errors",
+    "bugs",
+    "issues",
+    "complaints",
+    "requests",
+    "orders",
+    "sales",
+    "units",
+    "products",
+    "cases",
+    "incidents",
+    "accidents",
+    "crashes",
+    "deaths",
+    "injuries",
 }
 _LESS_TO_FEWER_RE = re.compile(
-    r"\b(less)\s+(?=(?:" + "|".join(_FEWER_NOUNS) + r")\b)", re.IGNORECASE)
+    r"\b(less)\s+(?=(?:" + "|".join(_FEWER_NOUNS) + r")\b)", re.IGNORECASE
+)
 
 # 13-35. Real-word errors (2026-07-28 research pass, Antonio): a typo that
 # lands on ANOTHER real word ("bale" for "able"), not a sound-alike homophone.
@@ -1980,127 +3182,257 @@ _LESS_TO_FEWER_RE = re.compile(
 # 13. affect -> effect, only as "DET (ADJ) affect on", the one frame where
 # "affect" can't be the verb (a verb never sits between a determiner and its
 # own object's "on"). "will affect the outcome" (verb, correct) is untouched.
-_AFFECT_DETS = {"a", "an", "the", "his", "her", "its", "their", "our", "my",
-                 "some", "any", "no", "this", "that"}
+_AFFECT_DETS = {
+    "a",
+    "an",
+    "the",
+    "his",
+    "her",
+    "its",
+    "their",
+    "our",
+    "my",
+    "some",
+    "any",
+    "no",
+    "this",
+    "that",
+}
 _AFFECT_TO_EFFECT_RE = re.compile(
-    r"\b(?:" + "|".join(_AFFECT_DETS) + r")\s+(?:\w+\s+){0,2}(affect)\s+on\b",
-    re.IGNORECASE)
+    r"\b(?:" + "|".join(_AFFECT_DETS) + r")\s+(?:\w+\s+){0,2}(affect)\s+on\b", re.IGNORECASE
+)
 
 # 14. desert -> dessert, gated to a food/eating verb right before it -- these
 # never legitimately take the geographic/verb "desert" as their object.
 _DESSERT_PRECEDERS = {
-    "eat", "ate", "eating", "have", "had", "want", "wanted", "order",
-    "ordered", "serve", "served", "crave", "craved", "craving", "share",
-    "shared", "finish", "finished", "skip", "skipped",
+    "eat",
+    "ate",
+    "eating",
+    "have",
+    "had",
+    "want",
+    "wanted",
+    "order",
+    "ordered",
+    "serve",
+    "served",
+    "crave",
+    "craved",
+    "craving",
+    "share",
+    "shared",
+    "finish",
+    "finished",
+    "skip",
+    "skipped",
 }
 _DESERT_TO_DESSERT_RE = re.compile(r"\b(desert)\b", re.IGNORECASE)
 
 # 15. discreet -> discrete, gated to a technical/countable plural noun right
 # after -- "discreet" (an adjective about tact) never modifies these.
 _DISCRETE_NOUNS = {
-    "steps", "units", "values", "components", "items", "categories",
-    "variables", "events", "objects", "entities", "intervals", "parts",
-    "pieces", "stages", "phases", "chunks", "blocks", "elements", "chunks",
+    "steps",
+    "units",
+    "values",
+    "components",
+    "items",
+    "categories",
+    "variables",
+    "events",
+    "objects",
+    "entities",
+    "intervals",
+    "parts",
+    "pieces",
+    "stages",
+    "phases",
+    "chunks",
+    "blocks",
+    "elements",
+    "chunks",
 }
 _DISCREET_TO_DISCRETE_RE = re.compile(
-    r"\b(discreet)\s+(?=(?:" + "|".join(_DISCRETE_NOUNS) + r")\b)",
-    re.IGNORECASE)
+    r"\b(discreet)\s+(?=(?:" + "|".join(_DISCRETE_NOUNS) + r")\b)", re.IGNORECASE
+)
 
 # 16. compliment -> complement, gated to the fixed "each other"/"one another"
 # frame -- praising each other is real but rare next to this exact phrasing;
 # "complement each other" (things fitting together) is the overwhelming read.
 _COMPLIMENT_TO_COMPLEMENT_RE = re.compile(
-    r"\b(compliment)\s+(?:each\s+other|one\s+another)\b", re.IGNORECASE)
+    r"\b(compliment)\s+(?:each\s+other|one\s+another)\b", re.IGNORECASE
+)
 
 # 17. stationary -> stationery, gated to a buy/shop/office-supplies frame --
 # "stationary" (not moving) never occurs there.
-_STATIONERY_PRECEDERS = {"buy", "bought", "order", "ordered", "need",
-                          "needed", "office"}
-_STATIONERY_FOLLOWERS = {"store", "shop", "drawer", "cabinet", "supplies",
-                          "set", "aisle"}
+_STATIONERY_PRECEDERS = {"buy", "bought", "order", "ordered", "need", "needed", "office"}
+_STATIONERY_FOLLOWERS = {"store", "shop", "drawer", "cabinet", "supplies", "set", "aisle"}
 _STATIONARY_TO_STATIONERY_RE = re.compile(r"\b(stationary)\b", re.IGNORECASE)
 
 # 18. elicit -> illicit, gated to DET + elicit + a noun naming something
 # illegal -- "elicit" is a verb (elicit a response) and can't sit directly
 # between a determiner and one of these nouns.
 _ILLICIT_NOUNS = {
-    "drug", "drugs", "activity", "activities", "affair", "affairs", "goods",
-    "substance", "substances", "trade", "material", "materials", "behavior",
+    "drug",
+    "drugs",
+    "activity",
+    "activities",
+    "affair",
+    "affairs",
+    "goods",
+    "substance",
+    "substances",
+    "trade",
+    "material",
+    "materials",
+    "behavior",
     "behaviour",
 }
 _ELICIT_TO_ILLICIT_RE = re.compile(
-    r"\b(elicit)\s+(?=(?:" + "|".join(_ILLICIT_NOUNS) + r")\b)",
-    re.IGNORECASE)
+    r"\b(elicit)\s+(?=(?:" + "|".join(_ILLICIT_NOUNS) + r")\b)", re.IGNORECASE
+)
 
 # 19. allusion -> illusion, gated to the fixed "under the allusion" idiom
 # (should be "under the illusion") -- a genuine allusion is never the object
 # of "under".
-_ALLUSION_TO_ILLUSION_RE = re.compile(
-    r"\bunder\s+(?:the|an?)\s+(allusion)\b", re.IGNORECASE)
+_ALLUSION_TO_ILLUSION_RE = re.compile(r"\bunder\s+(?:the|an?)\s+(allusion)\b", re.IGNORECASE)
 
 # 20. council -> counsel, gated to a seek/need/legal-advice frame -- "council"
 # (a body of people) is never sought or given as advice this way.
-_COUNSEL_PRECEDERS = {"seek", "seeking", "sought", "need", "needed", "get",
-                       "got", "wise", "legal", "professional"}
+_COUNSEL_PRECEDERS = {
+    "seek",
+    "seeking",
+    "sought",
+    "need",
+    "needed",
+    "get",
+    "got",
+    "wise",
+    "legal",
+    "professional",
+}
 _COUNCIL_TO_COUNSEL_RE = re.compile(r"\b(council)\b", re.IGNORECASE)
 
 # 21. envelop -> envelope, gated to DET + envelop with nothing after (a bare
 # noun position) -- the verb "envelop" needs an object right after it
 # ("envelop the city"), so DET + envelop + end-of-clause can only be the noun.
-_ENVELOP_DETS = {"a", "an", "the", "my", "your", "his", "her", "its", "our",
-                  "their", "this", "that"}
+_ENVELOP_DETS = {
+    "a",
+    "an",
+    "the",
+    "my",
+    "your",
+    "his",
+    "her",
+    "its",
+    "our",
+    "their",
+    "this",
+    "that",
+}
 _ENVELOP_TO_ENVELOPE_RE = re.compile(
-    r"\b(?:" + "|".join(_ENVELOP_DETS) + r")\s+(envelop)\b(?!\s+\w)",
-    re.IGNORECASE)
+    r"\b(?:" + "|".join(_ENVELOP_DETS) + r")\s+(envelop)\b(?!\s+\w)", re.IGNORECASE
+)
 
 # 22. breath -> breathe, gated to a modal/infinitive right before -- the noun
 # "breath" never directly follows a bare modal or "to" that way.
-_BREATHE_PRECEDERS = {"cant", "can't", "cannot", "couldnt", "couldn't", "to",
-                       "will", "wont", "won't", "please"}
+_BREATHE_PRECEDERS = {
+    "cant",
+    "can't",
+    "cannot",
+    "couldnt",
+    "couldn't",
+    "to",
+    "will",
+    "wont",
+    "won't",
+    "please",
+}
 _BREATH_RE = re.compile(r"\b(breath)\b", re.IGNORECASE)
 
 # 23. loose -> lose, gated to a modal/infinitive right before -- the adjective
 # "loose" never directly follows a bare modal that way ("don't loose the
 # game" can only mean "don't lose").
-_LOSE_PRECEDERS = {"dont", "don't", "wont", "won't", "cant", "can't", "to",
-                    "will", "might", "should", "would", "could", "didnt",
-                    "didn't", "never"}
+_LOSE_PRECEDERS = {
+    "dont",
+    "don't",
+    "wont",
+    "won't",
+    "cant",
+    "can't",
+    "to",
+    "will",
+    "might",
+    "should",
+    "would",
+    "could",
+    "didnt",
+    "didn't",
+    "never",
+}
 _LOOSE_RE = re.compile(r"\b(loose)\b", re.IGNORECASE)
 
 # 24. quiet -> quite, gated to the fixed "a few/bit/lot/while" frame --
 # "quiet" (silent) is never followed by this quantity phrase.
-_QUIET_TO_QUITE_RE = re.compile(
-    r"\b(quiet)\s+a\s+(?:few|bit|lot|while)\b", re.IGNORECASE)
+_QUIET_TO_QUITE_RE = re.compile(r"\b(quiet)\s+a\s+(?:few|bit|lot|while)\b", re.IGNORECASE)
 
 # 25. moral -> morale, gated to a group noun + a state/level word -- "moral"
 # (ethics-related) doesn't take "is low/high" this way; "team/staff morale"
 # does.
-_MORALE_GROUPS = {"team", "employee", "employees", "staff", "company",
-                   "troop", "troops", "soldier", "soldiers", "worker",
-                   "workers", "office", "crew", "squad"}
-_MORALE_STATES = {"is", "was", "are", "were", "low", "high", "dropped",
-                   "dropping", "boosted", "boosting"}
+_MORALE_GROUPS = {
+    "team",
+    "employee",
+    "employees",
+    "staff",
+    "company",
+    "troop",
+    "troops",
+    "soldier",
+    "soldiers",
+    "worker",
+    "workers",
+    "office",
+    "crew",
+    "squad",
+}
+_MORALE_STATES = {
+    "is",
+    "was",
+    "are",
+    "were",
+    "low",
+    "high",
+    "dropped",
+    "dropping",
+    "boosted",
+    "boosting",
+}
 _MORAL_TO_MORALE_RE = re.compile(
-    r"\b(?:" + "|".join(_MORALE_GROUPS) + r")\s+(moral)\s+(?=(?:" +
-    "|".join(_MORALE_STATES) + r")\b)", re.IGNORECASE)
+    r"\b(?:"
+    + "|".join(_MORALE_GROUPS)
+    + r")\s+(moral)\s+(?=(?:"
+    + "|".join(_MORALE_STATES)
+    + r")\b)",
+    re.IGNORECASE,
+)
 
 # 26. pray -> prey, gated to the fixed "fall(s)/fell/falling pray" idiom
 # (should be "fall prey to").
-_PRAY_TO_PREY_RE = re.compile(
-    r"\b(?:fall|falls|fell|falling)\s+(pray)\b", re.IGNORECASE)
+_PRAY_TO_PREY_RE = re.compile(r"\b(?:fall|falls|fell|falling)\s+(pray)\b", re.IGNORECASE)
 
 # 27. peak -> peek, gated to the fixed "take/have/sneak/get/give a peak" idiom
 # (should be "a peek").
 _PEAK_TO_PEEK_RE = re.compile(
     r"\b(?:take|took|have|had|sneak|sneaked|snuck|get|got|give|gave)\s+a\s+"
-    r"(peak)\b", re.IGNORECASE)
+    r"(peak)\b",
+    re.IGNORECASE,
+)
 
 # 28. waist -> waste, gated to the fixed "a waist of time/money/..." idiom
 # (should be "a waste of").
 _WASTE_OF_NOUNS = {"time", "money", "effort", "energy", "resources", "space"}
 _WAIST_TO_WASTE_RE = re.compile(
-    r"\ba\s+(waist)\s+of\s+(?=(?:" + "|".join(_WASTE_OF_NOUNS) + r")\b)",
-    re.IGNORECASE)
+    r"\ba\s+(waist)\s+of\s+(?=(?:" + "|".join(_WASTE_OF_NOUNS) + r")\b)", re.IGNORECASE
+)
 
 # 29. hangar -> hanger, gated to a clothing noun right before -- an aircraft
 # hangar never follows these.
@@ -2110,23 +3442,36 @@ _HANGAR_RE = re.compile(r"\b(hangar)\b", re.IGNORECASE)
 # 30. tenant -> tenet, gated to a "core/founding/guiding belief" frame --
 # same value-adjective pattern as principle/principal (rule 10). "a core
 # tenant of our philosophy" is a very common real-world slip for "tenet".
-_TENET_VALUE_ADJECTIVES = {"core", "basic", "central", "key", "founding",
-                            "guiding", "fundamental", "main", "underlying"}
+_TENET_VALUE_ADJECTIVES = {
+    "core",
+    "basic",
+    "central",
+    "key",
+    "founding",
+    "guiding",
+    "fundamental",
+    "main",
+    "underlying",
+}
 _TENANT_STATES = {"of", "is", "are", "was", "were"}
 _TENANT_TO_TENET_RE = re.compile(
-    r"\b(?:" + "|".join(_TENET_VALUE_ADJECTIVES) + r")\s+(tenant)s?\s+(?=(?:"
-    + "|".join(_TENANT_STATES) + r")\b)", re.IGNORECASE)
+    r"\b(?:"
+    + "|".join(_TENET_VALUE_ADJECTIVES)
+    + r")\s+(tenant)s?\s+(?=(?:"
+    + "|".join(_TENANT_STATES)
+    + r")\b)",
+    re.IGNORECASE,
+)
 
 # 31. corral -> coral, gated to "reef(s)" right after -- a corral (livestock
 # pen) is never followed by "reef".
-_CORRAL_TO_CORAL_RE = re.compile(
-    r"\b(corral)\s+(?=reefs?\b)", re.IGNORECASE)
+_CORRAL_TO_CORAL_RE = re.compile(r"\b(corral)\s+(?=reefs?\b)", re.IGNORECASE)
 
 # 32. untied -> united, gated to the proper-noun frame (States/Kingdom/
 # Nations) -- shoelaces/loose-ends "untied" never precede these.
 _UNTIED_TO_UNITED_RE = re.compile(
-    r"\b(untied)\s+(?=(?:States|Kingdom|Nations|Arab\s+Emirates)\b)",
-    re.IGNORECASE)
+    r"\b(untied)\s+(?=(?:States|Kingdom|Nations|Arab\s+Emirates)\b)", re.IGNORECASE
+)
 
 # 33. bale -> able, gated to NOT being followed by "of" -- a real bale (hay,
 # cotton, straw) is essentially always "a bale OF something"; bare "bale" in
@@ -2136,29 +3481,71 @@ _BALE_TO_ABLE_RE = re.compile(r"\b(bale)\b(?!\s+of\b)", re.IGNORECASE)
 # 34. currant -> current, gated to a common "current"-only context word right
 # after -- a currant (the dried fruit) is never followed by these.
 _CURRENT_FOLLOWERS = {
-    "affairs", "events", "situation", "version", "state", "price", "rate",
-    "account", "password", "location", "status", "job", "role", "position",
+    "affairs",
+    "events",
+    "situation",
+    "version",
+    "state",
+    "price",
+    "rate",
+    "account",
+    "password",
+    "location",
+    "status",
+    "job",
+    "role",
+    "position",
 }
 _CURRANT_TO_CURRENT_RE = re.compile(
-    r"\b(currant)\s+(?=(?:" + "|".join(_CURRENT_FOLLOWERS) + r")\b)",
-    re.IGNORECASE)
+    r"\b(currant)\s+(?=(?:" + "|".join(_CURRENT_FOLLOWERS) + r")\b)", re.IGNORECASE
+)
 
 # 35. manger -> manager, gated to a workplace-role frame -- a real manger
 # (the nativity/hay-trough one) never sits next to these; this also keeps
 # "away in a manger" (the carol) untouched since it never matches this shape.
 _MANAGER_DETS = {"the", "a", "our", "my", "your", "his", "her", "their"}
-_MANAGER_FOLLOWERS = {"said", "told", "asked", "wants", "needs", "approved",
-                       "decided", "position", "role", "meeting"}
+_MANAGER_FOLLOWERS = {
+    "said",
+    "told",
+    "asked",
+    "wants",
+    "needs",
+    "approved",
+    "decided",
+    "position",
+    "role",
+    "meeting",
+}
 _MANGER_TO_MANAGER_RE = re.compile(
-    r"\b(?:" + "|".join(_MANAGER_DETS) + r")\s+(manger)\s+(?=(?:" +
-    "|".join(_MANAGER_FOLLOWERS) + r")\b)", re.IGNORECASE)
+    r"\b(?:"
+    + "|".join(_MANAGER_DETS)
+    + r")\s+(manger)\s+(?=(?:"
+    + "|".join(_MANAGER_FOLLOWERS)
+    + r")\b)",
+    re.IGNORECASE,
+)
 
 
 # Small skip-set for the lookback helper below: determiners/quantifiers that
 # commonly sit between a trigger verb and its object ("buy SOME stationary",
 # "coat ON A hangar") without breaking the real-word-error read.
-_LOOKBACK_SKIP_WORDS = {"a", "an", "the", "some", "any", "on", "in", "onto",
-                         "your", "my", "his", "her", "their", "our", "its"}
+_LOOKBACK_SKIP_WORDS = {
+    "a",
+    "an",
+    "the",
+    "some",
+    "any",
+    "on",
+    "in",
+    "onto",
+    "your",
+    "my",
+    "his",
+    "her",
+    "their",
+    "our",
+    "its",
+}
 
 
 def _trigger_within(text, pos, trigger_set, max_words=3):
@@ -2201,8 +3588,7 @@ def _find_confusable_suggestions(text, protected):
     def add(start, end, replacement, label, tier=None):
         if _overlaps_any(start, end, protected):
             return
-        s = _make_grammar_suggestion(
-            "grammar", label, start, end, text[start:end], replacement)
+        s = _make_grammar_suggestion("grammar", label, start, end, text[start:end], replacement)
         # Rules 1/2/2c below are objectively-correct grammar fixes (spec
         # Tier 2: subject-verb agreement, "should of"->"have"), not judgment
         # calls, so they stamp their own tier here rather than inheriting
@@ -2223,33 +3609,47 @@ def _find_confusable_suggestions(text, protected):
         # before the modal word means it's being used as a NOUN (an actual
         # modal verb can't follow "the"/"in"), so skip those. Real errors
         # ("you should of seen it", "he might of left") never have one.
-        before = text[:m.start(1)].rstrip().lower()
+        before = text[: m.start(1)].rstrip().lower()
         prev_word = before.rsplit(None, 1)[-1] if before else ""
-        if prev_word in ("the", "a", "an", "in", "of", "this", "that",
-                         "their", "its", "his", "her", "our", "your", "my",
-                         "last", "next", "early", "late", "mid"):
+        if prev_word in (
+            "the",
+            "a",
+            "an",
+            "in",
+            "of",
+            "this",
+            "that",
+            "their",
+            "its",
+            "his",
+            "her",
+            "our",
+            "your",
+            "my",
+            "last",
+            "next",
+            "early",
+            "late",
+            "mid",
+        ):
             continue
         of_s, of_e = m.start(2), m.end(2)
-        add(of_s, of_e, _apply_case(text[of_s].isupper(), "have"),
-            "Use “have”, not “of”", tier=2)
+        add(of_s, of_e, _apply_case(text[of_s].isupper(), "have"), "Use “have”, not “of”", tier=2)
 
     # 2. he/she/it/this/that + dont -> doesn't ; he/she/it + have -> has
     # (Tier 2: subject-verb agreement, spec's own example of an objectively-
     # correct fix, not a judgment call)
     for m in _SV_DONT_RE.finditer(text):
         v_s, v_e = m.start(2), m.end(2)
-        add(v_s, v_e, _apply_case(text[v_s].isupper(), "doesn't"),
-            "Subject-verb agreement", tier=2)
+        add(v_s, v_e, _apply_case(text[v_s].isupper(), "doesn't"), "Subject-verb agreement", tier=2)
     for m in _SV_HAVE_RE.finditer(text):
         v_s, v_e = m.start(2), m.end(2)
-        add(v_s, v_e, _apply_case(text[v_s].isupper(), "has"),
-            "Subject-verb agreement", tier=2)
+        add(v_s, v_e, _apply_case(text[v_s].isupper(), "has"), "Subject-verb agreement", tier=2)
     # 2c. I/you/we/they + a "doesn't"-family word -> "don't" (see
     # _SV_DOESNT_TO_DONT_RE above).
     for m in _SV_DOESNT_TO_DONT_RE.finditer(text):
         v_s, v_e = m.start(2), m.end(2)
-        add(v_s, v_e, _apply_case(text[v_s].isupper(), "don't"),
-            "Subject-verb agreement", tier=2)
+        add(v_s, v_e, _apply_case(text[v_s].isupper(), "don't"), "Subject-verb agreement", tier=2)
 
     # 3. to -> too before a degree word, unless (a) "to" follows a
     #    motion/transfer verb ("talked to many people"), or (b) the degree
@@ -2261,10 +3661,9 @@ def _find_confusable_suggestions(text, protected):
         if not prev or prev.group(1).lower().replace("'", "") not in _TO_LINKING_PRECEDERS:
             continue
         # Degree word followed by "of" is a partitive ("to many OF them").
-        if re.match(r"\s*of\b", text[m.end(2):], re.IGNORECASE):
+        if re.match(r"\s*of\b", text[m.end(2) :], re.IGNORECASE):
             continue
-        add(to_s, to_e, _apply_case(text[to_s].isupper(), "too"),
-            "Use “too” (excessively)")
+        add(to_s, to_e, _apply_case(text[to_s].isupper(), "too"), "Use “too” (excessively)")
 
     # 4. then -> than, ONLY when the word immediately before "then" is an
     #    explicit comparative ("better then", "more then", "rather then").
@@ -2285,18 +3684,18 @@ def _find_confusable_suggestions(text, protected):
         if prev.group(1).lower() != "rather":
             nxt = re.match(r"\s*([A-Za-z']+)", text[then_e:])
             nxt_w = nxt.group(1).lower() if nxt else ""
-            if (nxt_w in _THEN_ACTION_VERBS
-                    or (nxt_w.endswith("es") and nxt_w[:-2] in _THEN_ACTION_VERBS)
-                    or (nxt_w.endswith("s") and nxt_w[:-1] in _THEN_ACTION_VERBS)):
+            if (
+                nxt_w in _THEN_ACTION_VERBS
+                or (nxt_w.endswith("es") and nxt_w[:-2] in _THEN_ACTION_VERBS)
+                or (nxt_w.endswith("s") and nxt_w[:-1] in _THEN_ACTION_VERBS)
+            ):
                 continue
-        add(then_s, then_e, _apply_case(text[then_s].isupper(), "than"),
-            "Use “than” (comparison)")
+        add(then_s, then_e, _apply_case(text[then_s].isupper(), "than"), "Use “than” (comparison)")
 
     # 5. your -> you're (idiom / gerund-to only)
     for m in _YOURE_RE.finditer(text):
         y_s, y_e = m.start(1), m.end(1)
-        add(y_s, y_e, _apply_case(text[y_s].isupper(), "you're"),
-            "Use “you’re” (you are)")
+        add(y_s, y_e, _apply_case(text[y_s].isupper(), "you're"), "Use “you’re” (you are)")
     for m in _YOURE_GERUND_RE.finditer(text):
         # Noun-gerund guard (audit 2026-07-25, CONFIRMED live: "add your
         # meeting to the calendar" got "you're meeting"). A gerund acting as
@@ -2307,25 +3706,39 @@ def _find_confusable_suggestions(text, protected):
         # (determiner, possessive, a capitalized name) stands the rule down.
         # A plain verb after "to" ("your going to love it") is the
         # future-tense error this rule exists for.
-        after_to = re.match(r"\s*([A-Za-z']+)", text[m.end():])
+        after_to = re.match(r"\s*([A-Za-z']+)", text[m.end() :])
         if not after_to:
             continue
         follower = after_to.group(1)
-        if (follower.lower() in ("the", "a", "an", "my", "our", "your",
-                                 "his", "her", "its", "their", "this",
-                                 "that", "these", "those")
-                or follower[0].isupper()
-                or follower.lower().endswith("'s")):
+        if (
+            follower.lower()
+            in (
+                "the",
+                "a",
+                "an",
+                "my",
+                "our",
+                "your",
+                "his",
+                "her",
+                "its",
+                "their",
+                "this",
+                "that",
+                "these",
+                "those",
+            )
+            or follower[0].isupper()
+            or follower.lower().endswith("'s")
+        ):
             continue
         y_s, y_e = m.start(1), m.end(1)
-        add(y_s, y_e, _apply_case(text[y_s].isupper(), "you're"),
-            "Use “you’re” (you are)")
+        add(y_s, y_e, _apply_case(text[y_s].isupper(), "you're"), "Use “you’re” (you are)")
 
     # 6. except -> accept (modal/infinitive position)
     for m in _ACCEPT_RE.finditer(text):
         e_s, e_e = m.start(2), m.end(2)
-        add(e_s, e_e, _apply_case(text[e_s].isupper(), "accept"),
-            "Use “accept”, not “except”")
+        add(e_s, e_e, _apply_case(text[e_s].isupper(), "accept"), "Use “accept”, not “except”")
 
     # 7. were -> where (location-clause verb precedes it, and the clause
     #    around it doesn't read as past-tense BE -- see _PLURAL_EXEMPT /
@@ -2336,34 +3749,29 @@ def _find_confusable_suggestions(text, protected):
         if not (prev and prev.group(1).lower() in _WHERE_PRECEDERS):
             continue
         clause_start = max(text.rfind(ch, 0, w_s) for ch in ".!?,;:\n")
-        clause = text[clause_start + 1:w_s]
+        clause = text[clause_start + 1 : w_s]
         if any(_looks_plural(w) for w in re.findall(r"[A-Za-z']+", clause)):
             continue
         nxt = re.match(r"\s*([A-Za-z']+)", text[w_e:])
         if not nxt or nxt.group(1).lower() not in _WHERE_CLAUSE_OPENERS:
             continue
-        add(w_s, w_e, _apply_case(text[w_s].isupper(), "where"),
-            "Use “where” (location)")
+        add(w_s, w_e, _apply_case(text[w_s].isupper(), "where"), "Use “where” (location)")
 
     # 8. its -> it's (been / determiner collision / predicate word)
     for m in _ITS_BEEN_RE.finditer(text):
         i_s, i_e = m.start(1), m.end(1)
-        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"),
-            "Use “it’s” (it has/is)")
+        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"), "Use “it’s” (it has/is)")
     for m in _ITS_DETERMINER_RE.finditer(text):
         i_s, i_e = m.start(1), m.end(1)
-        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"),
-            "Use “it’s” (it is)")
+        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"), "Use “it’s” (it is)")
     for m in _ITS_PREDICATE_RE.finditer(text):
         i_s, i_e = m.start(1), m.end(1)
-        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"),
-            "Use “it’s” (it is)")
+        add(i_s, i_e, _apply_case(text[i_s].isupper(), "it's"), "Use “it’s” (it is)")
 
     # 9. you're -> your (before a possessed noun's own be-verb)
     for m in _YOURE_TO_YOUR_RE.finditer(text):
         y_s, y_e = m.start(1), m.end(1)
-        add(y_s, y_e, _apply_case(text[y_s].isupper(), "your"),
-            "Use “your” (possessive)")
+        add(y_s, y_e, _apply_case(text[y_s].isupper(), "your"), "Use “your” (possessive)")
 
     # 10. principle -> principal (school/institution head; a value-reading
     #     adjective right before means it's a rule/belief, not a person)
@@ -2372,8 +3780,7 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"([\w']+)\s*$", text[:p_s])
         if prev and prev.group(1).lower() in _PRINCIPLE_VALUE_ADJECTIVES:
             continue
-        add(p_s, p_e, _apply_case(text[p_s].isupper(), "principal"),
-            "Use “principal” (person)")
+        add(p_s, p_e, _apply_case(text[p_s].isupper(), "principal"), "Use “principal” (person)")
 
     # 11. led -> lead (fixed role-noun phrase, e.g. "the lead singer"; both
     #     gates documented at _LED_TO_LEAD_RE)
@@ -2382,23 +3789,20 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"([\w']+)\s*$", text[:l_s])
         if not prev or prev.group(1).lower() not in _LEAD_MODIFIER_DETERMINERS:
             continue
-        follow = re.match(r"\s*([A-Za-z']+)", text[m.end(2):])
+        follow = re.match(r"\s*([A-Za-z']+)", text[m.end(2) :])
         if follow and follow.group(1).lower() not in _LEAD_ROLE_FOLLOWERS:
             continue
-        add(l_s, l_e, _apply_case(text[l_s].isupper(), "lead"),
-            "Use “lead” (main/principal)")
+        add(l_s, l_e, _apply_case(text[l_s].isupper(), "lead"), "Use “lead” (main/principal)")
 
     # 12. less -> fewer (countable plural noun)
     for m in _LESS_TO_FEWER_RE.finditer(text):
         l_s, l_e = m.start(1), m.end(1)
-        add(l_s, l_e, _apply_case(text[l_s].isupper(), "fewer"),
-            "Use “fewer” (countable)")
+        add(l_s, l_e, _apply_case(text[l_s].isupper(), "fewer"), "Use “fewer” (countable)")
 
     # 13. affect -> effect (DET (ADJ) affect on)
     for m in _AFFECT_TO_EFFECT_RE.finditer(text):
         a_s, a_e = m.start(1), m.end(1)
-        add(a_s, a_e, _apply_case(text[a_s].isupper(), "effect"),
-            "Use “effect” (noun)")
+        add(a_s, a_e, _apply_case(text[a_s].isupper(), "effect"), "Use “effect” (noun)")
 
     # 14. desert -> dessert (food/eating verb precedes it)
     for m in _DESERT_TO_DESSERT_RE.finditer(text):
@@ -2406,20 +3810,19 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"(\w+)\s*$", text[:d_s])
         if not (prev and prev.group(1).lower() in _DESSERT_PRECEDERS):
             continue
-        add(d_s, d_e, _apply_case(text[d_s].isupper(), "dessert"),
-            "Use “dessert” (food)")
+        add(d_s, d_e, _apply_case(text[d_s].isupper(), "dessert"), "Use “dessert” (food)")
 
     # 15. discreet -> discrete (technical/countable noun follows)
     for m in _DISCREET_TO_DISCRETE_RE.finditer(text):
         d_s, d_e = m.start(1), m.end(1)
-        add(d_s, d_e, _apply_case(text[d_s].isupper(), "discrete"),
-            "Use “discrete” (separate)")
+        add(d_s, d_e, _apply_case(text[d_s].isupper(), "discrete"), "Use “discrete” (separate)")
 
     # 16. compliment -> complement (each other / one another)
     for m in _COMPLIMENT_TO_COMPLEMENT_RE.finditer(text):
         c_s, c_e = m.start(1), m.end(1)
-        add(c_s, c_e, _apply_case(text[c_s].isupper(), "complement"),
-            "Use “complement” (completes)")
+        add(
+            c_s, c_e, _apply_case(text[c_s].isupper(), "complement"), "Use “complement” (completes)"
+        )
 
     # 17. stationary -> stationery (office-supplies frame)
     for m in _STATIONARY_TO_STATIONERY_RE.finditer(text):
@@ -2429,20 +3832,27 @@ def _find_confusable_suggestions(text, protected):
         next_hit = bool(nxt and nxt.group(1).lower() in _STATIONERY_FOLLOWERS)
         if not (prev_hit or next_hit):
             continue
-        add(s_s, s_e, _apply_case(text[s_s].isupper(), "stationery"),
-            "Use “stationery” (paper/office supplies)")
+        add(
+            s_s,
+            s_e,
+            _apply_case(text[s_s].isupper(), "stationery"),
+            "Use “stationery” (paper/office supplies)",
+        )
 
     # 18. elicit -> illicit (DET elicit + illegal-goods noun)
     for m in _ELICIT_TO_ILLICIT_RE.finditer(text):
         e_s, e_e = m.start(1), m.end(1)
-        add(e_s, e_e, _apply_case(text[e_s].isupper(), "illicit"),
-            "Use “illicit” (illegal)")
+        add(e_s, e_e, _apply_case(text[e_s].isupper(), "illicit"), "Use “illicit” (illegal)")
 
     # 19. allusion -> illusion ("under the allusion")
     for m in _ALLUSION_TO_ILLUSION_RE.finditer(text):
         a_s, a_e = m.start(1), m.end(1)
-        add(a_s, a_e, _apply_case(text[a_s].isupper(), "illusion"),
-            "Use “illusion” (false impression)")
+        add(
+            a_s,
+            a_e,
+            _apply_case(text[a_s].isupper(), "illusion"),
+            "Use “illusion” (false impression)",
+        )
 
     # 20. council -> counsel (seek/need-advice frame)
     for m in _COUNCIL_TO_COUNSEL_RE.finditer(text):
@@ -2450,14 +3860,12 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"(\w+)\s*$", text[:c_s])
         if not (prev and prev.group(1).lower() in _COUNSEL_PRECEDERS):
             continue
-        add(c_s, c_e, _apply_case(text[c_s].isupper(), "counsel"),
-            "Use “counsel” (advice)")
+        add(c_s, c_e, _apply_case(text[c_s].isupper(), "counsel"), "Use “counsel” (advice)")
 
     # 21. envelop -> envelope (DET envelop, bare noun position)
     for m in _ENVELOP_TO_ENVELOPE_RE.finditer(text):
         e_s, e_e = m.start(1), m.end(1)
-        add(e_s, e_e, _apply_case(text[e_s].isupper(), "envelope"),
-            "Use “envelope” (noun)")
+        add(e_s, e_e, _apply_case(text[e_s].isupper(), "envelope"), "Use “envelope” (noun)")
 
     # 22. breath -> breathe (modal/infinitive precedes it)
     for m in _BREATH_RE.finditer(text):
@@ -2465,8 +3873,7 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"([\w']+)\s*$", text[:b_s])
         if not (prev and prev.group(1).lower() in _BREATHE_PRECEDERS):
             continue
-        add(b_s, b_e, _apply_case(text[b_s].isupper(), "breathe"),
-            "Use “breathe” (verb)")
+        add(b_s, b_e, _apply_case(text[b_s].isupper(), "breathe"), "Use “breathe” (verb)")
 
     # 23. loose -> lose (modal/infinitive precedes it)
     for m in _LOOSE_RE.finditer(text):
@@ -2474,82 +3881,71 @@ def _find_confusable_suggestions(text, protected):
         prev = re.search(r"([\w']+)\s*$", text[:l_s])
         if not (prev and prev.group(1).lower() in _LOSE_PRECEDERS):
             continue
-        add(l_s, l_e, _apply_case(text[l_s].isupper(), "lose"),
-            "Use “lose” (verb)")
+        add(l_s, l_e, _apply_case(text[l_s].isupper(), "lose"), "Use “lose” (verb)")
 
     # 24. quiet -> quite (a few/bit/lot/while frame)
     for m in _QUIET_TO_QUITE_RE.finditer(text):
         q_s, q_e = m.start(1), m.end(1)
-        add(q_s, q_e, _apply_case(text[q_s].isupper(), "quite"),
-            "Use “quite” (rather)")
+        add(q_s, q_e, _apply_case(text[q_s].isupper(), "quite"), "Use “quite” (rather)")
 
     # 25. moral -> morale (group noun + state word)
     for m in _MORAL_TO_MORALE_RE.finditer(text):
         m_s, m_e = m.start(1), m.end(1)
-        add(m_s, m_e, _apply_case(text[m_s].isupper(), "morale"),
-            "Use “morale” (spirit/confidence)")
+        add(
+            m_s, m_e, _apply_case(text[m_s].isupper(), "morale"), "Use “morale” (spirit/confidence)"
+        )
 
     # 26. pray -> prey ("fall(s)/fell/falling pray")
     for m in _PRAY_TO_PREY_RE.finditer(text):
         p_s, p_e = m.start(1), m.end(1)
-        add(p_s, p_e, _apply_case(text[p_s].isupper(), "prey"),
-            "Use “prey” (victim)")
+        add(p_s, p_e, _apply_case(text[p_s].isupper(), "prey"), "Use “prey” (victim)")
 
     # 27. peak -> peek ("take/have/sneak/get/give a peak")
     for m in _PEAK_TO_PEEK_RE.finditer(text):
         p_s, p_e = m.start(1), m.end(1)
-        add(p_s, p_e, _apply_case(text[p_s].isupper(), "peek"),
-            "Use “peek” (quick look)")
+        add(p_s, p_e, _apply_case(text[p_s].isupper(), "peek"), "Use “peek” (quick look)")
 
     # 28. waist -> waste ("a waist of time/money/...")
     for m in _WAIST_TO_WASTE_RE.finditer(text):
         w_s, w_e = m.start(1), m.end(1)
-        add(w_s, w_e, _apply_case(text[w_s].isupper(), "waste"),
-            "Use “waste” (squander)")
+        add(w_s, w_e, _apply_case(text[w_s].isupper(), "waste"), "Use “waste” (squander)")
 
     # 29. hangar -> hanger (clothing noun precedes it)
     for m in _HANGAR_RE.finditer(text):
         h_s, h_e = m.start(1), m.end(1)
         if not _trigger_within(text, h_s, _HANGER_PRECEDERS):
             continue
-        add(h_s, h_e, _apply_case(text[h_s].isupper(), "hanger"),
-            "Use “hanger” (for clothes)")
+        add(h_s, h_e, _apply_case(text[h_s].isupper(), "hanger"), "Use “hanger” (for clothes)")
 
     # 30. tenant -> tenet (core/founding-belief frame)
     for m in _TENANT_TO_TENET_RE.finditer(text):
         t_s, t_e = m.start(1), m.end(1)
-        add(t_s, t_e, _apply_case(text[t_s].isupper(), "tenet"),
-            "Use “tenet” (belief)")
+        add(t_s, t_e, _apply_case(text[t_s].isupper(), "tenet"), "Use “tenet” (belief)")
 
     # 31. corral -> coral ("corral reef(s)")
     for m in _CORRAL_TO_CORAL_RE.finditer(text):
         c_s, c_e = m.start(1), m.end(1)
-        add(c_s, c_e, _apply_case(text[c_s].isupper(), "coral"),
-            "Use “coral” (reef)")
+        add(c_s, c_e, _apply_case(text[c_s].isupper(), "coral"), "Use “coral” (reef)")
 
     # 32. untied -> united (States/Kingdom/Nations follows)
     for m in _UNTIED_TO_UNITED_RE.finditer(text):
         u_s, u_e = m.start(1), m.end(1)
-        add(u_s, u_e, _apply_case(text[u_s].isupper(), "united"),
-            "Use “united” (proper noun)")
+        add(u_s, u_e, _apply_case(text[u_s].isupper(), "united"), "Use “united” (proper noun)")
 
     # 33. bale -> able (not followed by "of")
     for m in _BALE_TO_ABLE_RE.finditer(text):
         b_s, b_e = m.start(1), m.end(1)
-        add(b_s, b_e, _apply_case(text[b_s].isupper(), "able"),
-            "Use “able” (capable)")
+        add(b_s, b_e, _apply_case(text[b_s].isupper(), "able"), "Use “able” (capable)")
 
     # 34. currant -> current (common current-only context follows)
     for m in _CURRANT_TO_CURRENT_RE.finditer(text):
         c_s, c_e = m.start(1), m.end(1)
-        add(c_s, c_e, _apply_case(text[c_s].isupper(), "current"),
-            "Use “current” (present)")
+        add(c_s, c_e, _apply_case(text[c_s].isupper(), "current"), "Use “current” (present)")
 
     # 35. manger -> manager (workplace-role frame)
     for m in _MANGER_TO_MANAGER_RE.finditer(text):
         m_s, m_e = m.start(1), m.end(1)
-        add(m_s, m_e, _apply_case(text[m_s].isupper(), "manager"),
-            "Use “manager” (role)")
+        add(m_s, m_e, _apply_case(text[m_s].isupper(), "manager"), "Use “manager” (role)")
 
     return out
 
@@ -2670,20 +4066,33 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
 
     protected = _protected_spans(text)
     suggestions = []
-    suggestions.extend(_tag(run(_find_filler_suggestions, text, protected, language),
-                            3, "Optional style trim"))
-    suggestions.extend(_tag(run(_find_spoken_filler_suggestions, text, protected, language),
-                            3, "Optional style trim"))
-    suggestions.extend(_tag(run(_find_verbose_suggestions, text, protected, language),
-                            3, "Optional wording change"))
-    suggestions.extend(_tag(run(_find_redundant_sentence_suggestions, text, protected),
-                            3, "Looks repeated, review before removing"))
+    suggestions.extend(
+        _tag(run(_find_filler_suggestions, text, protected, language), 3, "Optional style trim")
+    )
+    suggestions.extend(
+        _tag(
+            run(_find_spoken_filler_suggestions, text, protected, language),
+            3,
+            "Optional style trim",
+        )
+    )
+    suggestions.extend(
+        _tag(
+            run(_find_verbose_suggestions, text, protected, language), 3, "Optional wording change"
+        )
+    )
+    suggestions.extend(
+        _tag(
+            run(_find_redundant_sentence_suggestions, text, protected),
+            3,
+            "Looks repeated, review before removing",
+        )
+    )
     suggestions.extend(_tag(run(_find_repeated_word_suggestions, text, protected), 1))
     suggestions.extend(_tag(run(_find_missing_space_suggestions, text, protected), 1))
     suggestions.extend(_tag(run(_find_space_before_punct_suggestions, text, protected), 1))
     suggestions.extend(_tag(run(_find_doubled_comma_suggestions, text, protected), 1))
-    suggestions.extend(_tag(run(_find_a_an_suggestions, text, protected),
-                            2, "a/an agreement"))
+    suggestions.extend(_tag(run(_find_a_an_suggestions, text, protected), 2, "a/an agreement"))
     suggestions.extend(_tag(run(_find_lowercase_i_suggestions, text, protected), 1))
     suggestions.extend(_tag(run(_find_capitalization_suggestions, text, protected), 1))
     # Real ask 2026-07-24 (Antonio, explicit override of the earlier Tier 3
@@ -2691,24 +4100,32 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
     # so the checkbox defaults ON and a bulk "Apply all" includes them; the
     # reason string is kept (harmless, currently unused by the UI, but free
     # documentation if a future card ever surfaces it).
-    suggestions.extend(_tag(run(_find_comma_after_intro_suggestions, text, protected),
-                            1, "Optional comma"))
-    suggestions.extend(_tag(run(_find_terminal_punctuation_suggestions, text, protected),
-                            1, "Add end punctuation?"))
+    suggestions.extend(
+        _tag(run(_find_comma_after_intro_suggestions, text, protected), 1, "Optional comma")
+    )
+    suggestions.extend(
+        _tag(
+            run(_find_terminal_punctuation_suggestions, text, protected), 1, "Add end punctuation?"
+        )
+    )
     # Confusables/agreement claim their spans FIRST, so the plain contraction
     # rule can't turn "he dont" into "he don't" (agreement still wrong) over
     # the top of the "he dont -> he doesn't" fix, and spell-check can't touch
     # a corrected homophone. Same priority pattern as contractions below.
-    confusables = _tag(run(_find_confusable_suggestions, text, protected),
-                       3, "Depends on meaning, review before applying")
+    confusables = _tag(
+        run(_find_confusable_suggestions, text, protected),
+        3,
+        "Depends on meaning, review before applying",
+    )
     suggestions.extend(confusables)
     confusable_spans = [(s["start"], s["end"]) for s in confusables]
     protected = protected + confusable_spans
     # Contractions claim their spans BEFORE spell-check, so "youre" is fixed
     # to "you're" (the right apostrophe form) instead of spell-check's blunt
     # "your". Same priority pattern as the misplaced-space rule below.
-    contractions = _tag(run(_find_contraction_suggestions, text, protected),
-                        2, "Missing apostrophe")
+    contractions = _tag(
+        run(_find_contraction_suggestions, text, protected), 2, "Missing apostrophe"
+    )
     suggestions.extend(contractions)
     contraction_spans = [(s["start"], s["end"]) for s in contractions]
     # Misplaced-space fixes must run BEFORE per-word spelling and then
@@ -2720,15 +4137,17 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
     # Orphan-letter joins ("t ake" -> "take") claim their span first, so the
     # broken fragment isn't separately capitalized/spell-"fixed" into garbage
     # ("T Ake"). Same priority pattern as the misplaced-space rule.
-    orphan = _tag(run(_find_orphan_letter_join_suggestions,
-        text, protected + contraction_spans), 1)
+    orphan = _tag(run(_find_orphan_letter_join_suggestions, text, protected + contraction_spans), 1)
     suggestions.extend(orphan)
     orphan_spans = [(s["start"], s["end"]) for s in orphan]
-    spacing = _tag(run(_find_misplaced_space_suggestions,
-        text, protected + contraction_spans + orphan_spans), 1)
+    spacing = _tag(
+        run(_find_misplaced_space_suggestions, text, protected + contraction_spans + orphan_spans),
+        1,
+    )
     suggestions.extend(spacing)
-    spelling_protected = protected + [(s["start"], s["end"]) for s in spacing] \
-        + contraction_spans + orphan_spans
+    spelling_protected = (
+        protected + [(s["start"], s["end"]) for s in spacing] + contraction_spans + orphan_spans
+    )
     suggestions.extend(_tag(run(_find_spelling_suggestions, text, spelling_protected), 1))
     # F20 (audit 2026-07-25, CONFIRMED live): a spelling fix that rewrites
     # the FINAL word contains the 1-char terminal-punctuation span inside it,
@@ -2740,22 +4159,35 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
     # host (a contraction, a filler trim) would make the Tier 1 mark hostage
     # to a checkbox the user may leave unticked.
     end_pos = len(text.rstrip())
-    term = next((s for s in suggestions
-                 if s["kind"] == "grammar" and s["end"] == end_pos
-                 and s["end"] - s["start"] == 1
-                 and len(s["replacement"]) == 2
-                 and s["replacement"][0] == s["original"]
-                 and s["replacement"][1] in ".!?"), None)
+    term = next(
+        (
+            s
+            for s in suggestions
+            if s["kind"] == "grammar"
+            and s["end"] == end_pos
+            and s["end"] - s["start"] == 1
+            and len(s["replacement"]) == 2
+            and s["replacement"][0] == s["original"]
+            and s["replacement"][1] in ".!?"
+        ),
+        None,
+    )
     if term is not None:
-        host = next((s for s in suggestions
-                     if s["kind"] == "spelling"
-                     and s["start"] <= term["start"] and s["end"] >= term["end"]),
-                    None)
+        host = next(
+            (
+                s
+                for s in suggestions
+                if s["kind"] == "spelling"
+                and s["start"] <= term["start"]
+                and s["end"] >= term["end"]
+            ),
+            None,
+        )
         if host is not None:
             host["replacement"] += term["replacement"][1]
             host["saved_tokens"] = max(
-                estimate_tokens(host["original"])
-                - estimate_tokens(host["replacement"]), 0)
+                estimate_tokens(host["original"]) - estimate_tokens(host["replacement"]), 0
+            )
             suggestions.remove(term)
     # Two rules can propose the IDENTICAL edit (real case 2026-07-22, market
     # audit: a sentence-initial "i" gets "Capitalize I" from the lowercase-i
@@ -2814,7 +4246,7 @@ def apply_suggestions(text: str, suggestions) -> str:
                         r = k["replacement"]
                         for i, ch in enumerate(r):
                             if ch.isalpha():
-                                k["replacement"] = r[:i] + ch.upper() + r[i + 1:]
+                                k["replacement"] = r[:i] + ch.upper() + r[i + 1 :]
                                 break
                         break
             continue
@@ -2826,7 +4258,7 @@ def apply_suggestions(text: str, suggestions) -> str:
     # earlier offsets stay valid.
     for i in range(len(kept) - 1, -1, -1):
         s = kept[i]
-        out = out[: s["start"]] + s["replacement"] + out[s["end"]:]
+        out = out[: s["start"]] + s["replacement"] + out[s["end"] :]
         # Normalize doubled spaces AT THIS EDIT'S SEAM only (a filler removal
         # leaves the space from each side: "hello  world"). This used to be a
         # whole-text re.sub(r"[ \t]{2,}", " ") and that was a real bug found
@@ -2864,7 +4296,7 @@ def apply_suggestions(text: str, suggestions) -> str:
     strict = text
     for i in range(len(kept) - 1, -1, -1):
         s = kept[i]
-        strict = strict[: s["start"]] + s["replacement"] + strict[s["end"]:]
+        strict = strict[: s["start"]] + s["replacement"] + strict[s["end"] :]
 
     def _norm(z):
         return re.sub(r"[ \t]+", " ", z)

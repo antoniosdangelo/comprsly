@@ -43,14 +43,17 @@ import time
 MODEL_IDLE_UNLOAD_SECONDS = 30
 _IDLE_CHECK_INTERVAL_SECONDS = 1
 
+
 def _app_dir():
     """Where Comprsly keeps its files: %LOCALAPPDATA%\Comprsly on Windows,
     the platform's own support folder elsewhere (XDG on Linux)."""
     if sys.platform.startswith("linux"):
         from platform_linux import paths
+
         return paths.support_dir()
     if sys.platform == "darwin":
         from platform_mac import paths
+
         return paths.support_dir()
     return os.path.join(os.environ.get("LOCALAPPDATA", "."), "Comprsly")
 
@@ -65,6 +68,7 @@ def _log(message):
             f.write(f"[{time.strftime('%H:%M:%S')}] local_model: {message}\n")
     except Exception:
         pass
+
 
 # Real bug found 2026-07-20: onnxruntime's CPU thread pool defaults to one
 # thread per logical core (22 on this machine) and busy-spins them for low
@@ -143,8 +147,7 @@ MODEL_SPECS = [
     {
         "key": "phi3-mini",
         "label": "Phi-3 Mini 4K Instruct (int4)",
-        "dir": os.path.join(_MODEL_ROOT, "cpu_and_mobile",
-                            "cpu-int4-rtn-block-32-acc-level-4"),
+        "dir": os.path.join(_MODEL_ROOT, "cpu_and_mobile", "cpu-int4-rtn-block-32-acc-level-4"),
         "filename": "phi3-mini-4k-instruct-cpu-int4-rtn-block-32-acc-level-4.onnx",
         "template": "phi3",
     },
@@ -164,6 +167,7 @@ def model_dir():
     """Resolved live rather than frozen at import, since which model is
     installed can change under a running app (a download finishing)."""
     return active_spec()["dir"]
+
 
 # Real, measured failure 2026-07-21 (10-prompt eval on the shipping build):
 # the old instruction was "Rewrite this to be as short as possible while
@@ -555,7 +559,9 @@ def _looks_bullet_lost(source_text, out_text):
 _STATUS_REQUEST_OPENER_RE = re.compile(
     r"^[\"']?(?:please\s+)?(?:update me on|let me know (?:the |about )?"
     r"(?:status|update)|give me an update on|any update on|"
-    r"what'?s the status of)\b", re.IGNORECASE)
+    r"what'?s the status of)\b",
+    re.IGNORECASE,
+)
 
 
 def _looks_like_fabricated_status_request(source_text, out_text):
@@ -584,7 +590,9 @@ def _looks_like_fabricated_status_request(source_text, out_text):
 _STATUS_OPENER_TRANSFORM_RE = re.compile(
     r"^[\"']?(?:please\s+)?(?:update me on|give me an update on|any update on|"
     r"let me know (?:the )?status (?:of|on)|what'?s the status of)\s+"
-    r"(?P<obj>.+?)\s*[.?]\s*", re.IGNORECASE)
+    r"(?P<obj>.+?)\s*[.?]\s*",
+    re.IGNORECASE,
+)
 
 
 def _defabricate_status_request(out_text):
@@ -600,14 +608,13 @@ def _defabricate_status_request(out_text):
     if not obj:
         return out_text
     obj = obj[0].upper() + obj[1:]
-    rest = out_text[m.end():].strip()
+    rest = out_text[m.end() :].strip()
     return f"{obj}:" + (f" {rest}" if rest else "")
+
 
 _TEMPLATES = {
     "phi3": (
-        "<|system|>\n{system}<|end|>\n"
-        "<|user|>\n<prompt>\n{text}\n</prompt><|end|>\n"
-        "<|assistant|>\n"
+        "<|system|>\n{system}<|end|>\n<|user|>\n<prompt>\n{text}\n</prompt><|end|>\n<|assistant|>\n"
     ),
     "chatml": (  # Qwen2.5 and most other modern instruct models
         "<|im_start|>system\n{system}<|im_end|>\n"
@@ -625,8 +632,8 @@ _TEMPLATES = {
 # distinct instructions SHOULD compress to two lines/paragraphs, so a blank
 # line is no longer treated as ramble.
 _RAMBLE_SPLIT = re.compile(
-    r"\n\s*(?:Alternatively|Or,|Or:|Another option|Here'?s another)",
-    re.IGNORECASE)
+    r"\n\s*(?:Alternatively|Or,|Or:|Another option|Here'?s another)", re.IGNORECASE
+)
 # Both chat formats' control tokens, plus the fence, in case the model echoes
 # them back rather than emitting them as real special tokens.
 _CONTROL_TOKENS = re.compile(r"<\|(?:end|user|assistant|system|im_end|im_start)\|>")
@@ -650,6 +657,7 @@ def _sanitize_fence(text):
     # U+200B spelled as an escape on purpose: an invisible literal char in
     # source is exactly the kind of thing a future edit deletes by accident.
     return _FENCE_IN_INPUT.sub("<" + "\u200b", text)
+
 
 _model_lock = threading.Lock()
 _model = None
@@ -728,6 +736,7 @@ def delete_model():
     below terminates any worker THIS process owns. If a lock still blocks it,
     the error is returned honestly rather than half-deleting."""
     import shutil
+
     if is_downloading():
         return False, "a download is in progress — wait for it to finish"
     try:
@@ -813,6 +822,7 @@ _DOWNLOAD_DEST_NAME = "qwen2.5-1.5b-instruct-int4-cpu"
 _DOWNLOAD_APPROX_MB = 1010
 _UA = {"User-Agent": "Comprsly/1.0"}
 
+
 def _is_plain_filename(name):
     """True only for a bare filename: no directory, no traversal, no drive.
 
@@ -844,10 +854,8 @@ _download_lock = threading.Lock()
 # settings/onboarding window); those subprocesses only WRITE a request file
 # and READ a progress file, both under LOCALAPPDATA so any process can reach
 # them regardless of who started the download.
-_DOWNLOAD_REQUEST_PATH = os.path.join(
-    _APP_DIR, "download_request.flag")
-_DOWNLOAD_PROGRESS_PATH = os.path.join(
-    _APP_DIR, "download_progress.json")
+_DOWNLOAD_REQUEST_PATH = os.path.join(_APP_DIR, "download_request.flag")
+_DOWNLOAD_PROGRESS_PATH = os.path.join(_APP_DIR, "download_progress.json")
 _last_progress_write = [0]
 
 
@@ -899,10 +907,8 @@ def consume_download_request():
 # loaded-state flows the other way through a status file that ONLY the main
 # process writes (guarded by enable_status_writes, so eval/tool scripts that
 # import this module never leave a stale status behind).
-_UNLOAD_REQUEST_PATH = os.path.join(
-    _APP_DIR, "unload_request.flag")
-_MODEL_STATUS_PATH = os.path.join(
-    _APP_DIR, "model_status.json")
+_UNLOAD_REQUEST_PATH = os.path.join(_APP_DIR, "unload_request.flag")
+_MODEL_STATUS_PATH = os.path.join(_APP_DIR, "model_status.json")
 _status_writes_enabled = [False]
 
 
@@ -970,8 +976,9 @@ def clear_stale_download_progress():
     if st and st.get("active"):
         try:
             with open(_DOWNLOAD_PROGRESS_PATH, "w", encoding="utf-8") as f:
-                json.dump({**st, "active": False,
-                           "error": "interrupted (app closed mid-download)"}, f)
+                json.dump(
+                    {**st, "active": False, "error": "interrupted (app closed mid-download)"}, f
+                )
             _log("cleared stale active download-progress file from a previous run")
         except Exception:
             pass
@@ -1031,23 +1038,34 @@ def download_model(progress_cb=None):
     _last_progress_write[0] = 0
     try:
         # 1. List the exact files that make up this model.
-        api = ("https://huggingface.co/api/models/%s/revision/%s"
-               % (_DOWNLOAD_REPO, _DOWNLOAD_REVISION))
-        info = _json.load(urllib.request.urlopen(
-            urllib.request.Request(api, headers=_UA), timeout=30))
-        files = [f["rfilename"] for f in info.get("siblings", [])
-                 if f["rfilename"].startswith(_DOWNLOAD_SUBFOLDER + "/")
-                 and not f["rfilename"].endswith("/.gitattributes")]
+        api = "https://huggingface.co/api/models/%s/revision/%s" % (
+            _DOWNLOAD_REPO,
+            _DOWNLOAD_REVISION,
+        )
+        info = _json.load(
+            urllib.request.urlopen(urllib.request.Request(api, headers=_UA), timeout=30)
+        )
+        files = [
+            f["rfilename"]
+            for f in info.get("siblings", [])
+            if f["rfilename"].startswith(_DOWNLOAD_SUBFOLDER + "/")
+            and not f["rfilename"].endswith("/.gitattributes")
+        ]
         if not files:
             raise RuntimeError("no model files found in the source repo")
 
         # 2. Total size up front (best-effort) so progress is a real percent.
         total = 0
         for rf in files:
-            url = "https://huggingface.co/%s/resolve/%s/%s" % (_DOWNLOAD_REPO, _DOWNLOAD_REVISION, rf)
+            url = "https://huggingface.co/%s/resolve/%s/%s" % (
+                _DOWNLOAD_REPO,
+                _DOWNLOAD_REVISION,
+                rf,
+            )
             try:
                 h = urllib.request.urlopen(
-                    urllib.request.Request(url, method="HEAD", headers=_UA), timeout=30)
+                    urllib.request.Request(url, method="HEAD", headers=_UA), timeout=30
+                )
                 total += int(h.headers.get("Content-Length", 0))
             except Exception:
                 pass
@@ -1074,16 +1092,19 @@ def download_model(progress_cb=None):
         _FILE_RETRY_ATTEMPTS = 3
         _FILE_RETRY_BACKOFF_SECONDS = 2
         for rf in files:
-            name = rf[len(_DOWNLOAD_SUBFOLDER) + 1:]
+            name = rf[len(_DOWNLOAD_SUBFOLDER) + 1 :]
             # This name came off the network. "cpu_and_mobile/../../../x.exe"
             # passes the startswith filter above, and os.path.join would then
             # write outside the download directory. A model file is always one
             # plain filename, so anything else is refused rather than cleaned
             # up: there is no legitimate case here worth preserving.
             if not _is_plain_filename(name):
-                raise RuntimeError(
-                    "refusing a model file with an unexpected path: %r" % (rf,))
-            url = "https://huggingface.co/%s/resolve/%s/%s" % (_DOWNLOAD_REPO, _DOWNLOAD_REVISION, rf)
+                raise RuntimeError("refusing a model file with an unexpected path: %r" % (rf,))
+            url = "https://huggingface.co/%s/resolve/%s/%s" % (
+                _DOWNLOAD_REPO,
+                _DOWNLOAD_REVISION,
+                rf,
+            )
             with _download_lock:
                 _download_state["file"] = name
             done_before_file = done
@@ -1092,8 +1113,10 @@ def download_model(progress_cb=None):
                 done = done_before_file  # discard any partial bytes from a prior failed attempt
                 try:
                     req = urllib.request.Request(url, headers=_UA)
-                    with urllib.request.urlopen(req, timeout=120) as r, \
-                            open(os.path.join(tmp, name), "wb") as out:
+                    with (
+                        urllib.request.urlopen(req, timeout=120) as r,
+                        open(os.path.join(tmp, name), "wb") as out,
+                    ):
                         while True:
                             chunk = r.read(262144)
                             if not chunk:
@@ -1114,7 +1137,9 @@ def download_model(progress_cb=None):
                     break  # this file succeeded
                 except Exception as e:
                     last_err = e
-                    _log(f"model download: {name} failed on attempt {attempt}/{_FILE_RETRY_ATTEMPTS} ({e})")
+                    _log(
+                        f"model download: {name} failed on attempt {attempt}/{_FILE_RETRY_ATTEMPTS} ({e})"
+                    )
                     if attempt < _FILE_RETRY_ATTEMPTS:
                         time.sleep(_FILE_RETRY_BACKOFF_SECONDS)
             if last_err is not None:
@@ -1134,8 +1159,10 @@ def download_model(progress_cb=None):
                 shutil.rmtree(dest, ignore_errors=True)
             os.rename(tmp, dest)
         except Exception as e:
-            msg = ("download completed but the files couldn't be moved into "
-                   "place (%s); the downloaded files were kept at %s" % (e, tmp))
+            msg = (
+                "download completed but the files couldn't be moved into "
+                "place (%s); the downloaded files were kept at %s" % (e, tmp)
+            )
             _log("model download swap failed: %s" % msg)
             with _download_lock:
                 _download_state["error"] = msg
@@ -1211,20 +1238,28 @@ def _ensure_loaded():
         try:
             started = time.time()
             config = og.Config(spec["dir"])
-            config.overlay(json.dumps({
-                "model": {"decoder": {"session_options": {
-                    "intra_op_num_threads": INTRA_OP_THREADS,
-                    "inter_op_num_threads": 1,
-                    # Measured 2026-07-25 (6-variant matrix, byte-identical
-                    # output, no latency cost): the CPU arena hoards freed
-                    # slabs instead of returning them to the OS; disabling it
-                    # cut ~205MB working set / ~330MB private. NOT touched:
-                    # enable_mem_pattern (measured zero effect) and
-                    # session.disable_prepacking (frees ~900MB private but
-                    # generation went 5s -> 153s, a 30x regression).
-                    "enable_cpu_mem_arena": False,
-                }}}
-            }))
+            config.overlay(
+                json.dumps(
+                    {
+                        "model": {
+                            "decoder": {
+                                "session_options": {
+                                    "intra_op_num_threads": INTRA_OP_THREADS,
+                                    "inter_op_num_threads": 1,
+                                    # Measured 2026-07-25 (6-variant matrix, byte-identical
+                                    # output, no latency cost): the CPU arena hoards freed
+                                    # slabs instead of returning them to the OS; disabling it
+                                    # cut ~205MB working set / ~330MB private. NOT touched:
+                                    # enable_mem_pattern (measured zero effect) and
+                                    # session.disable_prepacking (frees ~900MB private but
+                                    # generation went 5s -> 153s, a 30x regression).
+                                    "enable_cpu_mem_arena": False,
+                                }
+                            }
+                        }
+                    }
+                )
+            )
             _model = og.Model(config)
             _tokenizer = og.Tokenizer(_model)
             _write_model_status()
@@ -1251,9 +1286,12 @@ _MAX_TOKENS_INPUT_RATIO = 1.15
 
 
 def _token_budget(source_token_count):
-    return int(max(_MAX_TOKENS_FLOOR,
-                   min(_MAX_TOKENS_CEILING,
-                       source_token_count * _MAX_TOKENS_INPUT_RATIO)))
+    return int(
+        max(
+            _MAX_TOKENS_FLOOR,
+            min(_MAX_TOKENS_CEILING, source_token_count * _MAX_TOKENS_INPUT_RATIO),
+        )
+    )
 
 
 def _fix_fabricated_status_request(source_text, cleaned):
@@ -1295,8 +1333,7 @@ def _clear_token_counts():
 def _record_token_counts(src_text, out_text):
     global _last_token_counts
     try:
-        counts = {"src": len(_tokenizer.encode(src_text)),
-                  "out": len(_tokenizer.encode(out_text))}
+        counts = {"src": len(_tokenizer.encode(src_text)), "out": len(_tokenizer.encode(out_text))}
     except Exception:
         # The idle checker can null _tokenizer between generation and here;
         # counts are a stat, never worth failing a finished rewrite over.
@@ -1400,11 +1437,18 @@ def rewrite_prompt(text, max_new_tokens=None, _system=None, _retry=False):
         bullet_lost = _looks_bullet_lost(text, cleaned)
         if not _retry and (collapsed or bullet_lost):
             reason = "collapsed" if collapsed else "lost bullet structure"
-            _log(f"rewrite via {spec['key']}: looks {reason} "
-                 f"({len(cleaned.split())}w from {len(text.split())}w source), retrying once")
-            retried, _ = rewrite_prompt(text, max_new_tokens,
-                                        _system=SYSTEM_PROMPT + _retry_reminder_for(text), _retry=True)
-            if retried and not _looks_collapsed(text, retried) and not _looks_bullet_lost(text, retried):
+            _log(
+                f"rewrite via {spec['key']}: looks {reason} "
+                f"({len(cleaned.split())}w from {len(text.split())}w source), retrying once"
+            )
+            retried, _ = rewrite_prompt(
+                text, max_new_tokens, _system=SYSTEM_PROMPT + _retry_reminder_for(text), _retry=True
+            )
+            if (
+                retried
+                and not _looks_collapsed(text, retried)
+                and not _looks_bullet_lost(text, retried)
+            ):
                 return _finish_rewrite(text, retried)
             # Real ask 2026-07-24 (Antonio): a compressed-but-imperfect result
             # beats a hard failure, the app should never hand back nothing.
@@ -1486,6 +1530,7 @@ def _run_cached(cache, system_prompt, text, max_new_tokens):
     fit the cached window -- the caller falls back to the fresh path on
     None, exactly the same contract the single-cache version had."""
     import onnxruntime_genai as og
+
     spec = active_spec()
     # system_prompt identity check (not just spec_key) matters for
     # _retry_cached specifically: since 2026-07-27 the retry reminder
@@ -1494,9 +1539,12 @@ def _run_cached(cache, system_prompt, text, max_new_tokens):
     # changes, or it would silently serve a stale prefix built for the
     # OTHER variant -- exactly the kind of cross-contamination that caused
     # the long_ramble regression this check exists to prevent.
-    if (cache["gen"] is None or cache["model"] is not _model
-            or cache["spec_key"] != spec["key"]
-            or cache.get("system_prompt") != system_prompt):
+    if (
+        cache["gen"] is None
+        or cache["model"] is not _model
+        or cache["spec_key"] != spec["key"]
+        or cache.get("system_prompt") != system_prompt
+    ):
         sys_block, _ = _split_template(spec, system=system_prompt)
         sys_tokens = _tokenizer.encode(sys_block)
         max_len = len(sys_tokens) + _CACHE_USER_SPAN
@@ -1505,13 +1553,17 @@ def _run_cached(cache, system_prompt, text, max_new_tokens):
         # primary path -- see the full story above rewrite_prompt's own
         # set_search_options call. This generator is built once and reused
         # for every retry on the warm path, so it needs the same mitigation.
-        params.set_search_options(max_length=max_len, do_sample=False,
-                                   repetition_penalty=1.05)
+        params.set_search_options(max_length=max_len, do_sample=False, repetition_penalty=1.05)
         gen = og.Generator(_model, params)
         gen.append_tokens(sys_tokens)
-        cache.update(gen=gen, checkpoint=gen.token_count(), model=_model,
-                     spec_key=spec["key"], max_len=max_len,
-                     system_prompt=system_prompt)
+        cache.update(
+            gen=gen,
+            checkpoint=gen.token_count(),
+            model=_model,
+            spec_key=spec["key"],
+            max_len=max_len,
+            system_prompt=system_prompt,
+        )
         _log(f"prefill cache built: {spec['key']}, {cache['checkpoint']} sys tokens")
 
     _, user_tmpl = _split_template(spec, system=system_prompt)
@@ -1558,15 +1610,19 @@ def rewrite_prompt_cached(text, max_new_tokens=None):
 
         if not cleaned:
             return None, "model returned an empty rewrite"
-        _log(f"rewrite (cached) via {spec['key']}: {source_tokens} -> "
-             f"{len(_tokenizer.encode(cleaned))} tokens, generated "
-             f"{len(output_tokens)}/{budget}")
+        _log(
+            f"rewrite (cached) via {spec['key']}: {source_tokens} -> "
+            f"{len(_tokenizer.encode(cleaned))} tokens, generated "
+            f"{len(output_tokens)}/{budget}"
+        )
         collapsed = _looks_collapsed(text, cleaned)
         bullet_lost = _looks_bullet_lost(text, cleaned)
         if collapsed or bullet_lost:
             reason = "collapsed" if collapsed else "lost bullet structure"
-            _log(f"rewrite (cached) via {spec['key']}: looks {reason} "
-                 f"({len(cleaned.split())}w from {len(text.split())}w source), retrying once")
+            _log(
+                f"rewrite (cached) via {spec['key']}: looks {reason} "
+                f"({len(cleaned.split())}w from {len(text.split())}w source), retrying once"
+            )
             # Real fix 2026-07-24 (latency audit): the retry now goes through
             # its OWN warm cache (_retry_cached) instead of the fully-fresh
             # path -- see _retry_cached's declaration for why a retry used to
@@ -1574,19 +1630,27 @@ def rewrite_prompt_cached(text, max_new_tokens=None):
             # time) for a result that, per that same live measurement, didn't
             # even end up better than the first attempt.
             retry_reminder = _retry_reminder_for(text)
-            retry_result = _run_cached(_retry_cached, SYSTEM_PROMPT + retry_reminder,
-                                        text, max_new_tokens)
+            retry_result = _run_cached(
+                _retry_cached, SYSTEM_PROMPT + retry_reminder, text, max_new_tokens
+            )
             if retry_result is not None:
                 retried, r_tokens, r_budget, r_source = retry_result
-                _log(f"retry (cached) via {spec['key']}: {r_source} -> "
-                     f"{len(_tokenizer.encode(retried)) if retried else 0} tokens, "
-                     f"generated {len(r_tokens)}/{r_budget}")
+                _log(
+                    f"retry (cached) via {spec['key']}: {r_source} -> "
+                    f"{len(_tokenizer.encode(retried)) if retried else 0} tokens, "
+                    f"generated {len(r_tokens)}/{r_budget}"
+                )
             else:
                 # Didn't fit the retry cache's window either: same fallback
                 # the primary path takes, fresh (uncached) generation.
-                retried, _ = rewrite_prompt(text, max_new_tokens,
-                                            _system=SYSTEM_PROMPT + retry_reminder, _retry=True)
-            if retried and not _looks_collapsed(text, retried) and not _looks_bullet_lost(text, retried):
+                retried, _ = rewrite_prompt(
+                    text, max_new_tokens, _system=SYSTEM_PROMPT + retry_reminder, _retry=True
+                )
+            if (
+                retried
+                and not _looks_collapsed(text, retried)
+                and not _looks_bullet_lost(text, retried)
+            ):
                 return _finish_rewrite(text, retried)
             # Best-effort, never a hard failure (2026-07-24, Antonio): return
             # whichever candidate kept more words, same as rewrite_prompt.
@@ -1614,8 +1678,12 @@ def _clean_output(raw):
     text = _RAMBLE_SPLIT.split(text)[0].strip()
     # Models like to wrap the whole thing in quotes, or prefix it.
     text = text.strip('"').strip()
-    text = re.sub(r"^(?:compressed prompt|here'?s? the compressed prompt|output)\s*[:\-]\s*",
-                  "", text, flags=re.IGNORECASE).strip()
+    text = re.sub(
+        r"^(?:compressed prompt|here'?s? the compressed prompt|output)\s*[:\-]\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    ).strip()
     return text.strip('"').strip()
 
 
@@ -1661,8 +1729,13 @@ def _ensure_worker():
             flags = 0x08000000 | 0x00004000
         proc = subprocess.Popen(
             _worker_command(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8", bufsize=1, creationflags=flags,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
+            creationflags=flags,
         )
         _worker_proc[0] = proc
         _write_model_status()
@@ -1739,7 +1812,7 @@ def rewrite_prompt_via_subprocess_ex(text, max_new_tokens=None):
                 try:
                     for line in proc.stdout:
                         if line.startswith(_RESULT_SENTINEL):
-                            holder["data"] = line[len(_RESULT_SENTINEL):].strip()
+                            holder["data"] = line[len(_RESULT_SENTINEL) :].strip()
                             return
                     holder["err"] = "worker closed its output"
                 except Exception as e:
@@ -1758,8 +1831,12 @@ def rewrite_prompt_via_subprocess_ex(text, max_new_tokens=None):
             # user has even read the result.
             _last_used_time[0] = time.time()
             resp = json.loads(holder["data"])
-            return (resp.get("rewritten"), resp.get("error"),
-                    resp.get("src_tokens"), resp.get("out_tokens"))
+            return (
+                resp.get("rewritten"),
+                resp.get("error"),
+                resp.get("src_tokens"),
+                resp.get("out_tokens"),
+            )
         except Exception as e:
             _log(f"worker IPC failed ({e}), falling back in-process")
             _terminate_worker()
@@ -1802,6 +1879,7 @@ def prewarm_via_subprocess():
                                 return
                     except Exception:
                         pass
+
                 t = threading.Thread(target=_read, daemon=True)
                 t.start()
                 t.join(_WORKER_REQUEST_TIMEOUT)
@@ -1874,20 +1952,35 @@ def run_inference_worker():
                     _run_cached(_retry_cached, SYSTEM_PROMPT + _RETRY_REMINDER, "warm up", None)
                 except Exception:
                     pass
-                out = {"warmed": True, "rewritten": None, "error": None,
-                       "src_tokens": None, "out_tokens": None}
+                out = {
+                    "warmed": True,
+                    "rewritten": None,
+                    "error": None,
+                    "src_tokens": None,
+                    "out_tokens": None,
+                }
             else:
                 # Cached path keeps the system-prompt prefill warm across
                 # requests (6-8x faster); self-falls-back on any issue.
-                rewritten, error = rewrite_prompt_cached(req.get("text", ""), req.get("max_new_tokens"))
+                rewritten, error = rewrite_prompt_cached(
+                    req.get("text", ""), req.get("max_new_tokens")
+                )
                 # Real tokenizer counts for the "tokens saved" stat, recorded
                 # by whichever rewrite path actually ran; None on error.
                 counts = get_last_token_counts()
-                out = {"rewritten": rewritten, "error": error,
-                       "src_tokens": counts.get("src"), "out_tokens": counts.get("out")}
+                out = {
+                    "rewritten": rewritten,
+                    "error": error,
+                    "src_tokens": counts.get("src"),
+                    "out_tokens": counts.get("out"),
+                }
         except Exception as e:
-            out = {"rewritten": None, "error": f"worker error: {e}",
-                   "src_tokens": None, "out_tokens": None}
+            out = {
+                "rewritten": None,
+                "error": f"worker error: {e}",
+                "src_tokens": None,
+                "out_tokens": None,
+            }
         try:
             outp.write(_RESULT_SENTINEL + json.dumps(out) + "\n")
             outp.flush()

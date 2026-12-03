@@ -52,7 +52,9 @@ class IEnumString(IUnknown):
     _iid_ = GUID("{00000101-0000-0000-C000-000000000046}")
     _methods_ = [
         COMMETHOD(
-            [], HRESULT, "Next",
+            [],
+            HRESULT,
+            "Next",
             (["in"], c_ulong, "celt"),
             (["out"], POINTER(c_wchar_p), "rgelt"),
             (["out"], POINTER(c_ulong), "pceltFetched"),
@@ -68,12 +70,16 @@ class ISpellChecker(IUnknown):
     _methods_ = [
         COMMETHOD([], HRESULT, "get_LanguageTag", (["out"], POINTER(c_wchar_p), "value")),
         COMMETHOD(
-            [], HRESULT, "Check",
+            [],
+            HRESULT,
+            "Check",
             (["in"], c_wchar_p, "text"),
             (["out"], POINTER(POINTER(IEnumSpellingError)), "value"),
         ),
         COMMETHOD(
-            [], HRESULT, "Suggest",
+            [],
+            HRESULT,
+            "Suggest",
             (["in"], c_wchar_p, "word"),
             (["out"], POINTER(POINTER(IEnumString)), "value"),
         ),
@@ -91,14 +97,20 @@ class ISpellCheckerFactory(IUnknown):
     # swapped; it went unnoticed because CreateSpellChecker, the only method
     # actually called, sits in slot 3 either way.
     _methods_ = [
-        COMMETHOD([], HRESULT, "get_SupportedLanguages", (["out"], POINTER(POINTER(IEnumString)), "value")),
         COMMETHOD(
-            [], HRESULT, "IsSupported",
+            [], HRESULT, "get_SupportedLanguages", (["out"], POINTER(POINTER(IEnumString)), "value")
+        ),
+        COMMETHOD(
+            [],
+            HRESULT,
+            "IsSupported",
             (["in"], c_wchar_p, "languageTag"),
             (["out"], POINTER(BOOL), "value"),
         ),
         COMMETHOD(
-            [], HRESULT, "CreateSpellChecker",
+            [],
+            HRESULT,
+            "CreateSpellChecker",
             (["in"], c_wchar_p, "languageTag"),
             (["out"], POINTER(POINTER(ISpellChecker)), "value"),
         ),
@@ -165,8 +177,9 @@ def _ensure_checker():
         return _tls.checker
     except Exception as e:
         _tls.init_error = f"{type(e).__name__}: {e}"
-        _log(f"UNAVAILABLE on thread {threading.get_ident()}, "
-             f"spelling disabled -> {_tls.init_error}")
+        _log(
+            f"UNAVAILABLE on thread {threading.get_ident()}, spelling disabled -> {_tls.init_error}"
+        )
         return None
 
 
@@ -239,7 +252,7 @@ def check(text, max_suggestions=3):
                 end = u16map[start + length]
                 start = u16map[start]
                 length = end - start
-            word = text[start:start + length]
+            word = text[start : start + length]
 
             suggestions = []
             if action == CORRECTIVE_ACTION_REPLACE:

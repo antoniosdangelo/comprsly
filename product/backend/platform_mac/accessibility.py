@@ -33,6 +33,7 @@ def _ax():
             return None
         import AppKit
         import ApplicationServices as AS
+
         _AX = {
             "running_app": AppKit.NSRunningApplication,
             "workspace": AppKit.NSWorkspace,
@@ -103,8 +104,7 @@ def _rung_focused_application():
     other attribute worked. Hence the rungs below rather than a second guess.
     """
     ax = _ax()
-    name = getattr(ax["AS"], "kAXFocusedApplicationAttribute",
-                   "AXFocusedApplication")
+    name = getattr(ax["AS"], "kAXFocusedApplicationAttribute", "AXFocusedApplication")
     err, app = ax["copy"](ax["systemwide"](), name, None)
     if err != 0 or app is None:
         return None, "attribute %r -> %s" % (str(name), _error(err))
@@ -121,8 +121,7 @@ def _rung_focused_ui_element():
     back through that application's own element like every other rung.
     """
     ax = _ax()
-    err, element = ax["copy"](ax["systemwide"](),
-                              ax["AS"].kAXFocusedUIElementAttribute, None)
+    err, element = ax["copy"](ax["systemwide"](), ax["AS"].kAXFocusedUIElementAttribute, None)
     if err != 0 or element is None:
         return None, _error(err)
     pid = _pid_from_element(element)
@@ -144,8 +143,8 @@ def _rung_front_window_owner():
     """
     import os
     import Quartz
-    options = (Quartz.kCGWindowListOptionOnScreenOnly
-               | Quartz.kCGWindowListExcludeDesktopElements)
+
+    options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
     windows = Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID)
     if not windows:
         return None, "the window server listed no windows"
@@ -156,8 +155,7 @@ def _rung_front_window_owner():
         pid = window.get("kCGWindowOwnerPID")
         if pid is None or int(pid) == mine:
             continue
-        return int(pid), "pid %d, %r" % (int(pid),
-                                         str(window.get("kCGWindowOwnerName", "")))
+        return int(pid), "pid %d, %r" % (int(pid), str(window.get("kCGWindowOwnerName", "")))
     return None, "%d windows on screen, none at layer 0" % len(windows)
 
 
@@ -181,8 +179,7 @@ def _rung_workspace():
     app = ax["workspace"].sharedWorkspace().frontmostApplication()
     if app is None:
         return None, "nothing reported as frontmost"
-    return int(app.processIdentifier()), "pid %d, possibly stale" % int(
-        app.processIdentifier())
+    return int(app.processIdentifier()), "pid %d, possibly stale" % int(app.processIdentifier())
 
 
 # In order. Each one answers the same question, "which process has the user's
@@ -232,9 +229,7 @@ def frontmost(trace=None):
         app = ax["running_app"].runningApplicationWithProcessIdentifier_(pid)
         if app is None:
             return (pid, "", "")
-        return (pid,
-                str(app.bundleIdentifier() or ""),
-                str(app.localizedName() or ""))
+        return (pid, str(app.bundleIdentifier() or ""), str(app.localizedName() or ""))
     except Exception:
         return None
 
@@ -257,6 +252,7 @@ def focused_element(trace=None):
         return None
     return _attr(app_element, ax["AS"].kAXFocusedUIElementAttribute)
 
+
 def _attr(element, name):
     """One accessibility attribute, or None.
 
@@ -275,7 +271,7 @@ def _attr(element, name):
 
 
 def element_role(element):
-    """"AXTextField", "AXTextArea" and so on, or None."""
+    """ "AXTextField", "AXTextArea" and so on, or None."""
     ax = _ax()
     if ax is None:
         return None
@@ -302,6 +298,7 @@ def element_rect(element):
         return None
     try:
         import CoreFoundation  # noqa: F401
+
         ok_p, p = AS.AXValueGetValue(pos, AS.kAXValueCGPointType, None)
         ok_s, s = AS.AXValueGetValue(size, AS.kAXValueCGSizeType, None)
         if not ok_p or not ok_s:
@@ -357,7 +354,8 @@ def window_rect_at(x, y):
     AS = ax["AS"]
     try:
         err, element = AS.AXUIElementCopyElementAtPosition(
-            ax["systemwide"](), float(x), float(y), None)
+            ax["systemwide"](), float(x), float(y), None
+        )
         if err != 0 or element is None:
             return None
     except Exception:

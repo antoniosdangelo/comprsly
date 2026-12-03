@@ -50,7 +50,7 @@ BADGE_WINDOW_TITLE = "Comprsly badge"
 # Windows colour key uses, so a square badge is at least the right colour.
 OPAQUE_BACKGROUND = "#0b0b0d"
 
-_SHAPE = None          # the loaded libraries, False once we know there are none
+_SHAPE = None  # the loaded libraries, False once we know there are none
 
 # Xlib's default error handler calls exit(). Not raises, not returns: exits.
 # So a protocol error in here takes Comprsly with it, which is what happened
@@ -71,7 +71,7 @@ def _record(_display, _event):
     return 0
 
 
-_SWALLOW = _HANDLER(_record)       # kept referenced, or ctypes frees it
+_SWALLOW = _HANDLER(_record)  # kept referenced, or ctypes frees it
 
 
 def _libs():
@@ -94,9 +94,15 @@ def _libs():
             x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
             x11.XDefaultRootWindow.restype = ctypes.c_ulong
             x11.XCreatePixmapFromBitmapData.argtypes = [
-                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p,
-                ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong,
-                ctypes.c_ulong, ctypes.c_uint]
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.c_char_p,
+                ctypes.c_uint,
+                ctypes.c_uint,
+                ctypes.c_ulong,
+                ctypes.c_ulong,
+                ctypes.c_uint,
+            ]
             x11.XCreatePixmapFromBitmapData.restype = ctypes.c_ulong
             x11.XFreePixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
             x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
@@ -107,17 +113,28 @@ def _libs():
             x11.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
             x11.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
             x11.XQueryTree.argtypes = [
-                ctypes.c_void_p, ctypes.c_ulong,
-                ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_ulong),
                 ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)),
-                ctypes.POINTER(ctypes.c_uint)]
+                ctypes.POINTER(ctypes.c_uint),
+            ]
             x11.XFree.argtypes = [ctypes.c_void_p]
             ext.XShapeQueryExtension.argtypes = [
-                ctypes.c_void_p, ctypes.POINTER(ctypes.c_int),
-                ctypes.POINTER(ctypes.c_int)]
+                ctypes.c_void_p,
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+            ]
             ext.XShapeCombineMask.argtypes = [
-                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
-                ctypes.c_int, ctypes.c_ulong, ctypes.c_int]
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_ulong,
+                ctypes.c_int,
+            ]
             _SHAPE = (x11, ext)
         except Exception:
             _SHAPE = False
@@ -177,8 +194,7 @@ def shape_available():
     previous = x11.XSetErrorHandler(ctypes.cast(_SWALLOW, ctypes.c_void_p))
     try:
         event, error = ctypes.c_int(0), ctypes.c_int(0)
-        return bool(ext.XShapeQueryExtension(display, ctypes.byref(event),
-                                             ctypes.byref(error)))
+        return bool(ext.XShapeQueryExtension(display, ctypes.byref(event), ctypes.byref(error)))
     except Exception:
         return None
     finally:
@@ -206,10 +222,15 @@ def _outermost(x11, display, window_id):
     children = ctypes.POINTER(ctypes.c_ulong)()
     count = ctypes.c_uint(0)
     current = window_id
-    for _ in range(8):                  # a desktop is not nested this deep
-        if not x11.XQueryTree(display, current, ctypes.byref(root),
-                              ctypes.byref(parent), ctypes.byref(children),
-                              ctypes.byref(count)):
+    for _ in range(8):  # a desktop is not nested this deep
+        if not x11.XQueryTree(
+            display,
+            current,
+            ctypes.byref(root),
+            ctypes.byref(parent),
+            ctypes.byref(children),
+            ctypes.byref(count),
+        ):
             return current
         if children:
             x11.XFree(children)
@@ -267,20 +288,17 @@ def cut_to_shape(win, image):
     mask = 0
     try:
         event, error = ctypes.c_int(0), ctypes.c_int(0)
-        if not ext.XShapeQueryExtension(display, ctypes.byref(event),
-                                        ctypes.byref(error)):
-            return False                  # an X server without SHAPE
+        if not ext.XShapeQueryExtension(display, ctypes.byref(event), ctypes.byref(error)):
+            return False  # an X server without SHAPE
         buffer = ctypes.create_string_buffer(data, len(data))
         root = x11.XDefaultRootWindow(display)
-        mask = x11.XCreatePixmapFromBitmapData(display, root, buffer,
-                                               width, height, 1, 0, 1)
+        mask = x11.XCreatePixmapFromBitmapData(display, root, buffer, width, height, 1, 0, 1)
         if not mask:
             return False
         # ShapeBounding = 0, ShapeSet = 0. On the outermost window, because
         # a shape on an inner one is cut correctly and hidden behind the
         # wrapper's own background: see _outermost.
-        ext.XShapeCombineMask(display, _outermost(x11, display, window_id),
-                              0, 0, 0, mask, 0)
+        ext.XShapeCombineMask(display, _outermost(x11, display, window_id), 0, 0, 0, mask, 0)
         # Synchronous on purpose. An asynchronous protocol error surfaces
         # later, in the middle of something else, and the caller would have
         # been told the badge was shaped when it was not.
@@ -344,8 +362,12 @@ def describe_native(win):
         frame = "?"
     try:
         return "inner=0x%x frame=%s mapped=%s viewable=%s geometry=%s" % (
-            win.winfo_id(), frame, win.winfo_ismapped(),
-            win.winfo_viewable(), win.winfo_geometry())
+            win.winfo_id(),
+            frame,
+            win.winfo_ismapped(),
+            win.winfo_viewable(),
+            win.winfo_geometry(),
+        )
     except Exception as exc:
         return "could not ask: %s" % exc
 

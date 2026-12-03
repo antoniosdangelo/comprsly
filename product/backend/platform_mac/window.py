@@ -54,8 +54,8 @@ def native_window(win, rect=None):
         return None
     try:
         import AppKit
-        showing = [w for w in AppKit.NSApplication.sharedApplication().windows()
-                   if w.isVisible()]
+
+        showing = [w for w in AppKit.NSApplication.sharedApplication().windows() if w.isVisible()]
     except Exception:
         return None
     if not showing:
@@ -66,15 +66,18 @@ def native_window(win, rect=None):
         return None
     try:
         import AppKit
+
         height = AppKit.NSScreen.screens()[0].frame().size.height
         want_x, want_y = rect.left, height - rect.bottom
         want_w, want_h = rect.right - rect.left, rect.bottom - rect.top
         for ns in showing:
             frame = ns.frame()
-            if (abs(frame.origin.x - want_x) <= 2
-                    and abs(frame.origin.y - want_y) <= 2
-                    and abs(frame.size.width - want_w) <= 2
-                    and abs(frame.size.height - want_h) <= 2):
+            if (
+                abs(frame.origin.x - want_x) <= 2
+                and abs(frame.origin.y - want_y) <= 2
+                and abs(frame.size.width - want_w) <= 2
+                and abs(frame.size.height - want_h) <= 2
+            ):
                 return ns
     except Exception:
         pass
@@ -108,6 +111,7 @@ def upgrade_to_clear(win, rect):
         return False
     try:
         import AppKit
+
         ns.setOpaque_(False)
         ns.setBackgroundColor_(AppKit.NSColor.clearColor())
         ns.setHasShadow_(False)
@@ -183,6 +187,7 @@ def attach_badge_image(win, rect, png_bytes):
     try:
         import AppKit
         import Foundation
+
         data = Foundation.NSData.dataWithBytes_length_(png_bytes, len(png_bytes))
         image = AppKit.NSImage.alloc().initWithData_(data)
         if image is None:
@@ -191,8 +196,7 @@ def attach_badge_image(win, rect, png_bytes):
         view = _image_view_class().alloc().initWithFrame_(content.bounds())
         view.setImage_(image)
         view.setImageScaling_(AppKit.NSImageScaleAxesIndependently)
-        view.setAutoresizingMask_(
-            AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
+        view.setAutoresizingMask_(AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable)
         content.addSubview_(view)
         return view
     except Exception:
@@ -206,6 +210,7 @@ def set_badge_image(view, png_bytes):
     try:
         import AppKit
         import Foundation
+
         data = Foundation.NSData.dataWithBytes_length_(png_bytes, len(png_bytes))
         image = AppKit.NSImage.alloc().initWithData_(data)
         if image is None:
@@ -236,6 +241,7 @@ def float_without_activating(win, rect=None):
         return False
     try:
         import AppKit
+
         ns.setLevel_(AppKit.NSStatusWindowLevel)
         ns.orderOut_(None)
         ns.orderFrontRegardless()
@@ -252,20 +258,28 @@ def describe_native(win, rect=None):
         showing = "unknown"
         try:
             import AppKit
-            showing = str(len([
-                w for w in AppKit.NSApplication.sharedApplication().windows()
-                if w.isVisible()]))
+
+            showing = str(
+                len(
+                    [w for w in AppKit.NSApplication.sharedApplication().windows() if w.isVisible()]
+                )
+            )
         except Exception:
             pass
         return "not found, %s visible window(s) in this app" % showing
     try:
         frame = ns.frame()
-        return ("key=%s visible=%s opaque=%s alpha=%.2f level=%s "
-                "frame=%.0fx%.0f+%.0f+%.0f"
-                % (bool(ns.isKeyWindow()), bool(ns.isVisible()),
-                   bool(ns.isOpaque()), float(ns.alphaValue()), int(ns.level()),
-                   frame.size.width, frame.size.height,
-                   frame.origin.x, frame.origin.y))
+        return "key=%s visible=%s opaque=%s alpha=%.2f level=%s frame=%.0fx%.0f+%.0f+%.0f" % (
+            bool(ns.isKeyWindow()),
+            bool(ns.isVisible()),
+            bool(ns.isOpaque()),
+            float(ns.alphaValue()),
+            int(ns.level()),
+            frame.size.width,
+            frame.size.height,
+            frame.origin.x,
+            frame.origin.y,
+        )
     except Exception as exc:
         return "could not be read: %s" % exc
 
@@ -292,9 +306,9 @@ def become_accessory_app():
         return False
     try:
         import AppKit
+
         app = AppKit.NSApplication.sharedApplication()
-        return bool(app.setActivationPolicy_(
-            AppKit.NSApplicationActivationPolicyAccessory))
+        return bool(app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory))
     except Exception:
         return False
 
@@ -369,8 +383,9 @@ def keep_on_top(win):
         return False
     if is_macos():
         try:
-            win.tk.call("::tk::unsupported::MacWindowStyle", "style",
-                        win._w, "utility", "noActivates")
+            win.tk.call(
+                "::tk::unsupported::MacWindowStyle", "style", win._w, "utility", "noActivates"
+            )
         except Exception:
             # Older Tk builds lack the call. The badge still floats; it may
             # take focus on click, which is worth knowing but not fatal.
@@ -404,8 +419,7 @@ def tk_rect(win):
     try:
         win.update_idletasks()
         left, top = win.winfo_x(), win.winfo_y()
-        return _Rect(left, top, left + win.winfo_width(),
-                     top + win.winfo_height())
+        return _Rect(left, top, left + win.winfo_width(), top + win.winfo_height())
     except Exception:
         return None
 
@@ -434,6 +448,7 @@ def float_card(win):
         return False
     try:
         import AppKit
+
         # Below the badge's level, so the badge still sits on top of the card
         # the way it does on Windows (see PersistentBadge.raise_to_front).
         ns.setLevel_(AppKit.NSFloatingWindowLevel)
@@ -459,6 +474,7 @@ def screen_work_area(x, y):
         return None
     try:
         import AppKit
+
         screens = AppKit.NSScreen.screens()
         if not screens:
             return None
@@ -468,16 +484,21 @@ def screen_work_area(x, y):
             frame = screen.frame()
             # Back into top left coordinates to ask the question.
             top = primary_height - (frame.origin.y + frame.size.height)
-            if (frame.origin.x <= x < frame.origin.x + frame.size.width
-                    and top <= y < top + frame.size.height):
+            if (
+                frame.origin.x <= x < frame.origin.x + frame.size.width
+                and top <= y < top + frame.size.height
+            ):
                 best = screen
                 break
         screen = best or screens[0]
         visible = screen.visibleFrame()
         top = primary_height - (visible.origin.y + visible.size.height)
-        return (int(visible.origin.x), int(top),
-                int(visible.origin.x + visible.size.width),
-                int(top + visible.size.height))
+        return (
+            int(visible.origin.x),
+            int(top),
+            int(visible.origin.x + visible.size.width),
+            int(top + visible.size.height),
+        )
     except Exception:
         return None
 
@@ -494,11 +515,10 @@ def activate_app(pid):
         return False
     try:
         import AppKit
-        app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(
-            int(pid))
+
+        app = AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(int(pid))
         if app is None:
             return False
-        return bool(app.activateWithOptions_(
-            AppKit.NSApplicationActivateIgnoringOtherApps))
+        return bool(app.activateWithOptions_(AppKit.NSApplicationActivateIgnoringOtherApps))
     except Exception:
         return False

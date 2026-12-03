@@ -102,9 +102,9 @@ class PaneWalk(unittest.TestCase):
     """The focused control is the caret; the badge needs the pane around it."""
 
     # Real measurements, 2026-11-22.
-    CARET = (422, -467, 429, -450)        # 7x17
+    CARET = (422, -467, 429, -450)  # 7x17
     SHARES_CARET_RECT = (422, -467, 429, -450)
-    PANE = (408, -1011, 1409, -399)       # 1001x612
+    PANE = (408, -1011, 1409, -399)  # 1001x612
 
     def test_walks_past_the_parent_that_shares_the_caret_rect(self):
         pane = FakeControl("", self.PANE)
@@ -172,7 +172,9 @@ class AiCliDetection(unittest.TestCase):
         # its path. Every marker must be scoped to a package.
         for markers, label in app.AI_CLI_CMDLINE_MARKERS:
             for marker in markers:
-                self.assertTrue(marker.startswith("@"), f"{label}: {marker!r} is not a package path")
+                self.assertTrue(
+                    marker.startswith("@"), f"{label}: {marker!r} is not a package path"
+                )
                 self.assertGreater(len(marker), 8, f"{label}: {marker!r} is too loose")
 
     def test_only_node_ever_triggers_a_cmdline_read(self):
@@ -189,6 +191,7 @@ class AiCliDetection(unittest.TestCase):
         # The exact shapes that must never trigger: a dev server, a build, a
         # test runner. Checked against the real matcher logic.
         import os as _os
+
         own = app._process_command_line(_os.getpid())
         self.assertIsNotNone(own, "should be able to read our own command line")
         self.assertIsNone(app._ai_cli_label_from_cmdline(_os.getpid()))
@@ -202,6 +205,7 @@ class AiCliDetection(unittest.TestCase):
         a false POSITIVE and so breaks fail closed, not merely staleness.
         """
         import os as _os
+
         app._cmdline_cache.clear()
         own = app._process_command_line(_os.getpid())
         self.assertIsNotNone(own)
@@ -220,6 +224,7 @@ class AiCliDetection(unittest.TestCase):
         # DIFFERENT creation time, as a dead process would have left it. The
         # live process must not pick that answer up.
         import os as _os
+
         pid = _os.getpid()
         app._cmdline_cache.clear()
         app._cmdline_cache[(pid, 1)] = "node.exe C:/some/dead/@google/gemini-cli/x.js"
@@ -256,7 +261,9 @@ class TerminalBadgeInLine(unittest.TestCase):
 
     def test_spans_the_pane_so_the_badge_docks_at_its_right_edge(self):
         caret = (400, 960, 411, 978)
-        r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
+        r = app._terminal_badge_rect(
+            self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code"
+        )
         self.assertEqual((r.left, r.right), (100, 1900))
         self.assertEqual(r.bottom - r.top, 18)
 
@@ -264,7 +271,9 @@ class TerminalBadgeInLine(unittest.TestCase):
         """Below the input, not beside it. The pane here is 100..1900 by
         0..1080, so the badge sits on 1062..1080 whatever the caret does."""
         caret = (400, 960, 411, 978)
-        r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
+        r = app._terminal_badge_rect(
+            self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code"
+        )
         self.assertEqual((r.top, r.bottom), (982, 1000))
 
     def test_it_does_not_move_when_the_caret_does(self):
@@ -272,22 +281,31 @@ class TerminalBadgeInLine(unittest.TestCase):
         including different lines and different columns, must all produce the
         same badge rect."""
         rects = set()
-        for caret in [(400, 960, 411, 978), (1800, 300, 1811, 318),
-                      (120, 1040, 131, 1058), (950, 500, 961, 518)]:
-            r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0,
-                                         app._SimpleRect(*caret), "Claude Code")
+        for caret in [
+            (400, 960, 411, 978),
+            (1800, 300, 1811, 318),
+            (120, 1040, 131, 1058),
+            (950, 500, 961, 518),
+        ]:
+            r = app._terminal_badge_rect(
+                self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code"
+            )
             rects.add((r.left, r.top, r.right, r.bottom))
         self.assertEqual(len(rects), 1, "the badge moved with the caret: %r" % (rects,))
 
     def test_it_never_renders_outside_the_pane(self):
         caret = (400, 960, 411, 978)
-        r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
+        r = app._terminal_badge_rect(
+            self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code"
+        )
         self.assertLessEqual(r.bottom, 1000)
         self.assertGreaterEqual(r.top, 200)
 
     def test_carries_the_line_height_so_the_badge_can_fit_the_row(self):
         caret = (400, 960, 411, 978)
-        r = app._terminal_badge_rect(self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
+        r = app._terminal_badge_rect(
+            self._vscode(caret), "code.exe", 0, app._SimpleRect(*caret), "Claude Code"
+        )
         self.assertEqual(r.line_h, 18)
 
     def test_badge_is_drawn_no_taller_than_a_row_and_a_half(self):
@@ -304,8 +322,9 @@ class TerminalBadgeInLine(unittest.TestCase):
         """Browser chats have no line_h and must be untouched by any of this."""
         badge = app.PersistentBadge.__new__(app.PersistentBadge)
         badge.MIN_SIZE = app.PersistentBadge.MIN_SIZE
-        self.assertEqual(badge._size_for_rect(app._SimpleRect(100, 500, 900, 560)),
-                         app.BADGE_ICON_SIZE)
+        self.assertEqual(
+            badge._size_for_rect(app._SimpleRect(100, 500, 900, 560)), app.BADGE_ICON_SIZE
+        )
 
     def test_never_shrinks_below_the_clickable_floor(self):
         badge = app.PersistentBadge.__new__(app.PersistentBadge)
@@ -317,14 +336,18 @@ class TerminalBadgeInLine(unittest.TestCase):
     def test_all_four_clis_dock_at_the_same_inset(self):
         """He asked for the badge to be the same on all of them. It was not:
         Claude Code carried a 64 px override the others never had."""
-        insets = {app._badge_inset_for(c) for c in
-                  ("Claude Code", "Codex CLI", "Gemini CLI", "Copilot CLI")}
+        insets = {
+            app._badge_inset_for(c)
+            for c in ("Claude Code", "Codex CLI", "Gemini CLI", "Copilot CLI")
+        }
         self.assertEqual(len(insets), 1)
 
     def test_no_pane_found_keeps_the_old_fallback(self):
         caret = (400, 960, 411, 978)
         lone = FakeControl("Terminal 1, input", caret, parent=None)
-        self.assertIsNone(app._terminal_badge_rect(lone, "code.exe", 0, app._SimpleRect(*caret), "Claude Code"))
+        self.assertIsNone(
+            app._terminal_badge_rect(lone, "code.exe", 0, app._SimpleRect(*caret), "Claude Code")
+        )
 
 
 if __name__ == "__main__":

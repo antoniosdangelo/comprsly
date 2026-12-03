@@ -48,7 +48,10 @@ def import_in_a_fresh_interpreter(name):
     product/backend on sys.path is the tool's own line."""
     return subprocess.run(
         [sys.executable, "-c", "import " + name],
-        cwd=TOOLS, capture_output=True, text=True, timeout=120,
+        cwd=TOOLS,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
 
 
@@ -58,7 +61,8 @@ class TheToolsThatImportTheAppStillImport(unittest.TestCase):
             with self.subTest(tool=name):
                 done = import_in_a_fresh_interpreter(name)
                 self.assertEqual(
-                    0, done.returncode,
+                    0,
+                    done.returncode,
                     "%s.py does not import. Its sys.path line probably points at "
                     "its own folder instead of ../backend:\n%s" % (name, done.stderr),
                 )

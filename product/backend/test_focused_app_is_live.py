@@ -149,8 +149,9 @@ class TheFirstRungThatAnswersWins(unittest.TestCase):
     def test_it_falls_through_the_attribute_that_failed_on_the_runner(self):
         """The round two failure, exactly: the attribute is refused, and the
         focused control is reachable, so its owner is the answer."""
-        ax = fake_ax({"AXFocusedApplication": CANNOT_COMPLETE,
-                      "AXFocusedUIElement": CONTROL}, {CONTROL: 77})
+        ax = fake_ax(
+            {"AXFocusedApplication": CANNOT_COMPLETE, "AXFocusedUIElement": CONTROL}, {CONTROL: 77}
+        )
         with installed(ax):
             trace = []
             pid, how = accessibility.focused_pid(trace)
@@ -162,8 +163,7 @@ class TheFirstRungThatAnswersWins(unittest.TestCase):
         """NSWorkspace is still here because it is right in a short lived
         process. It is LAST because it is the one that can be stale, which is
         the round one failure."""
-        self.assertEqual("NSWorkspace frontmostApplication",
-                         accessibility._RUNGS[-1][0])
+        self.assertEqual("NSWorkspace frontmostApplication", accessibility._RUNGS[-1][0])
 
     def test_the_cached_rung_still_answers_when_nothing_else_can(self):
         FakeWorkspace.frontmost_app = FakeApp("TextEdit", "com.apple.TextEdit", 77)
@@ -185,8 +185,7 @@ class TheFirstRungThatAnswersWins(unittest.TestCase):
             pid, how = accessibility.focused_pid(trace)
         self.assertIsNone(pid)
         self.assertIsNone(how)
-        self.assertEqual([name for name, _ in accessibility._RUNGS],
-                         [name for name, _ in trace])
+        self.assertEqual([name for name, _ in accessibility._RUNGS], [name for name, _ in trace])
         for name, note in trace:
             self.assertTrue(note, "%s said nothing about why" % name)
 
@@ -226,15 +225,17 @@ class TheControlComesFromTheApplicationElement(unittest.TestCase):
     rectangle and its text. Only the question of which pid has moved around."""
 
     def test_it_reads_the_control_through_the_app_element(self):
-        ax = fake_ax({"AXFocusedApplication": APP_ELEMENT,
-                      "AXFocusedUIElement": CONTROL}, {APP_ELEMENT: 77})
+        ax = fake_ax(
+            {"AXFocusedApplication": APP_ELEMENT, "AXFocusedUIElement": CONTROL}, {APP_ELEMENT: 77}
+        )
         with installed(ax):
             self.assertEqual(CONTROL, accessibility.focused_element())
 
     def test_it_asks_the_application_and_not_the_system_wide_element(self):
         asked = []
-        ax = fake_ax({"AXFocusedApplication": APP_ELEMENT,
-                      "AXFocusedUIElement": CONTROL}, {APP_ELEMENT: 77})
+        ax = fake_ax(
+            {"AXFocusedApplication": APP_ELEMENT, "AXFocusedUIElement": CONTROL}, {APP_ELEMENT: 77}
+        )
         original = ax["copy"]
 
         def copy(element, attribute, placeholder):
@@ -251,8 +252,7 @@ class FrontmostNamesTheApplication(unittest.TestCase):
     def test_pid_bundle_and_name(self):
         ax = fake_ax({"AXFocusedApplication": APP_ELEMENT}, {APP_ELEMENT: 77})
         with installed(ax):
-            self.assertEqual((77, "com.apple.TextEdit", "TextEdit"),
-                             accessibility.frontmost())
+            self.assertEqual((77, "com.apple.TextEdit", "TextEdit"), accessibility.frontmost())
 
     def test_an_app_that_has_already_gone_still_gives_a_pid(self):
         ax = fake_ax({"AXFocusedApplication": APP_ELEMENT}, {APP_ELEMENT: 404})
@@ -294,8 +294,9 @@ class TheDiagnosticsAreWiredUp(unittest.TestCase):
         path = os.path.join(HERE, "main_mac.py")
         with open(path, encoding="utf-8") as handle:
             tree = ast.parse(handle.read(), filename=path)
-        diagnose = next(n for n in tree.body
-                        if isinstance(n, ast.FunctionDef) and n.name == "diagnose")
+        diagnose = next(
+            n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "diagnose"
+        )
         src = ast.unparse(diagnose)
         self.assertIn("focused_pid", src)
         self.assertIn("trace", src)

@@ -12,6 +12,7 @@ writes the real settings.json and calls local_model directly; the main app
 reloads settings.json when this process exits (see main.open_settings). The
 floating badge and the review card stay native for now (Phase 3/4).
 """
+
 import base64
 import json
 import os
@@ -23,8 +24,8 @@ import time
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 
-import webview          # pywebview  (Edge WebView2 backend on Windows)
-import main as app      # settings schema + helpers (module-level only, no GUI)
+import webview  # pywebview  (Edge WebView2 backend on Windows)
+import main as app  # settings schema + helpers (module-level only, no GUI)
 import local_model
 
 
@@ -38,7 +39,7 @@ def _asset_uri(name):
         return ""
 
 
-_window = [None]   # the live pywebview window, so js_api can close it
+_window = [None]  # the live pywebview window, so js_api can close it
 
 
 def _screen_center(width, height):
@@ -56,15 +57,24 @@ def _screen_center(width, height):
     try:
         import ctypes
         from ctypes import wintypes
+
         u = ctypes.windll.user32
 
         class RECT(ctypes.Structure):
-            _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG),
-                        ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
+            _fields_ = [
+                ("left", wintypes.LONG),
+                ("top", wintypes.LONG),
+                ("right", wintypes.LONG),
+                ("bottom", wintypes.LONG),
+            ]
 
         class MONITORINFO(ctypes.Structure):
-            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", RECT),
-                        ("rcWork", RECT), ("dwFlags", wintypes.DWORD)]
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", RECT),
+                ("rcWork", RECT),
+                ("dwFlags", wintypes.DWORD),
+            ]
 
         MONITOR_DEFAULTTOPRIMARY = 1
         u.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
@@ -105,6 +115,7 @@ def _move_window_by_title(title, x, y):
     try:
         import ctypes
         from ctypes import wintypes
+
         u = ctypes.windll.user32
         u.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
         u.FindWindowW.restype = wintypes.HWND
@@ -114,11 +125,21 @@ def _move_window_by_title(title, x, y):
         SWP_NOSIZE = 0x0001
         SWP_NOZORDER = 0x0004
         SWP_SHOWWINDOW = 0x0040
-        u.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
-                                    ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        u.SetWindowPos.argtypes = [
+            wintypes.HWND,
+            wintypes.HWND,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
         u.SetWindowPos.restype = wintypes.BOOL
-        return bool(u.SetWindowPos(hwnd, None, int(x), int(y), 0, 0,
-                                    SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW))
+        return bool(
+            u.SetWindowPos(
+                hwnd, None, int(x), int(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW
+            )
+        )
     except Exception:
         return False
 
@@ -131,15 +152,24 @@ def _clamp_to_monitor(x, y, w, h):
     try:
         import ctypes
         from ctypes import wintypes
+
         u = ctypes.windll.user32
 
         class RECT(ctypes.Structure):
-            _fields_ = [("left", wintypes.LONG), ("top", wintypes.LONG),
-                        ("right", wintypes.LONG), ("bottom", wintypes.LONG)]
+            _fields_ = [
+                ("left", wintypes.LONG),
+                ("top", wintypes.LONG),
+                ("right", wintypes.LONG),
+                ("bottom", wintypes.LONG),
+            ]
 
         class MONITORINFO(ctypes.Structure):
-            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", RECT),
-                        ("rcWork", RECT), ("dwFlags", wintypes.DWORD)]
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("rcMonitor", RECT),
+                ("rcWork", RECT),
+                ("dwFlags", wintypes.DWORD),
+            ]
 
         u.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
         u.MonitorFromPoint.restype = ctypes.c_void_p
@@ -158,10 +188,11 @@ def _clamp_to_monitor(x, y, w, h):
 def _load_html(name):
     with open(app.resource_path(os.path.join("webui", name)), "r", encoding="utf-8") as f:
         html = f.read()
-    return (html
-            .replace("__BADGE_URI__", _asset_uri("badge.png"))
-            .replace("__LOGO_URI__", _asset_uri("logo.png"))
-            .replace("__MARK_DARK_URI__", _asset_uri("mark_dark.png")))
+    return (
+        html.replace("__BADGE_URI__", _asset_uri("badge.png"))
+        .replace("__LOGO_URI__", _asset_uri("logo.png"))
+        .replace("__MARK_DARK_URI__", _asset_uri("mark_dark.png"))
+    )
 
 
 class Bridge:
@@ -172,10 +203,16 @@ class Bridge:
     # ---- read ----
     def get_state(self):
         s = app.load_settings()
-        cats = [{
-            "id": c, "flag": app.CATEGORY_SETTING[c], "label": app.CATEGORY_LABEL[c],
-            "blurb": app.CATEGORY_BLURB[c], "on": bool(s.get(app.CATEGORY_SETTING[c])),
-        } for c in app.APP_CATEGORIES]
+        cats = [
+            {
+                "id": c,
+                "flag": app.CATEGORY_SETTING[c],
+                "label": app.CATEGORY_LABEL[c],
+                "blurb": app.CATEGORY_BLURB[c],
+                "on": bool(s.get(app.CATEGORY_SETTING[c])),
+            }
+            for c in app.APP_CATEGORIES
+        ]
         return {
             "version": app.APP_VERSION,
             "ai_enabled": bool(s.get("ai_enabled")),
@@ -202,7 +239,7 @@ class Bridge:
             # MAIN process's child; this subprocess's own is_loaded() said
             # "Not loaded" while Task Manager showed 1.4GB.
             "loaded": local_model.is_loaded_cross_process(),
-            "size_gb": round(local_model.model_dir_size_bytes() / (1024 ** 3), 1) if dl else 0.0,
+            "size_gb": round(local_model.model_dir_size_bytes() / (1024**3), 1) if dl else 0.0,
             "pct": (int(st["done"] * 100 / st["total"]) if st.get("total") else 0),
             "error": st.get("error"),
         }
@@ -224,8 +261,9 @@ class Bridge:
         lt_now = time.localtime(now)
         day_index = {}
         for i in range(7):
-            t = time.mktime((lt_now.tm_year, lt_now.tm_mon,
-                             lt_now.tm_mday - (6 - i), 12, 0, 0, 0, 0, -1))
+            t = time.mktime(
+                (lt_now.tm_year, lt_now.tm_mon, lt_now.tm_mday - (6 - i), 12, 0, 0, 0, 0, -1)
+            )
             d = time.localtime(t)
             day_index[(d.tm_year, d.tm_yday)] = i
             labels.append(time.strftime("%a", d)[:1])
@@ -236,12 +274,20 @@ class Bridge:
                 buckets[i] += e.get("tokens_saved", 0)
         recent = []
         for e in reversed(h[-8:]):
-            recent.append({
-                "when": time.strftime("%b %d, %H:%M", time.localtime(e.get("timestamp", 0))),
-                "saved": e.get("tokens_saved", 0),
-                "ai": bool(e.get("used_ai")),
-            })
-        return {"total": total, "count": len(h), "days": buckets, "labels": labels, "recent": recent}
+            recent.append(
+                {
+                    "when": time.strftime("%b %d, %H:%M", time.localtime(e.get("timestamp", 0))),
+                    "saved": e.get("tokens_saved", 0),
+                    "ai": bool(e.get("used_ai")),
+                }
+            )
+        return {
+            "total": total,
+            "count": len(h),
+            "days": buckets,
+            "labels": labels,
+            "recent": recent,
+        }
 
     # ---- write ----
     def set_setting(self, key, value):
@@ -441,15 +487,24 @@ class Bridge:
             from ctypes import wintypes
 
             class _GUID(ctypes.Structure):
-                _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD),
-                            ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+                _fields_ = [
+                    ("Data1", wintypes.DWORD),
+                    ("Data2", wintypes.WORD),
+                    ("Data3", wintypes.WORD),
+                    ("Data4", ctypes.c_ubyte * 8),
+                ]
 
             # FOLDERID_Downloads {374DE290-123F-4565-9164-39C4925E467B}
-            fid = _GUID(0x374DE290, 0x123F, 0x4565,
-                        (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B))
+            fid = _GUID(
+                0x374DE290,
+                0x123F,
+                0x4565,
+                (ctypes.c_ubyte * 8)(0x91, 0x64, 0x39, 0xC4, 0x92, 0x5E, 0x46, 0x7B),
+            )
             out = ctypes.c_wchar_p()
             hr = ctypes.windll.shell32.SHGetKnownFolderPath(
-                ctypes.byref(fid), 0, None, ctypes.byref(out))
+                ctypes.byref(fid), 0, None, ctypes.byref(out)
+            )
             if hr == 0 and out.value:
                 path = out.value
                 ctypes.windll.ole32.CoTaskMemFree(out)  # docs: the caller frees this
@@ -469,7 +524,8 @@ class Bridge:
             if not os.path.isdir(downloads):
                 return {"ok": False, "error": "no Downloads folder found"}
             candidates = [
-                os.path.join(downloads, n) for n in os.listdir(downloads)
+                os.path.join(downloads, n)
+                for n in os.listdir(downloads)
                 if n.lower().startswith("comprslysetup") and n.lower().endswith(".exe")
             ]
             if candidates:
@@ -486,6 +542,7 @@ class Bridge:
         live (2026-07-26), this was the "Coming soon" placeholder link."""
         try:
             import webbrowser
+
             webbrowser.open("https://comprsly.com")
             return {"ok": True}
         except Exception as e:
@@ -503,6 +560,7 @@ class Bridge:
         try:
             import urllib.parse
             import webbrowser
+
             subject = urllib.parse.quote(f"Comprsly issue report (v{app.APP_VERSION})")
             body = urllib.parse.quote(
                 "Describe what happened, and what you expected instead:\n\n\n"
@@ -527,10 +585,12 @@ def run():
             "Comprsly — Settings",
             html=_load_html("settings.html"),
             js_api=Bridge(),
-            width=1000, height=680, min_size=(860, 600),
+            width=1000,
+            height=680,
+            min_size=(860, 600),
             **kwargs,
         )
-        webview.start()   # blocks until the window closes; owns this process's main thread
+        webview.start()  # blocks until the window closes; owns this process's main thread
         return 0
     except Exception as e:
         local_model._log(f"web settings failed: {e}")
@@ -640,7 +700,9 @@ def run_settings_server():
             "Comprsly — Settings",
             html=_load_html("settings.html"),
             js_api=Bridge(),
-            width=1000, height=680, min_size=(860, 600),
+            width=1000,
+            height=680,
+            min_size=(860, 600),
             **kwargs,
         )
         try:
@@ -702,6 +764,7 @@ class ReviewBridge:
 
     def apply_grammar(self, idx):
         import suggestion_engine
+
         sugs = self.p.get("suggestions", [])
         chosen = [sugs[i] for i in idx if 0 <= i < len(sugs)]
         self._cleaned = suggestion_engine.apply_suggestions(self.p.get("text", ""), chosen)
@@ -717,10 +780,16 @@ class ReviewBridge:
         if err or not out:
             return {"optimized": None, "error": err or "empty"}
         import suggestion_engine
+
         s_tok = suggestion_engine.estimate_tokens(src)
         o_tok = suggestion_engine.estimate_tokens(out)
-        return {"optimized": out, "original": src, "saved": max(s_tok - o_tok, 0),
-                "src_tok": s_tok, "out_tok": o_tok}
+        return {
+            "optimized": out,
+            "original": src,
+            "saved": max(s_tok - o_tok, 0),
+            "src_tok": s_tok,
+            "out_tok": o_tok,
+        }
 
     def apply_text(self, text, close=True):
         self._emit({"action": "apply", "stage": "final", "text": text})
@@ -762,8 +831,8 @@ def run_reviewcard(payload_path):
         if "x" in r and "y" in r:
             kwargs["x"], kwargs["y"] = _clamp_to_monitor(r["x"], r["y"], w, h)
         _window[0] = webview.create_window(
-            "Comprsly", html=_load_html("reviewcard.html"),
-            js_api=ReviewBridge(payload), **kwargs)
+            "Comprsly", html=_load_html("reviewcard.html"), js_api=ReviewBridge(payload), **kwargs
+        )
         webview.start()
         return 0
     except Exception as e:
@@ -777,11 +846,11 @@ def run_reviewcard(payload_path):
 # server below creates the window ONCE (hidden), then just shows/moves/refreshes
 # it on command, so it pops instantly with the full HTML design. Commands arrive
 # as JSON lines on stdin; apply/dismiss actions still leave on stdout.
-_outp = [None]        # raw fd-1 writer (bound in run_reviewcard_server)
-_hwnd = [None]        # cached native window handle
+_outp = [None]  # raw fd-1 writer (bound in run_reviewcard_server)
+_hwnd = [None]  # cached native window handle
 _card_wh = [430, 560]
-_anchor = [100, 100, 58, 58]   # badge rect (x, y, w, h) from the last show
-_CARD_M = 12                    # inset: badge nests this far inside the corner
+_anchor = [100, 100, 58, 58]  # badge rect (x, y, w, h) from the last show
+_CARD_M = 12  # inset: badge nests this far inside the corner
 _CARD_MIN_H = 130
 _CARD_MAX_H = 900
 
@@ -797,17 +866,25 @@ _SW_HIDE = 0
 # the controller keeps painting, so an on-screen move shows real content.
 _OFFSCREEN = -32000
 _GWL_EXSTYLE = -20
-_WS_EX_TOOLWINDOW = 0x00000080     # keep it out of the taskbar / alt-tab
-_WS_EX_NOACTIVATE = 0x08000000     # show without stealing the text box's focus
+_WS_EX_TOOLWINDOW = 0x00000080  # keep it out of the taskbar / alt-tab
+_WS_EX_NOACTIVATE = 0x08000000  # show without stealing the text box's focus
 
 # Declare Win32 signatures ONCE. Without argtypes, ctypes passes HWND as a
 # 32-bit int and truncates it on 64-bit Windows, so SetWindowPos/ShowWindow
 # silently hit the wrong window (the warm card never appeared, 2026-07-23).
 import ctypes as _ct
 from ctypes import wintypes as _wt
+
 _U32 = _ct.windll.user32
-_U32.SetWindowPos.argtypes = [_wt.HWND, _wt.HWND, _ct.c_int, _ct.c_int,
-                              _ct.c_int, _ct.c_int, _wt.UINT]
+_U32.SetWindowPos.argtypes = [
+    _wt.HWND,
+    _wt.HWND,
+    _ct.c_int,
+    _ct.c_int,
+    _ct.c_int,
+    _ct.c_int,
+    _wt.UINT,
+]
 _U32.SetWindowPos.restype = _wt.BOOL
 _U32.ShowWindow.argtypes = [_wt.HWND, _ct.c_int]
 _U32.ShowWindow.restype = _wt.BOOL
@@ -890,8 +967,7 @@ def _make_toolwindow():
         return
     try:
         ex = _U32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
-        _U32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE,
-                               ex | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE)
+        _U32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, ex | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE)
     except Exception as e:
         local_model._log(f"card overlay style failed: {e}")
 
@@ -905,7 +981,7 @@ def _fit_and_show(h_css):
     fixed so the card grows/shrinks upward like the native card's _refit."""
     h_css = max(_CARD_MIN_H, min(int(h_css), _CARD_MAX_H))
     hwnd = _card_hwnd()
-    _make_toolwindow()   # re-assert no-taskbar / no-activate styles
+    _make_toolwindow()  # re-assert no-taskbar / no-activate styles
     # pywebview show() flips the WebView2 controller visible so it paints
     # (raw Win32 alone leaves it blank); SetWindowPos then forces the exact
     # physical geometry, overriding pywebview's logical-pixel placement.
@@ -923,8 +999,9 @@ def _fit_and_show(h_css):
     x = bx + bw + m - pw
     y = by + bh + m - ph
     x, y = _clamp_to_monitor(x, y, pw, ph)
-    _U32.SetWindowPos(hwnd, _HWND_TOPMOST, int(x), int(y), pw, ph,
-                      _SWP_NOACTIVATE | _SWP_SHOWWINDOW)
+    _U32.SetWindowPos(
+        hwnd, _HWND_TOPMOST, int(x), int(y), pw, ph, _SWP_NOACTIVATE | _SWP_SHOWWINDOW
+    )
 
 
 def _hide_window():
@@ -937,8 +1014,8 @@ def _hide_window():
 def _server_loop():
     """Runs in a pywebview background thread once the GUI is up. Reads JSON
     command lines from stdin and drives the warm window."""
-    _make_toolwindow()   # keep it out of the taskbar/alt-tab
-    _hide_window()       # park off-screen until the first show
+    _make_toolwindow()  # keep it out of the taskbar/alt-tab
+    _hide_window()  # park off-screen until the first show
     bridge = _bridge[0]
     inp = _inp[0]
     if inp is None:
@@ -957,8 +1034,10 @@ def _server_loop():
             if c == "show":
                 bridge.set_context(cmd.get("payload") or {})
                 b = cmd.get("badge") or {}
-                _anchor[0] = int(b.get("x", 100)); _anchor[1] = int(b.get("y", 100))
-                _anchor[2] = int(b.get("w", 58));  _anchor[3] = int(b.get("h", 58))
+                _anchor[0] = int(b.get("x", 100))
+                _anchor[1] = int(b.get("y", 100))
+                _anchor[2] = int(b.get("w", 58))
+                _anchor[3] = int(b.get("h", 58))
                 # Wait for the page's JS (window.__load) to exist before pushing
                 # the payload; the first show can arrive before the DOM is ready.
                 _ready.wait(timeout=8)
@@ -968,7 +1047,8 @@ def _server_loop():
                 # dead space and the position is right regardless of height.
                 r = _window[0].evaluate_js(
                     f"(function(){{if(window.__load){{window.__load({json.dumps(bridge.p)});"
-                    f"return String(window.__measure());}}return '0';}})()")
+                    f"return String(window.__measure());}}return '0';}})()"
+                )
                 try:
                     h = int(float(r))
                 except Exception:
@@ -991,6 +1071,7 @@ def _server_loop():
 _bridge = [None]
 _inp = [None]
 import threading as _threading
+
 _ready = _threading.Event()
 
 
@@ -1008,12 +1089,21 @@ def run_reviewcard_server():
         except Exception:
             _outp[0] = sys.stdout
 
-        _bridge[0] = ReviewBridge({"text": "", "suggestions": [], "ai_enabled": False,
-                                   "theme": "light"})
+        _bridge[0] = ReviewBridge(
+            {"text": "", "suggestions": [], "ai_enabled": False, "theme": "light"}
+        )
         _window[0] = webview.create_window(
-            "Comprsly", html=_load_html("reviewcard.html"),
-            js_api=_bridge[0], frameless=True, easy_drag=False, on_top=True,
-            focus=False, width=_card_wh[0], height=_card_wh[1], hidden=True)
+            "Comprsly",
+            html=_load_html("reviewcard.html"),
+            js_api=_bridge[0],
+            frameless=True,
+            easy_drag=False,
+            on_top=True,
+            focus=False,
+            width=_card_wh[0],
+            height=_card_wh[1],
+            hidden=True,
+        )
         # Signal the command loop once the DOM/JS is ready, so the first show
         # doesn't push a payload into a page that hasn't defined window.__load.
         try:
@@ -1034,7 +1124,9 @@ def run_onboarding():
             "Welcome to Comprsly",
             html=_load_html("onboarding.html"),
             js_api=Bridge(),
-            width=470, height=624, resizable=False,
+            width=470,
+            height=624,
+            resizable=False,
         )
         webview.start()
         return 0

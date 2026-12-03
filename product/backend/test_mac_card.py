@@ -43,6 +43,7 @@ class ADesignPixelInPoints(unittest.TestCase):
         Antonio looks at it, which is why the FACTOR is what is pinned here
         rather than the two results agreeing."""
         import mac_badge
+
         self.assertEqual(1 / 1.5, mac_card.POINT_SCALE)
         self.assertEqual(38, int(58 * mac_card.POINT_SCALE))
         self.assertEqual(mac_badge.BADGE_SIZE, int(58 * mac_card.POINT_SCALE))
@@ -61,24 +62,25 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
     def fake_families(self, families):
         class Root:
             pass
+
         import tkinter.font as tkfont
+
         original = tkfont.families
         tkfont.families = lambda root=None: tuple(families)
         self.addCleanup(setattr, tkfont, "families", original)
         return Root()
 
     def test_it_takes_the_best_family_it_finds(self):
-        root = self.fake_families(["Helvetica", "Helvetica Neue", "Monaco",
-                                   "Helvetica Neue Medium"])
-        self.assertEqual(("Helvetica Neue", "Helvetica Neue Medium"),
-                         mac_card.pick_fonts(root))
+        root = self.fake_families(
+            ["Helvetica", "Helvetica Neue", "Monaco", "Helvetica Neue Medium"]
+        )
+        self.assertEqual(("Helvetica Neue", "Helvetica Neue Medium"), mac_card.pick_fonts(root))
 
     def test_a_mac_without_the_semibold_face_reuses_the_plain_one(self):
         """The headings lose their weight contrast. That is a flatter card,
         not a broken one, and the log says which happened."""
         root = self.fake_families(["Helvetica Neue", "Monaco"])
-        self.assertEqual(("Helvetica Neue", "Helvetica Neue"),
-                         mac_card.pick_fonts(root))
+        self.assertEqual(("Helvetica Neue", "Helvetica Neue"), mac_card.pick_fonts(root))
 
     def test_a_mac_with_none_of_them_still_gets_a_family(self):
         root = self.fake_families(["Monaco", "Courier"])
@@ -88,6 +90,7 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
     def test_tk_refusing_to_answer_is_not_an_error(self):
         import tkinter.font as tkfont
+
         original = tkfont.families
 
         def explode(root=None):
@@ -95,14 +98,13 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
         tkfont.families = explode
         self.addCleanup(setattr, tkfont, "families", original)
-        self.assertEqual((mac_card.PLAIN_FAMILIES[0],) * 2,
-                         mac_card.pick_fonts(None))
+        self.assertEqual((mac_card.PLAIN_FAMILIES[0],) * 2, mac_card.pick_fonts(None))
 
 
 class WhatMacOSTellsTheSharedCard(unittest.TestCase):
-
     def setUp(self):
         import tkinter.font as tkfont
+
         original = tkfont.families
         tkfont.families = lambda root=None: ("Helvetica Neue",)
         self.addCleanup(setattr, tkfont, "families", original)
@@ -113,9 +115,12 @@ class WhatMacOSTellsTheSharedCard(unittest.TestCase):
         """The same check test_review_card makes of the Windows call: a name
         the card reads and nobody set raises on the user's screen."""
         from test_review_card import names_the_card_reads
-        empty = sorted(n for n in names_the_card_reads()
-                       if getattr(review_card, n, None) is None
-                       and n not in ("ImageTk", "GAP_PUNCH"))
+
+        empty = sorted(
+            n
+            for n in names_the_card_reads()
+            if getattr(review_card, n, None) is None and n not in ("ImageTk", "GAP_PUNCH")
+        )
         self.assertEqual([], empty)
 
     def test_there_is_no_colour_key_so_the_ring_is_not_punched(self):
@@ -134,12 +139,10 @@ class WhatMacOSTellsTheSharedCard(unittest.TestCase):
         self.assertIs(review_card._FlatButton, review_card.button_class())
 
     def test_the_font_choice_is_printed(self):
-        self.assertTrue(any("card fonts:" in line for line in self.said),
-                        self.said)
+        self.assertTrue(any("card fonts:" in line for line in self.said), self.said)
 
     def test_the_palette_is_the_light_one_windows_ships(self):
-        self.assertEqual(review_card.CARD_LIGHT["POPUP_BG"],
-                         review_card.POPUP_BG)
+        self.assertEqual(review_card.CARD_LIGHT["POPUP_BG"], review_card.POPUP_BG)
 
 
 class TheMacAsksAboutTheLanguageToo(unittest.TestCase):
@@ -158,9 +161,9 @@ class TheMacAsksAboutTheLanguageToo(unittest.TestCase):
 
     def test_no_mac_call_site_takes_the_english_default(self):
         import re
+
         for name in ("main_mac.py", "mac_card.py"):
-            bare = re.findall(r"suggestion_engine\.analyze\([^,)]*\)",
-                              self.source(name))
+            bare = re.findall(r"suggestion_engine\.analyze\([^,)]*\)", self.source(name))
             self.assertEqual([], bare, name)
 
     def test_they_all_go_through_the_shared_helper(self):
@@ -218,8 +221,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         self.assertEqual("accessibility", how)
         element, text = self.written[0]
         self.assertEqual("the text box", element)
-        self.assertEqual(suggestion_engine.apply_suggestions(self.SENTENCE, found),
-                         text)
+        self.assertEqual(suggestion_engine.apply_suggestions(self.SENTENCE, found), text)
         self.assertNotEqual(self.SENTENCE, text)
 
     def test_unticking_everything_writes_nothing_at_all(self):
@@ -239,8 +241,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         window with no way back to what they were typing."""
         mac_card.input.write_into = lambda element, text, settle=0.4: None
         card = self.card()
-        self.assertIsNone(card.apply(
-            suggestion_engine.analyze(self.SENTENCE)["suggestions"]))
+        self.assertIsNone(card.apply(suggestion_engine.analyze(self.SENTENCE)["suggestions"]))
         self.assertEqual([4242], self.activated)
 
     def test_what_happened_is_reported_to_the_caller(self):

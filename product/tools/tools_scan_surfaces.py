@@ -200,7 +200,9 @@ def main():
         inputs = probe["inputs"]
 
         if label:
-            verdict = "SUPPORTED" if inputs else "SUPPORTED, but nothing readable (guessed position)"
+            verdict = (
+                "SUPPORTED" if inputs else "SUPPORTED, but nothing readable (guessed position)"
+            )
         elif inputs:
             verdict = "ADDABLE: exposes a real input, just not recognised"
         elif probe["truncated"]:
@@ -208,19 +210,21 @@ def main():
         else:
             verdict = "HARD: no readable input exposed"
 
-        rows.append({
-            "process": process,
-            "friendly": INTERESTING.get(process, process),
-            "title": title[:70],
-            "app_label": label,
-            "recognised": bool(label),
-            "inputs": inputs,
-            "input_count": len(inputs),
-            "truncated": probe["truncated"],
-            "nodes_walked": probe["nodes"],
-            "error": probe["error"],
-            "verdict": verdict,
-        })
+        rows.append(
+            {
+                "process": process,
+                "friendly": INTERESTING.get(process, process),
+                "title": title[:70],
+                "app_label": label,
+                "recognised": bool(label),
+                "inputs": inputs,
+                "input_count": len(inputs),
+                "truncated": probe["truncated"],
+                "nodes_walked": probe["nodes"],
+                "error": probe["error"],
+                "verdict": verdict,
+            }
+        )
 
     # One row per process: the window with the most readable inputs wins.
     best = {}
@@ -232,11 +236,16 @@ def main():
     print(f"{'app':<20} {'process':<22} {'label':<12} {'inputs':<7} verdict")
     print("-" * 108)
     for r in sorted(best.values(), key=lambda x: (not x["recognised"], x["process"])):
-        print(f"{r['friendly'][:19]:<20} {r['process'][:21]:<22} "
-              f"{(r['app_label'] or '-')[:11]:<12} {r['input_count']:<7} {r['verdict']}")
+        print(
+            f"{r['friendly'][:19]:<20} {r['process'][:21]:<22} "
+            f"{(r['app_label'] or '-')[:11]:<12} {r['input_count']:<7} {r['verdict']}"
+        )
 
-    payload = {"scanned_at": datetime.now().isoformat(timespec="seconds"),
-               "app_version": app.APP_VERSION, "rows": list(best.values())}
+    payload = {
+        "scanned_at": datetime.now().isoformat(timespec="seconds"),
+        "app_version": app.APP_VERSION,
+        "rows": list(best.values()),
+    }
     with open(OUT, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=2)
     print(f"\nFull detail: {OUT}")

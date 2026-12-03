@@ -41,8 +41,10 @@ def available():
     if AVAILABLE is None:
         try:
             import gi
+
             gi.require_version("Atspi", "2.0")
             from gi.repository import Atspi  # noqa: F401
+
             AVAILABLE = True
         except Exception:
             AVAILABLE = False
@@ -57,6 +59,7 @@ def session_type():
     decides whether the product can run at all.
     """
     import os
+
     if os.environ.get("WAYLAND_DISPLAY"):
         return "wayland"
     if os.environ.get("DISPLAY"):

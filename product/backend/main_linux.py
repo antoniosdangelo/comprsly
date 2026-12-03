@@ -27,7 +27,7 @@ import suggestion_engine
 import platform_linux
 from platform_linux import accessibility, paths, window
 
-POLL_SECONDS = 0.7          # the cadence Windows and macOS both use
+POLL_SECONDS = 0.7  # the cadence Windows and macOS both use
 MIN_TEXT_LENGTH_TO_ANALYZE = 20
 
 
@@ -38,12 +38,13 @@ def configure_storage():
     gets the same product rather than two settings regimes.
     """
     import engine.storage as storage
-    paths.ensure_support_dir()      # the one place that may create it
+
+    paths.ensure_support_dir()  # the one place that may create it
     storage.configure(
-        default_settings={"cat_ai_chat": True, "ai_enabled": True,
-                          "theme": "light"},
+        default_settings={"cat_ai_chat": True, "ai_enabled": True, "theme": "light"},
         history_max_entries=500,
-        **paths.storage_paths())
+        **paths.storage_paths(),
+    )
 
 
 def suggestion_count(text):
@@ -62,12 +63,14 @@ def suggestion_count(text):
 def ai_status():
     """One line on the AI step: whether its engine loads, and the model."""
     if not linux_card.ai_available():
-        return ("the AI engine: missing, so only spelling and grammar (%s)"
-                % linux_card.AI_ERROR)
+        return "the AI engine: missing, so only spelling and grammar (%s)" % linux_card.AI_ERROR
     import local_model
+
     return "the AI engine loads; model %s" % (
-        "downloaded" if local_model.is_model_downloaded()
-        else "not downloaded yet, fetched on the first Compress")
+        "downloaded"
+        if local_model.is_model_downloaded()
+        else "not downloaded yet, fetched on the first Compress"
+    )
 
 
 def check():
@@ -103,8 +106,7 @@ def check():
         return 4
     print(ai_status())
     count, judged = suggestion_count(text)
-    print("the rules find: %d fix(es)%s"
-          % (count, "" if judged else ", too short to judge yet"))
+    print("the rules find: %d fix(es)%s" % (count, "" if judged else ", too short to judge yet"))
     print("Accessibility works and the badge has somewhere to go.")
     return 0
 
@@ -144,9 +146,10 @@ def badge_once(seconds=6.0):
     badge = linux_badge.LinuxBadge(root, on_click=lambda: clicks.append(1))
     where = badge.show(rect, count, checked)
     root.update()
-    print("badge drawn at: %d,%d %dx%d"
-          % (where.left, where.top, where.right - where.left,
-             where.bottom - where.top))
+    print(
+        "badge drawn at: %d,%d %dx%d"
+        % (where.left, where.top, where.right - where.left, where.bottom - where.top)
+    )
     print("transparency: %s" % badge.transparency)
     print("topmost: %s" % badge.topmost)
     print("x says: %s" % badge.native)
@@ -177,8 +180,7 @@ def card_once(seconds=None):
     element, rect, text = found
     analysis = suggestion_engine.analyze_in_its_own_language(text)
     if not analysis["suggestions"]:
-        print("nothing to fix in %d character(s), so there is no card"
-              % len(text))
+        print("nothing to fix in %d character(s), so there is no card" % len(text))
         return 4
     print("text box at: %s holding %d character(s)" % (rect, len(text)))
     print("the rules find: %d fix(es)" % len(analysis["suggestions"]))
@@ -224,9 +226,13 @@ def report_card(card):
         print("there is no apply button")
         return
     print("apply button says: %s" % button.cget("text"))
-    print("apply button centre: %d,%d"
-          % (button.winfo_rootx() + button.winfo_width() // 2,
-             button.winfo_rooty() + button.winfo_height() // 2))
+    print(
+        "apply button centre: %d,%d"
+        % (
+            button.winfo_rootx() + button.winfo_width() // 2,
+            button.winfo_rooty() + button.winfo_height() // 2,
+        )
+    )
 
 
 def watch(seconds=None):
@@ -280,27 +286,32 @@ def main(argv=None):
     # freezes the badge; local_model starts it with this flag.
     if "--inference-worker" in argv:
         import local_model
+
         local_model.run_inference_worker()
         return 0
     if "--download-model" in argv:
         import local_model
+
         ok, err = local_model.download_model()
         print("AI model downloaded" if ok else "download failed: %s" % err)
         return 0 if ok else 1
     parser = argparse.ArgumentParser(description="Comprsly for Linux")
-    parser.add_argument("--check", action="store_true",
-                        help="say what works here and what does not")
-    parser.add_argument("--badge-once", action="store_true",
-                        help="draw the badge once, report, and exit")
-    parser.add_argument("--card-once", action="store_true",
-                        help="open the review card once, report, and exit")
-    parser.add_argument("--seconds", type=float, default=0.0,
-                        help="how long to stay up; 0 means until you quit")
+    parser.add_argument(
+        "--check", action="store_true", help="say what works here and what does not"
+    )
+    parser.add_argument(
+        "--badge-once", action="store_true", help="draw the badge once, report, and exit"
+    )
+    parser.add_argument(
+        "--card-once", action="store_true", help="open the review card once, report, and exit"
+    )
+    parser.add_argument(
+        "--seconds", type=float, default=0.0, help="how long to stay up; 0 means until you quit"
+    )
     args = parser.parse_args(argv)
 
     if platform_linux.session_type() == "wayland" and not args.check:
-        print("Comprsly cannot place its badge on Wayland. Run --check for "
-              "the detail.")
+        print("Comprsly cannot place its badge on Wayland. Run --check for the detail.")
         return 3
 
     if args.check:

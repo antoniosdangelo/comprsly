@@ -53,6 +53,7 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
     def fake_families(self, families):
         import tkinter.font as tkfont
+
         original = tkfont.families
         tkfont.families = lambda root=None: tuple(families)
         self.addCleanup(setattr, tkfont, "families", original)
@@ -60,15 +61,13 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
     def test_it_takes_the_best_family_it_finds(self):
         self.fake_families(["DejaVu Sans", "Cantarell", "Cantarell Bold"])
-        self.assertEqual(("Cantarell", "Cantarell Bold"),
-                         linux_card.pick_fonts(None))
+        self.assertEqual(("Cantarell", "Cantarell Bold"), linux_card.pick_fonts(None))
 
     def test_a_desktop_without_the_bold_face_reuses_the_plain_one(self):
         """The headings lose their weight contrast. A flatter card, not a
         broken one, and the log says which happened."""
         self.fake_families(["Cantarell", "Monospace"])
-        self.assertEqual(("Cantarell", "Cantarell"),
-                         linux_card.pick_fonts(None))
+        self.assertEqual(("Cantarell", "Cantarell"), linux_card.pick_fonts(None))
 
     def test_a_desktop_with_none_of_them_still_gets_a_family(self):
         self.fake_families(["Monospace", "Fixed"])
@@ -78,6 +77,7 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
     def test_tk_refusing_to_answer_is_not_an_error(self):
         import tkinter.font as tkfont
+
         original = tkfont.families
 
         def explode(root=None):
@@ -91,9 +91,9 @@ class TheFontComesFromWhatIsInstalled(unittest.TestCase):
 
 
 class WhatLinuxTellsTheSharedCard(unittest.TestCase):
-
     def setUp(self):
         import tkinter.font as tkfont
+
         original = tkfont.families
         tkfont.families = lambda root=None: ("Cantarell",)
         self.addCleanup(setattr, tkfont, "families", original)
@@ -104,9 +104,13 @@ class WhatLinuxTellsTheSharedCard(unittest.TestCase):
         """The same check the other two platforms make: a name the card
         reads and nobody set raises on the user's screen."""
         from test_review_card import names_the_card_reads
-        empty = sorted(n for n in names_the_card_reads()
-                       if getattr(review_card, n, None) is None
-                       and n not in ("ImageTk", "GAP_PUNCH", "FLAT_BUTTONS"))
+
+        empty = sorted(
+            n
+            for n in names_the_card_reads()
+            if getattr(review_card, n, None) is None
+            and n not in ("ImageTk", "GAP_PUNCH", "FLAT_BUTTONS")
+        )
         self.assertEqual([], empty)
 
     def test_there_is_no_colour_key_so_the_ring_is_not_punched(self):
@@ -122,12 +126,10 @@ class WhatLinuxTellsTheSharedCard(unittest.TestCase):
         self.assertIs(review_card.tk.Button, review_card.button_class())
 
     def test_the_font_choice_is_printed(self):
-        self.assertTrue(any("card fonts:" in line for line in self.said),
-                        self.said)
+        self.assertTrue(any("card fonts:" in line for line in self.said), self.said)
 
     def test_the_palette_is_the_light_one_windows_ships(self):
-        self.assertEqual(review_card.CARD_LIGHT["POPUP_BG"],
-                         review_card.POPUP_BG)
+        self.assertEqual(review_card.CARD_LIGHT["POPUP_BG"], review_card.POPUP_BG)
 
 
 class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
@@ -143,8 +145,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
             return "accessibility"
 
         linux_card.accessibility.write_text = write_text
-        self.addCleanup(setattr, linux_card.accessibility, "write_text",
-                        original)
+        self.addCleanup(setattr, linux_card.accessibility, "write_text", original)
 
     def card(self):
         """A card with no Tk root. SuggestionPopup touches Tk only when it
@@ -152,7 +153,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         card = linux_card.LinuxCard(None)
         card.element = "the text box"
         card.text = SENTENCE
-        card.ai = False   # these are the step one rules; the AI has its own tests
+        card.ai = False  # these are the step one rules; the AI has its own tests
         return card
 
     def test_with_the_ai_step_one_hands_over_to_step_two(self):
@@ -160,8 +161,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         card = self.card()
         card.ai = True
         card.popup = _NoWindow()
-        found = suggestion_engine.analyze_in_its_own_language(
-            SENTENCE)["suggestions"]
+        found = suggestion_engine.analyze_in_its_own_language(SENTENCE)["suggestions"]
         card.apply(found)
         self.assertEqual(1, len(self.written))
         self.assertEqual(["collapse_step1"], card.popup.calls)
@@ -178,15 +178,13 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
 
     def test_the_ticked_fixes_are_written_to_that_element(self):
         card = self.card()
-        found = suggestion_engine.analyze_in_its_own_language(
-            SENTENCE)["suggestions"]
+        found = suggestion_engine.analyze_in_its_own_language(SENTENCE)["suggestions"]
         self.assertTrue(found, "the rules found nothing to tick")
         card.popup = _NoWindow()
         self.assertEqual("accessibility", card.apply(found))
         element, text = self.written[0]
         self.assertEqual("the text box", element)
-        self.assertEqual(
-            suggestion_engine.apply_suggestions(SENTENCE, found), text)
+        self.assertEqual(suggestion_engine.apply_suggestions(SENTENCE, found), text)
         self.assertNotEqual(SENTENCE, text)
 
     def test_unticking_everything_writes_nothing_at_all(self):
@@ -199,22 +197,20 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
 
     def test_what_happened_is_reported_to_the_caller(self):
         seen = []
-        card = linux_card.LinuxCard(None,
-                                    on_applied=lambda t, how: seen.append(how))
+        card = linux_card.LinuxCard(None, on_applied=lambda t, how: seen.append(how))
         card.element, card.text = "box", SENTENCE
         card.ai = False
         card.popup = _NoWindow()
-        card.apply(suggestion_engine.analyze_in_its_own_language(
-            SENTENCE)["suggestions"])
+        card.apply(suggestion_engine.analyze_in_its_own_language(SENTENCE)["suggestions"])
         self.assertEqual(["accessibility"], seen)
 
     def test_a_refused_write_is_reported_as_a_refusal(self):
         linux_card.accessibility.write_text = lambda element, text: None
         card = self.card()
         card.popup = _NoWindow()
-        self.assertIsNone(card.apply(
-            suggestion_engine.analyze_in_its_own_language(
-                SENTENCE)["suggestions"]))
+        self.assertIsNone(
+            card.apply(suggestion_engine.analyze_in_its_own_language(SENTENCE)["suggestions"])
+        )
 
 
 class _NoWindow(object):

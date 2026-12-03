@@ -47,10 +47,9 @@ def enable(app_path):
     except Exception:
         return False
     try:
-        subprocess.run(["launchctl", "load", "-w", path],
-                       capture_output=True, timeout=10)
+        subprocess.run(["launchctl", "load", "-w", path], capture_output=True, timeout=10)
     except Exception:
-        pass          # the plist is written; it will take effect next login
+        pass  # the plist is written; it will take effect next login
     return True
 
 
@@ -59,8 +58,7 @@ def disable():
     if not os.path.exists(path):
         return True
     try:
-        subprocess.run(["launchctl", "unload", "-w", path],
-                       capture_output=True, timeout=10)
+        subprocess.run(["launchctl", "unload", "-w", path], capture_output=True, timeout=10)
     except Exception:
         pass
     try:
