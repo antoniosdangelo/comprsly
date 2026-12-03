@@ -209,7 +209,15 @@ _EMOTICON_RE = re.compile(r"(?:^|\s)[:;=8xX][-~']?[)(\[\]DPpOo3*/\\|]+")
 _IDENTIFIER_RE = re.compile(r"\b\w+_\w+\b|\b[a-z]+[A-Z]\w*\b")
 _INDENTED_CODE_RE = re.compile(r"(?m)^(?: {4,}|\t).*$")
 
+# Code written inline: "self.teh = 1" or "obj.run()" must not become
+# "self. teh", and "~/docs/teh_notes.md" or "/etc/teh/conf" are paths, not
+# words to spell check.
+_DOTTED_CODE_RE = re.compile(r"\b[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?=\s*[=(\[])")
+_PATH_RE = re.compile(r"(?<!\S)(?:[A-Za-z]:)?[~.]*[/\\]?[\w.-]+(?:[/\\][\w.-]+)+[/\\]?")
+
 _PROTECTION_PATTERNS = (
+    _DOTTED_CODE_RE,
+    _PATH_RE,
     _CODE_FENCE_RE,
     _INLINE_CODE_RE,
     _URL_RE,
@@ -252,6 +260,7 @@ _TERMINAL_PUNCT_UNSAFE_PATTERNS = (
     _DOMAIN_RE,
     _DOTTED_ACRONYM_RE,
     _EMOTICON_RE,
+    _PATH_RE,
 )
 
 
@@ -301,6 +310,23 @@ _FILLER_PHRASES_BY_LANG = {"en": FILLER_PHRASES, "es": FILLER_PHRASES_ES}
 _VERBOSE_BY_LANG = {"en": VERBOSE_REPLACEMENTS, "es": VERBOSE_REPLACEMENTS_ES}
 
 
+def _widen_over_punctuation(text, start, end):
+    """Take the punctuation a deleted phrase leaves stranded, so "fix this.
+    Thanks in advance." ends "fix this." and not "fix this. ." """
+    before = text[:start].rstrip()
+    after = text[end:]
+    if before.endswith(","):
+        # "broken, thanks in advance." -> "broken."; mid-sentence keeps its comma
+        if not after.lstrip() or after.lstrip()[0] in ".!?":
+            return len(before) - 1, end
+    elif not before or before[-1] in ".!?":
+        # a whole sentence or opener: take its own mark and following spaces
+        m = re.match(r"[ 	]*[.!?,;:]+", after)
+        if m:
+            return len(before), end + m.end()
+    return start, end
+
+
 def _find_filler_suggestions(text, protected, lang="en"):
     # Match against the ORIGINAL text with IGNORECASE, with \b anchors
     # (audit 2026-07-25, both CONFIRMED live): matching re.escape(phrase)
@@ -316,6 +342,7 @@ def _find_filler_suggestions(text, protected, lang="en"):
             start, end = m.start(), m.end()
             if _overlaps_any(start, end, protected):
                 continue
+            start, end = _widen_over_punctuation(text, start, end)
             s = _make_suggestion(
                 "filler",
                 "Drop the pleasantries",
@@ -4234,6 +4261,11 @@ def apply_suggestions(text: str, suggestions) -> str:
         kept edit is FOLDED into that edit (its first letter is uppercased),
         so "lik ethis" at a sentence start becomes "Like this", not the
         lowercase "like this" that dropping the capital would leave."""
+    # Drop fixes whose span no longer holds their original text: the box was
+    # edited while the card was open, so the offsets point at other words.
+    suggestions = [
+        s for s in suggestions if s.get("original") in (None, text[s["start"] : s["end"]])
+    ]
     ordered = sorted(suggestions, key=lambda s: (s["start"], -(s["end"] - s["start"])))
     kept = []
     last_end = -1
@@ -4300,9 +4332,12 @@ def apply_suggestions(text: str, suggestions) -> str:
     def _norm(z):
         return re.sub(r"[ \t]+", " ", z)
 
+    # Keep the user's own leading indent and trailing blank lines.
+    lead = text[: len(text) - len(text.lstrip())]
+    trail = text[len(text.rstrip()) :]
     if _norm(out) != _norm(strict):
-        return text.strip()
-    return out.strip()
+        return text
+    return lead + out.strip() + trail
 
 
 def confidence_ratio(text: str, suggestions) -> float:

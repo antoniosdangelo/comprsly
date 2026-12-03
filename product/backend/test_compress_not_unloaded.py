@@ -42,5 +42,26 @@ class ACompressIsInUseForItsWholeRun(unittest.TestCase):
         self.assertEqual(0, local_model._inflight[0])
 
 
+class AColdWorkerGetsTimeToLoad(unittest.TestCase):
+    def test_fresh_or_idle_workers_get_the_long_wait(self):
+        import time
+        import types
+
+        fresh = types.SimpleNamespace()
+        warm = types.SimpleNamespace(last_done=time.time())
+        idle = types.SimpleNamespace(last_done=time.time() - 3600)
+        self.assertEqual(local_model._WORKER_COLD_TIMEOUT, local_model._timeout_for(fresh))
+        self.assertEqual(local_model._WORKER_REQUEST_TIMEOUT, local_model._timeout_for(warm))
+        self.assertEqual(local_model._WORKER_COLD_TIMEOUT, local_model._timeout_for(idle))
+
+
+class AShortDownloadIsNotFinished(unittest.TestCase):
+    def test_cut_off_file_raises_so_it_retries(self):
+        with self.assertRaises(IOError):
+            local_model._check_complete("1000", 400)
+        local_model._check_complete("1000", 1000)
+        local_model._check_complete(None, 400)  # no size sent: nothing to check
+
+
 if __name__ == "__main__":
     unittest.main()

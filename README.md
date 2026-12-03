@@ -8,7 +8,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 ## Install
 
-**Version 1.1.4** (December 2026). Free, no account.
+**Version 1.1.5** (December 2026). Free, no account.
 
 **Windows 10 and 11:** open the [Microsoft Store listing](https://apps.microsoft.com/detail/9N8W5HPJ4DHV) and click Get. Prefer not to use the Store? Run the [direct installer](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe). It is not signed yet, so Windows may warn you: click More info, then Run anyway.
 
@@ -64,7 +64,7 @@ Questions: [contact@comprsly.com](mailto:contact@comprsly.com)
 - [x] R11 · Comprsly for Linux as a single download (M)
 - [ ] R12 · Spanish language support (M)
 - [x] R13 · The Microsoft Store version catches up with the newest release (S)
-- [ ] R14 · Uses less memory when you are not typing (S)
+- [x] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
 
 Up next: R12
