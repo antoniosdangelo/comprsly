@@ -823,6 +823,11 @@ _DOWNLOAD_APPROX_MB = 1010
 _UA = {"User-Agent": "Comprsly/1.0"}
 
 
+def _check_complete(content_length, got):
+    if content_length and int(content_length) != got:
+        raise IOError(f"download cut short: got {got} of {content_length} bytes")
+
+
 def _is_plain_filename(name):
     """True only for a bare filename: no directory, no traversal, no drive.
 
@@ -1111,6 +1116,7 @@ def download_model(progress_cb=None):
             last_err = None
             for attempt in range(1, _FILE_RETRY_ATTEMPTS + 1):
                 done = done_before_file  # discard any partial bytes from a prior failed attempt
+                _last_progress_write[0] = done  # else progress freezes until the retry catches up
                 try:
                     req = urllib.request.Request(url, headers=_UA)
                     with (
@@ -1133,6 +1139,9 @@ def download_model(progress_cb=None):
                             if done - _last_progress_write[0] >= 2_000_000:
                                 _last_progress_write[0] = done
                                 _write_progress_file()
+                    # A dropped connection can end the stream early without an
+                    # error; a short file must fail and retry, not count as done.
+                    _check_complete(r.headers.get("Content-Length"), done - done_before_file)
                     last_err = None
                     break  # this file succeeded
                 except Exception as e:
@@ -1448,6 +1457,9 @@ def _rewrite_prompt(text, max_new_tokens=None, _system=None, _retry=False):
             f"{len(_tokenizer.encode(cleaned))} tokens, generated "
             f"{len(output_tokens)}/{budget}{' (HIT CAP)' if hit_cap else ''}"
         )
+        if hit_cap:
+            # The rewrite was cut off mid-sentence; never offer a version with its end missing.
+            return None, "rewrite hit the length cap"
         collapsed = _looks_collapsed(text, cleaned)
         bullet_lost = _looks_bullet_lost(text, cleaned)
         if not _retry and (collapsed or bullet_lost):
@@ -1639,6 +1651,8 @@ def _rewrite_prompt_cached(text, max_new_tokens=None):
             f"{len(_tokenizer.encode(cleaned))} tokens, generated "
             f"{len(output_tokens)}/{budget}"
         )
+        if len(output_tokens) >= budget:
+            return None, "rewrite hit the length cap"
         collapsed = _looks_collapsed(text, cleaned)
         bullet_lost = _looks_bullet_lost(text, cleaned)
         if collapsed or bullet_lost:
@@ -1725,6 +1739,14 @@ _RESULT_SENTINEL = "__COMPRSLY_RESULT__"
 _worker_proc = [None]
 _worker_lock = threading.Lock()
 _WORKER_REQUEST_TIMEOUT = 120  # seconds; a compress longer than this is treated as dead
+# A worker that has to load the model first (fresh, or idle long enough to
+# unload it) needs 70 to 100s on a normal PC and longer on a slow one.
+_WORKER_COLD_TIMEOUT = 480
+
+
+def _timeout_for(proc):
+    idle = time.time() - getattr(proc, "last_done", 0)
+    return _WORKER_REQUEST_TIMEOUT if idle < MODEL_IDLE_UNLOAD_SECONDS else _WORKER_COLD_TIMEOUT
 
 
 def _worker_alive():
@@ -1844,7 +1866,7 @@ def rewrite_prompt_via_subprocess_ex(text, max_new_tokens=None):
 
             t = threading.Thread(target=_read, daemon=True)
             t.start()
-            t.join(_WORKER_REQUEST_TIMEOUT)
+            t.join(_timeout_for(proc))
             if "data" not in holder:
                 _log(f"worker no-response ({holder.get('err')}), falling back in-process")
                 _terminate_worker()
@@ -1854,6 +1876,7 @@ def rewrite_prompt_via_subprocess_ex(text, max_new_tokens=None):
             # would otherwise land already "idle" and be torn down before the
             # user has even read the result.
             _last_used_time[0] = time.time()
+            proc.last_done = time.time()
             resp = json.loads(holder["data"])
             return (
                 resp.get("rewritten"),
@@ -1906,8 +1929,9 @@ def prewarm_via_subprocess():
 
                 t = threading.Thread(target=_read, daemon=True)
                 t.start()
-                t.join(_WORKER_REQUEST_TIMEOUT)
+                t.join(_timeout_for(proc))
                 if holder.get("ok"):
+                    proc.last_done = time.time()
                     # Completion bump, same reason as the compress path: the
                     # idle checker may have been blocked on _worker_lock this
                     # whole time with a stale pre-warm reading; without this a

@@ -649,7 +649,7 @@ BADGE_HEAT_MAX = 6  # suggestion count at which the ring is fully red
 # Displayed in the settings status bar and About. MUST be bumped together
 # with version_info.txt and installer.iss (it drifted to a stale 0.9.4 while
 # those advanced, so the UI lied about the version -- 2026-07-22).
-APP_VERSION = "1.1.4"
+APP_VERSION = "1.1.5"
 
 
 def _load_mark_dark_image(size):
@@ -2037,6 +2037,7 @@ def _write_console_records(pid, records):
             ok = _console_kernel32.WriteConsoleInputW(
                 h_in, arr, len(records), ctypes.byref(written)
             )
+            _console_kernel32.CloseHandle(h_in)  # one leaked handle per Apply otherwise
             return bool(ok) and written.value == len(records)
         finally:
             _console_kernel32.FreeConsole()
@@ -3403,13 +3404,6 @@ def run_keyboard_idle_watcher():
         log_exception("run_keyboard_idle_watcher")
 
 
-def idle_seconds():
-    last = _last_keystroke_time[0]
-    if last == 0.0:
-        return 999.0  # no keystroke observed yet this session, treat as idle
-    return time.time() - last
-
-
 def winspell_available():
     """Diagnostic helper so the log can show whether spell-check is live."""
     try:
@@ -3899,6 +3893,20 @@ def apply_new_text(
         # a direct write, fall through to the clipboard path below, which
         # refuses to touch anything until restore_field_focus proves the
         # caret is genuinely back in the user's box.
+        if pattern is not None and expected_old_text is not None:
+            # The user may have kept typing while the card was open (a compress
+            # takes seconds). Writing over that would lose it, so only take the
+            # direct route when the box still holds exactly what was analysed;
+            # otherwise the checked clipboard route below decides.
+            try:
+                still = " ".join((pattern.Value or "").split()) == " ".join(
+                    expected_old_text.split()
+                )
+            except Exception:
+                still = False
+            if not still:
+                log("apply_new_text: box changed since the card opened, skipping SetValue")
+                pattern = None
         if pattern is not None:
             try:
                 pattern.SetValue(new_text)
@@ -4299,9 +4307,8 @@ def apply_new_text(
                             log(
                                 f"apply_new_text (terminal): clear round {round_num} "
                                 f"did not confirm empty (len={len(pre_type) if pre_type else 'unreadable'}), "
-                                f"leftover={pre_type!r}, retrying"
+                                "retrying"
                             )
-                            _dump_terminal_diagnostic(f"clear round {round_num} stuck")
                     log(
                         f"apply_new_text (terminal): about to type, field reads len={len(pre_type) if pre_type else 0} right before"
                     )
@@ -4352,9 +4359,7 @@ def apply_new_text(
                         # content, a visibly garbled but recoverable line,
                         # not silent data loss and not a dead button.
                         state_desc = (
-                            "unreadable"
-                            if pre_type is None
-                            else f"still has {len(pre_type)} chars, leftover={pre_type!r}"
+                            "unreadable" if pre_type is None else f"still has {len(pre_type)} chars"
                         )
                         log(
                             f"apply_new_text (terminal): could not confirm the field was cleared before typing "
@@ -4894,49 +4899,6 @@ def _extract_terminal_input_line(doc_range, full_text):
 
     content = full_text[marker_pos + 1 : bottom_border.start()]
     return " ".join(content.split())
-
-
-def _dump_terminal_diagnostic(reason):
-    """Diagnostic only (pre-launch audit, 2026-07-27): writes the CURRENT
-    focused control's raw full_text plus exactly where the marker/border
-    match landed to a separate local file, never sent anywhere, so a live
-    repro of the "stuck on old content" bug can be inspected directly
-    instead of guessed at. Called only from the terminal apply path's own
-    stuck-detection, never during normal use."""
-    try:
-        control = auto.GetFocusedControl()
-        if control is None:
-            return
-        text_pattern = control.GetPattern(PatternId.TextPattern)
-        if text_pattern is None:
-            return
-        full_text = text_pattern.DocumentRange.GetText(-1)
-        marker_pos = full_text.rfind("❯") if full_text else -1
-        top_border = None
-        if full_text and marker_pos != -1:
-            for m in _BORDER_RUN_RE.finditer(full_text, 0, marker_pos):
-                top_border = m
-        bottom_border = None
-        if full_text and marker_pos != -1:
-            tail_search_cap = MAX_TERMINAL_WRAPPED_ROWS * CHARS_PER_LINE_GUESS
-            search_end = min(len(full_text), marker_pos + 1 + tail_search_cap)
-            bottom_border = _BORDER_RUN_RE.search(full_text, marker_pos + 1, search_end)
-        path = os.path.join(
-            os.environ.get("LOCALAPPDATA", "."), "Comprsly", "terminal_diagnostic_dump.txt"
-        )
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(f"\n=== {reason} @ {time.strftime('%H:%M:%S')} ===\n")
-            f.write(f"full_text length: {len(full_text) if full_text else 0}\n")
-            f.write(f"marker_pos: {marker_pos}\n")
-            f.write(
-                f"top_border: {(top_border.start(), top_border.end()) if top_border else None}\n"
-            )
-            f.write(
-                f"bottom_border: {(bottom_border.start(), bottom_border.end()) if bottom_border else None}\n"
-            )
-            f.write(f"RAW FULL TEXT:\n{full_text!r}\n")
-    except Exception as e:
-        log_exception(f"_dump_terminal_diagnostic: {e!r}")
 
 
 # Small inset from the box's OWN right edge, not a floating gap outside it
@@ -9869,7 +9831,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             log(
                                 f"AI compression stage failed ({error}), keeping the rules-cleaned text"
                             )
-                            popup.root.after(0, popup.dismiss)
+                            popup.root.after(
+                                0, lambda: popup.show_error(x, y, review_card.COMPRESS_FAILED)
+                            )
                             return
 
                         _last_compression["source"] = source_text
@@ -10026,122 +9990,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # (Runs after show_suggestions on the same after-queue, so
                     # the card exists and is deiconified first.)
                     popup.root.after(0, badge.raise_to_front)
-
-                def launch_web_card():
-                    import tempfile
-
-                    try:
-                        payload = {
-                            "text": base_text,
-                            "suggestions": base_analysis["suggestions"],
-                            "is_llm": is_llm,
-                            "ai_enabled": ai_enabled,
-                            "theme": "light",  # light-only now, see _apply_card_palette
-                            "width": 430,
-                            "height": 560,
-                            "rect": {"x": int(x), "y": int(y)},
-                        }
-                        fd, path = tempfile.mkstemp(suffix=".json", prefix="comprsly_rc_")
-                        os.close(fd)
-                        with open(path, "w", encoding="utf-8") as f:
-                            json.dump(payload, f)
-                        cmd = (
-                            [sys.executable, "--review-card", path]
-                            if getattr(sys, "frozen", False)
-                            else [sys.executable, os.path.abspath(__file__), "--review-card", path]
-                        )
-                        flags = 0x08000000 if os.name == "nt" else 0
-                        proc = subprocess.Popen(
-                            cmd,
-                            stdout=subprocess.PIPE,
-                            text=True,
-                            encoding="utf-8",
-                            creationflags=flags,
-                        )
-                    except Exception:
-                        log_exception("launch web review card")
-                        return False
-
-                    # The card is now the UI: hide the badge so it doesn't sit
-                    # on top of the card, and flag the watch loop to keep it
-                    # hidden until the card process exits.
-                    _review_card_open[0] = True
-                    badge.root.after(0, badge.hide)
-
-                    st = {"applied": base_text, "actions": 0}
-
-                    def reader():
-                        try:
-                            for line in proc.stdout:
-                                line = line.strip()
-                                if not line:
-                                    continue
-                                try:
-                                    msg = json.loads(line)
-                                except Exception:
-                                    continue
-                                if msg.get("action") == "apply":
-                                    st["actions"] += 1
-                                    new_text = msg.get("text", "")
-                                    used_ai = msg.get("stage") == "final"
-                                    prev = st["applied"]
-
-                                    def do(new_text=new_text, prev=prev, used_ai=used_ai):
-                                        try:
-                                            # Dormant path today (the warm
-                                            # card / native card front this
-                                            # one), but kept honest with the
-                                            # live callers (2026-07-25 audit):
-                                            # record only after the apply
-                                            # reports it really landed.
-                                            ok = apply_new_text(
-                                                root,
-                                                popup,
-                                                new_text,
-                                                target_hwnd=hwnd,
-                                                dismiss_after=False,
-                                                target_control=field,
-                                                expected_old_text=prev,
-                                                safe_write_only=safe_write_only,
-                                            )
-                                            if ok:
-                                                append_history(
-                                                    {
-                                                        "timestamp": time.time(),
-                                                        "tokens_saved": max(
-                                                            estimate_tokens(prev)
-                                                            - estimate_tokens(new_text),
-                                                            0,
-                                                        ),
-                                                        "used_ai": used_ai,
-                                                    }
-                                                )
-                                        except Exception:
-                                            log_exception("web card apply")
-
-                                    root.after(0, do)
-                                    st["applied"] = new_text
-                                elif msg.get("action") == "dismiss":
-                                    st["actions"] += 1
-                            proc.wait()
-                            try:
-                                os.remove(path)
-                            except OSError:
-                                pass
-                            if proc.returncode not in (0, None) and st["actions"] == 0:
-                                log(
-                                    f"web review card exited {proc.returncode} with no actions, Tk fallback"
-                                )
-                                _show_tk_card()
-                        except Exception:
-                            log_exception("web review card reader")
-                        finally:
-                            # Card closed: let the badge come back on the next
-                            # watch-loop tick.
-                            _review_card_open[0] = False
-
-                    threading.Thread(target=reader, daemon=True).start()
-                    return True
 
                 # Prefer the WARM web card (2026-07-23): the persistent server
                 # holds the full HTML design ready, so it pops instantly at the
