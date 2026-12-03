@@ -6,11 +6,11 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 ![The Comprsly review card, listing three ticked spelling and grammar fixes above an Apply 3 fixes button](docs/screenshot.png)
 
-**Version 1.1.1** (December 2026).
+**Version 1.1.2** (December 2026).
 
 - **Windows 10 and 11:** on the Microsoft Store, or as a [direct download](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe).
 - **Mac (beta):** a [free download](https://github.com/antoniosdangelo/comprsly/releases/download/mac/Comprsly-mac.tar.gz) for Macs with Apple silicon.
-- **Linux:** in progress.
+- **Linux (beta):** a [single download](https://github.com/antoniosdangelo/comprsly/releases/download/linux/Comprsly-x86_64.AppImage) for X11 desktops.
 
 ## What it does
 
@@ -30,6 +30,8 @@ Everywhere else it stays out of the way, by design.
 **Windows:** open the [Microsoft Store listing](https://apps.microsoft.com/detail/9N8W5HPJ4DHV) and click Get. Prefer not to use the Store? Run the [direct installer](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe). It is not signed yet, so Windows may warn you: click More info, then Run anyway.
 
 **Mac (beta):** download [Comprsly-mac.tar.gz](https://github.com/antoniosdangelo/comprsly/releases/download/mac/Comprsly-mac.tar.gz), open it and drag Comprsly into Applications. It is not signed by Apple yet, so the first time you open it go to System Settings, then Privacy & Security, and click Open Anyway. Then allow Accessibility when asked.
+
+**Linux (beta):** download [Comprsly-x86_64.AppImage](https://github.com/antoniosdangelo/comprsly/releases/download/linux/Comprsly-x86_64.AppImage), make it executable (right click, Properties, Allow executing, or `chmod +x` in a terminal) and run it. It works in X11 sessions, not Wayland, so pick "Xorg" or "X11" on the login screen if your desktop offers both. Run it with `--check` from a terminal to see what it can reach.
 
 Launch Comprsly once and a short setup screen walks you through it. After that it runs in the background and appears when you type in a supported app. It is free and there is no account.
 

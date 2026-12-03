@@ -1,0 +1,6 @@
+#!/bin/sh
+# What runs when somebody double clicks the AppImage, or runs it from a
+# terminal with --check. PyInstaller's own gi hook points GObject
+# introspection at the bundled typelibs, so nothing needs setting here.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/Comprsly" "$@"
