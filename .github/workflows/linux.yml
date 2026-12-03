@@ -1,5 +1,5 @@
 name: Linux
-# Builds nothing yet and tests the Linux layer on every pull request.
+# Tests the Linux layer on every pull request and builds the AppImage.
 #
 # The questions this answers were asked first, by linux-probe.yml, which
 # established on a real Ubuntu machine that AT-SPI reports a focused text
@@ -79,3 +79,73 @@ jobs:
         with:
           name: linux-smoke
           path: smoke-out/
+
+  # The download itself. ubuntu-22.04 rather than latest because an AppImage
+  # runs on any distribution with a glibc at least as new as the one it was
+  # built on, so the oldest supported runner reaches the most machines.
+  build:
+    needs: test
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install
+        # The system python3 in a venv that can see python3-gi, for the
+        # reason Comprsly-linux.spec gives: gi is a distribution package.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            python3-venv python3-gi gir1.2-atspi-2.0 python3-tk \
+            at-spi2-core xvfb dbus-x11 file
+          python3 -m venv --system-site-packages venv
+          venv/bin/pip install pyinstaller pillow
+      - name: Build Comprsly
+        working-directory: product/build
+        run: ../../venv/bin/pyinstaller Comprsly-linux.spec --noconfirm --clean
+      - name: Wrap it as an AppImage
+        run: |
+          mkdir -p AppDir/usr/bin
+          cp -a product/build/dist/Comprsly/. AppDir/usr/bin/
+          install -m755 product/build/appimage/AppRun AppDir/AppRun
+          cp product/frontend/assets/icon.png AppDir/comprsly.png
+          printf '[Desktop Entry]\nType=Application\nName=Comprsly\nExec=Comprsly\nIcon=comprsly\nCategories=Utility;\nTerminal=false\n' > AppDir/comprsly.desktop
+          wget -q https://github.com/AppImage/appimagetool/releases/download/1.9.0/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+          # Runners have no FUSE, so the tool unpacks itself instead of mounting.
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir Comprsly-x86_64.AppImage
+      - name: The packaged app starts and loads AT-SPI
+        # Nothing has focus on an empty desktop, so --check ends with "no text
+        # box" either way. What matters is that it got that far: a bundle
+        # whose gi did not travel says the bindings are missing instead.
+        run: |
+          out=$(xvfb-run -a dbus-run-session -- env APPIMAGE_EXTRACT_AND_RUN=1 \
+            ./Comprsly-x86_64.AppImage --check 2>&1) || true
+          echo "$out"
+          echo "$out" | grep -q '^session:'
+          ! echo "$out" | grep -qE 'bindings are missing|Traceback'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Comprsly-linux
+          path: Comprsly-x86_64.AppImage
+          if-no-files-found: error
+
+  # Merge to main = live, behind a fixed download link, like Windows and Mac.
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Comprsly-linux
+          path: out
+      - name: Publish to the fixed download link
+        run: |
+          gh release view linux >/dev/null 2>&1 || gh release create linux --title "Comprsly for Linux (beta)" --notes "Newest Linux build from main. X11 sessions only, see comprsly.com." --prerelease --target main
+          gh release upload linux out/Comprsly-x86_64.AppImage --clobber
