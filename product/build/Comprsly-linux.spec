@@ -26,13 +26,20 @@ which is the only honest test that they travelled.
 
 import os
 
-from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_all
 
 # The AI engine is a compiled library PyInstaller cannot see through, and it
 # loads onnxruntime's own libonnxruntime.so from that package's capi folder
 # at import time, so both have to travel.
 _ai_d, _ai_b, _ai_h = collect_all('onnxruntime_genai')
-_ai_b += collect_dynamic_libs('onnxruntime')
+# It finds that library by globbing onnxruntime/capi/libonnxruntime.so*, so
+# it goes in as a plain file at exactly that path; as a binary PyInstaller
+# would be free to move it next to the executable.
+import glob
+import onnxruntime as _ort
+_ai_d += [(f, 'onnxruntime/capi') for f in glob.glob(os.path.join(
+    os.path.dirname(_ort.__file__), 'capi', 'libonnxruntime.so*'))]
+assert any('libonnxruntime' in f for f, _ in _ai_d), 'libonnxruntime.so not found'
 
 block_cipher = None
 
