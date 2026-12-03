@@ -64,7 +64,7 @@ Questions: [contact@comprsly.com](mailto:contact@comprsly.com)
 - [x] R11 · Comprsly for Linux as a single download (M)
 - [ ] R12 · Spanish language support (M)
 - [x] R13 · The Microsoft Store version catches up with the newest release (S)
-- [ ] R14 · Uses less memory when you are not typing (S)
+- [x] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
 
 Up next: R12
