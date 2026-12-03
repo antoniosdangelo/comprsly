@@ -45,7 +45,7 @@ _IDLE_CHECK_INTERVAL_SECONDS = 1
 
 
 def _app_dir():
-    """Where Comprsly keeps its files: %LOCALAPPDATA%\Comprsly on Windows,
+    r"""Where Comprsly keeps its files: %LOCALAPPDATA%\Comprsly on Windows,
     the platform's own support folder elsewhere (XDG on Linux)."""
     if sys.platform.startswith("linux"):
         from platform_linux import paths
