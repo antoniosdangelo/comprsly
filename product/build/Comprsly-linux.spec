@@ -26,6 +26,11 @@ which is the only honest test that they travelled.
 
 import os
 
+from PyInstaller.utils.hooks import collect_all
+
+# The AI engine is a compiled library PyInstaller cannot see through.
+_ai_d, _ai_b, _ai_h = collect_all('onnxruntime_genai')
+
 block_cipher = None
 
 HERE = os.path.dirname(os.path.abspath(SPEC))
@@ -36,8 +41,8 @@ if not os.path.exists(_ICON):
 a = Analysis(
     ['../backend/main_linux.py'],
     pathex=['../backend'],
-    binaries=[],
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
+    binaries=_ai_b,
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
     hiddenimports=[
         'engine', 'engine.geometry', 'engine.storage', 'engine.text_offsets',
         'platform_linux', 'platform_linux.accessibility',
@@ -54,7 +59,9 @@ a = Analysis(
         # ImageTk finds Tk through this at run time, so nothing static sees it.
         'PIL._tkinter_finder',
         'tkinter',
-    ],
+        # The local AI step: the model download and the inference worker.
+        'local_model', 'onnxruntime_genai',
+    ] + _ai_h,
     hookspath=[],
     runtime_hooks=[],
     # Windows and macOS only. Importing either here would fail the build.

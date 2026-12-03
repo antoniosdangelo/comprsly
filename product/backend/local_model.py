@@ -43,7 +43,20 @@ import time
 MODEL_IDLE_UNLOAD_SECONDS = 30
 _IDLE_CHECK_INTERVAL_SECONDS = 1
 
-LOG_PATH = os.path.join(os.environ.get("LOCALAPPDATA", "."), "Comprsly", "debug.log")
+def _app_dir():
+    """Where Comprsly keeps its files: %LOCALAPPDATA%\Comprsly on Windows,
+    the platform's own support folder elsewhere (XDG on Linux)."""
+    if sys.platform.startswith("linux"):
+        from platform_linux import paths
+        return paths.support_dir()
+    if sys.platform == "darwin":
+        from platform_mac import paths
+        return paths.support_dir()
+    return os.path.join(os.environ.get("LOCALAPPDATA", "."), "Comprsly")
+
+
+_APP_DIR = _app_dir()
+LOG_PATH = os.path.join(_APP_DIR, "debug.log")
 
 
 def _log(message):
@@ -100,7 +113,7 @@ def _log(message):
 # _ensure_worker), so even when busy it yields the CPU to the responsive UI.
 INTRA_OP_THREADS = min(8, max(2, (os.cpu_count() or 4) - 2))
 
-_MODEL_ROOT = os.path.join(os.environ.get("LOCALAPPDATA", "."), "Comprsly", "model")
+_MODEL_ROOT = os.path.join(_APP_DIR, "model")
 
 # More than one model can be installed; the first one actually present wins,
 # in this order. Added 2026-07-21 for the Phi-3 -> Qwen2.5 swap: the two use
@@ -832,9 +845,9 @@ _download_lock = threading.Lock()
 # and READ a progress file, both under LOCALAPPDATA so any process can reach
 # them regardless of who started the download.
 _DOWNLOAD_REQUEST_PATH = os.path.join(
-    os.environ.get("LOCALAPPDATA", "."), "Comprsly", "download_request.flag")
+    _APP_DIR, "download_request.flag")
 _DOWNLOAD_PROGRESS_PATH = os.path.join(
-    os.environ.get("LOCALAPPDATA", "."), "Comprsly", "download_progress.json")
+    _APP_DIR, "download_progress.json")
 _last_progress_write = [0]
 
 
@@ -887,9 +900,9 @@ def consume_download_request():
 # process writes (guarded by enable_status_writes, so eval/tool scripts that
 # import this module never leave a stale status behind).
 _UNLOAD_REQUEST_PATH = os.path.join(
-    os.environ.get("LOCALAPPDATA", "."), "Comprsly", "unload_request.flag")
+    _APP_DIR, "unload_request.flag")
 _MODEL_STATUS_PATH = os.path.join(
-    os.environ.get("LOCALAPPDATA", "."), "Comprsly", "model_status.json")
+    _APP_DIR, "model_status.json")
 _status_writes_enabled = [False]
 
 
@@ -1630,7 +1643,8 @@ def _worker_alive():
 def _worker_command():
     if getattr(sys, "frozen", False):
         return [sys.executable, "--inference-worker"]
-    main_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "main.py")
+    entry = "main_linux.py" if sys.platform.startswith("linux") else "main.py"
+    main_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), entry)
     return [sys.executable, main_py, "--inference-worker"]
 
 
