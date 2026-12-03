@@ -271,6 +271,10 @@ def apply_palette():
 # accent like Grammarly's own correctness cards; conciseness rules (filler,
 # verbose, redundant) use the brand purple, since that's the token-saving
 # core of the product.
+# Shown when step two fails for any reason; step one's fixes are already in.
+COMPRESS_FAILED = (
+    "Couldn't shorten this one. Your fixed text is still in the box. Try again in a minute."
+)
 CORRECTNESS_ACCENT = "#6e6b7b"  # 2026-07-26: monochrome pass -- category color-coding removed
 SUGGESTION_CATEGORY = {
     "spelling": ("Spelling", CORRECTNESS_ACCENT),

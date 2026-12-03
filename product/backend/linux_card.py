@@ -316,7 +316,7 @@ class LinuxCard:
             except Exception:
                 rewritten, error = None, "unexpected error"
             if error or not rewritten:
-                self.root.after(0, self.popup.dismiss)
+                self.root.after(0, lambda: self.popup.show_error(x, y, review_card.COMPRESS_FAILED))
                 return
             self.root.after(
                 0,

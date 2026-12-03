@@ -4299,9 +4299,8 @@ def apply_new_text(
                             log(
                                 f"apply_new_text (terminal): clear round {round_num} "
                                 f"did not confirm empty (len={len(pre_type) if pre_type else 'unreadable'}), "
-                                f"leftover={pre_type!r}, retrying"
+                                "retrying"
                             )
-                            _dump_terminal_diagnostic(f"clear round {round_num} stuck")
                     log(
                         f"apply_new_text (terminal): about to type, field reads len={len(pre_type) if pre_type else 0} right before"
                     )
@@ -4352,9 +4351,7 @@ def apply_new_text(
                         # content, a visibly garbled but recoverable line,
                         # not silent data loss and not a dead button.
                         state_desc = (
-                            "unreadable"
-                            if pre_type is None
-                            else f"still has {len(pre_type)} chars, leftover={pre_type!r}"
+                            "unreadable" if pre_type is None else f"still has {len(pre_type)} chars"
                         )
                         log(
                             f"apply_new_text (terminal): could not confirm the field was cleared before typing "
@@ -4894,49 +4891,6 @@ def _extract_terminal_input_line(doc_range, full_text):
 
     content = full_text[marker_pos + 1 : bottom_border.start()]
     return " ".join(content.split())
-
-
-def _dump_terminal_diagnostic(reason):
-    """Diagnostic only (pre-launch audit, 2026-07-27): writes the CURRENT
-    focused control's raw full_text plus exactly where the marker/border
-    match landed to a separate local file, never sent anywhere, so a live
-    repro of the "stuck on old content" bug can be inspected directly
-    instead of guessed at. Called only from the terminal apply path's own
-    stuck-detection, never during normal use."""
-    try:
-        control = auto.GetFocusedControl()
-        if control is None:
-            return
-        text_pattern = control.GetPattern(PatternId.TextPattern)
-        if text_pattern is None:
-            return
-        full_text = text_pattern.DocumentRange.GetText(-1)
-        marker_pos = full_text.rfind("❯") if full_text else -1
-        top_border = None
-        if full_text and marker_pos != -1:
-            for m in _BORDER_RUN_RE.finditer(full_text, 0, marker_pos):
-                top_border = m
-        bottom_border = None
-        if full_text and marker_pos != -1:
-            tail_search_cap = MAX_TERMINAL_WRAPPED_ROWS * CHARS_PER_LINE_GUESS
-            search_end = min(len(full_text), marker_pos + 1 + tail_search_cap)
-            bottom_border = _BORDER_RUN_RE.search(full_text, marker_pos + 1, search_end)
-        path = os.path.join(
-            os.environ.get("LOCALAPPDATA", "."), "Comprsly", "terminal_diagnostic_dump.txt"
-        )
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(f"\n=== {reason} @ {time.strftime('%H:%M:%S')} ===\n")
-            f.write(f"full_text length: {len(full_text) if full_text else 0}\n")
-            f.write(f"marker_pos: {marker_pos}\n")
-            f.write(
-                f"top_border: {(top_border.start(), top_border.end()) if top_border else None}\n"
-            )
-            f.write(
-                f"bottom_border: {(bottom_border.start(), bottom_border.end()) if bottom_border else None}\n"
-            )
-            f.write(f"RAW FULL TEXT:\n{full_text!r}\n")
-    except Exception as e:
-        log_exception(f"_dump_terminal_diagnostic: {e!r}")
 
 
 # Small inset from the box's OWN right edge, not a floating gap outside it
@@ -9869,7 +9823,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             log(
                                 f"AI compression stage failed ({error}), keeping the rules-cleaned text"
                             )
-                            popup.root.after(0, popup.dismiss)
+                            popup.root.after(
+                                0, lambda: popup.show_error(x, y, review_card.COMPRESS_FAILED)
+                            )
                             return
 
                         _last_compression["source"] = source_text
