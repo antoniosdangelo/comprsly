@@ -14,7 +14,3 @@ select = ["E4", "E7", "E9", "F"]
 # Deliberate in this codebase: imports placed after sys.path setup or inside
 # platform checks, short names like `l` in tight loops, and one named lambda.
 ignore = ["E402", "E741", "E731"]
-
-[lint.per-file-ignores]
-# main.py re-exports names other modules and the tests import from it.
-"product/backend/main.py" = ["F401"]

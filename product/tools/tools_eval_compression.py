@@ -32,7 +32,6 @@ Compare two saved runs:
 import argparse
 import json
 import re
-import sys  # noqa: F401
 import time
 
 import local_model

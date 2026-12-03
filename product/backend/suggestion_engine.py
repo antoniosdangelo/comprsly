@@ -1182,7 +1182,6 @@ _SPELLING_OVERRIDES = {
     "comming": "coming",
     "commited": "committed",
     "completly": "completely",
-    "concious": "conscious",  # noqa: F601, same value as above, harmless
     "existance": "existence",
     "familar": "familiar",
     "finaly": "finally",
