@@ -332,9 +332,7 @@ def run_badge(out, label, prefer=None):
     env = dict(os.environ)
     if prefer:
         env["COMPRSLY_BADGE_TRANSPARENCY"] = prefer
-    app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
-    proc = subprocess.Popen([sys.executable, "-u", app, "--badge-once",
-                             "--seconds", "5"],
+    proc = subprocess.Popen(APP + ["--badge-once", "--seconds", "5"],
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, env=env)
     time.sleep(3.0)          # it is up by now; the badge draws immediately
@@ -347,10 +345,19 @@ def run_badge(out, label, prefer=None):
     return [l.rstrip() for l in out_text.splitlines()], before, after
 
 
+# What gets launched: the source by default, or the packaged download with
+# --app, which is the only way to know the file users get really works.
+APP = ["/usr/bin/python3", "-u", os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")]
+
+
 def main():
+    global APP
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=".")
+    parser.add_argument("--app", help="run this packaged binary instead of the source")
     args = parser.parse_args()
+    if args.app:
+        APP = [os.path.abspath(args.app)]
     os.makedirs(args.out, exist_ok=True)
     r = Report()
     try:
@@ -408,8 +415,7 @@ def smoke(r, args):
                   % len(found))
 
         r.section("4. What Comprsly says about this machine")
-        app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
-        checked = run("%s %s --check" % (sys.executable, app), timeout=60)
+        checked = run(" ".join(APP + ["--check"]), timeout=60)
         for line in (checked or "").splitlines():
             r.note("    %s" % line)
         r.verdict("--check finds the focused box",
@@ -486,7 +492,6 @@ def smoke(r, args):
         before = os.path.join(out, "card-before.png")
         after = os.path.join(out, "card-open.png")
         shot(before)
-        app = os.path.join(os.path.dirname(HERE), "backend", "main_linux.py")
         # -u, and the reason is worth a sentence. Python block buffers
         # stdout when it is a pipe rather than a terminal, so the app's
         # lines sat in its buffer until it exited thirty seconds later.
@@ -495,8 +500,7 @@ def smoke(r, args):
         # already gone: two byte identical screenshots and a verdict of
         # "0.0% of the card's rectangle changed", which reads as the card
         # never being drawn. Measured 2026-12-01.
-        proc = subprocess.Popen(["/usr/bin/python3", "-u", app, "--card-once",
-                                 "--seconds", "30"],
+        proc = subprocess.Popen(APP + ["--card-once", "--seconds", "30"],
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True)
         lines, geometry, button = [], None, None

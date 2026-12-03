@@ -95,8 +95,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            python3-venv python3-gi gir1.2-atspi-2.0 python3-tk \
-            at-spi2-core xvfb dbus-x11 file desktop-file-utils
+            python3-venv python3-gi gir1.2-atspi-2.0 gir1.2-gtk-3.0 python3-tk \
+            python3-pil python3-pil.imagetk at-spi2-core xvfb dbus-x11 x11-utils \
+            imagemagick openbox xdotool file desktop-file-utils
           python3 -m venv --system-site-packages venv
           venv/bin/pip install pyinstaller pillow
       - name: Build Comprsly
@@ -113,16 +114,27 @@ jobs:
           chmod +x appimagetool
           # Runners have no FUSE, so the tool unpacks itself instead of mounting.
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir Comprsly-x86_64.AppImage
-      - name: The packaged app starts and loads AT-SPI
-        # Nothing has focus on an empty desktop, so --check ends with "no text
-        # box" either way. What matters is that it got that far: a bundle
-        # whose gi did not travel says the bindings are missing instead.
+      - name: Drive the packaged app the way a user would
+        # The same smoke as above, but launching the AppImage itself rather
+        # than the source: it reads a real GTK text box, draws the badge, is
+        # measured in a screenshot, and opens the review card. A bundle that
+        # left something behind fails here instead of on someone's desktop.
         run: |
-          out=$(xvfb-run -a dbus-run-session -- env APPIMAGE_EXTRACT_AND_RUN=1 \
-            ./Comprsly-x86_64.AppImage --check 2>&1) || true
-          echo "$out"
-          echo "$out" | grep -q '^session:'
-          ! echo "$out" | grep -qE 'bindings are missing|Traceback'
+          mkdir -p smoke-appimage
+          xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" \
+            dbus-run-session -- bash -c '
+              gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
+              openbox &
+              sleep 2
+              export GTK_MODULES=gail:atk-bridge APPIMAGE_EXTRACT_AND_RUN=1
+              /usr/bin/python3 product/tools/linux_smoke.py --app Comprsly-x86_64.AppImage --out smoke-appimage
+            '
+      - name: Keep what the packaged run measured
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-smoke-appimage
+          path: smoke-appimage/
       - uses: actions/upload-artifact@v4
         with:
           name: Comprsly-linux
