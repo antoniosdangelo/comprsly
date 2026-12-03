@@ -88,6 +88,9 @@ def diagnose():
         print("  Fix: pip install -r ../build/requirements-mac.txt")
         return 3
     print("  pyobjc: installed")
+    import card_steps
+
+    print("  " + card_steps.ai_status())
 
     if not accessibility.permission_granted():
         print("  Accessibility permission: NOT granted")
@@ -422,6 +425,20 @@ def watch(seconds=None):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    # The AI runs in a second copy of this program so a compress never
+    # freezes the badge; local_model starts it with this flag.
+    if "--inference-worker" in argv:
+        import local_model
+
+        local_model.run_inference_worker()
+        return 0
+    if "--download-model" in argv:
+        import local_model
+
+        ok, err = local_model.download_model()
+        print("AI model downloaded" if ok else "download failed: %s" % err)
+        return 0 if ok else 1
     parser = argparse.ArgumentParser(description="Comprsly for macOS")
     parser.add_argument("--check", action="store_true", help="print a one shot diagnosis and exit")
     parser.add_argument(

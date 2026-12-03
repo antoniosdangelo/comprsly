@@ -22,6 +22,7 @@ import argparse
 import sys
 
 import linux_badge
+import card_steps
 import linux_card
 import suggestion_engine
 import platform_linux
@@ -61,16 +62,7 @@ def suggestion_count(text):
 
 
 def ai_status():
-    """One line on the AI step: whether its engine loads, and the model."""
-    if not linux_card.ai_available():
-        return "the AI engine: missing, so only spelling and grammar (%s)" % linux_card.AI_ERROR
-    import local_model
-
-    return "the AI engine loads; model %s" % (
-        "downloaded"
-        if local_model.is_model_downloaded()
-        else "not downloaded yet, fetched on the first Compress"
-    )
+    return card_steps.ai_status()
 
 
 def check():
