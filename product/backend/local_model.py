@@ -1185,7 +1185,7 @@ def _unload_idle_checker():
     global _model, _tokenizer
     while True:
         time.sleep(_IDLE_CHECK_INTERVAL_SECONDS)
-        if time.time() - _last_used_time[0] < MODEL_IDLE_UNLOAD_SECONDS:
+        if _inflight[0] or time.time() - _last_used_time[0] < MODEL_IDLE_UNLOAD_SECONDS:
             continue
         # Free whichever holds the model's RAM: the in-process copy AND/OR the
         # worker subprocess (2026-07-22). Terminating the worker is how its
@@ -1200,7 +1200,7 @@ def _unload_idle_checker():
         # half of this fix.
         with _model_lock:
             idle_for = time.time() - _last_used_time[0]
-            if _model is not None and idle_for >= MODEL_IDLE_UNLOAD_SECONDS:
+            if _model is not None and idle_for >= MODEL_IDLE_UNLOAD_SECONDS and not _inflight[0]:
                 _reset_prefill_cache()  # generator holds a model ref
                 _model = None
                 _tokenizer = None
@@ -1350,7 +1350,22 @@ def _finish_rewrite(source_text, out_text):
     return final, None
 
 
+# Compresses running right now. The idle unloader never unloads under one: on
+# a slow machine loading plus reading the prompt can pass the idle limit
+# before the first token, and unloading then crashed the compress.
+_inflight = [0]
+
+
 def rewrite_prompt(text, max_new_tokens=None, _system=None, _retry=False):
+    _inflight[0] += 1
+    try:
+        return _rewrite_prompt(text, max_new_tokens, _system, _retry)
+    finally:
+        _inflight[0] -= 1
+        _last_used_time[0] = time.time()
+
+
+def _rewrite_prompt(text, max_new_tokens=None, _system=None, _retry=False):
     """Returns (rewritten_text, error). error is None on success, a short
     human-readable string otherwise (model missing, load failure, etc).
 
@@ -1591,6 +1606,15 @@ def _run_cached(cache, system_prompt, text, max_new_tokens):
 
 
 def rewrite_prompt_cached(text, max_new_tokens=None):
+    _inflight[0] += 1
+    try:
+        return _rewrite_prompt_cached(text, max_new_tokens)
+    finally:
+        _inflight[0] -= 1
+        _last_used_time[0] = time.time()
+
+
+def _rewrite_prompt_cached(text, max_new_tokens=None):
     """Worker-side compress with the system prompt kept warm in the KV cache.
     Falls back to rewrite_prompt on anything unexpected."""
     _last_used_time[0] = time.time()
