@@ -12,9 +12,21 @@ Gatekeeper will refuse to open it on a download: the user has to right click,
 Open, and confirm once. That is an install instruction, not a bug.
 """
 
+import glob
 import os
 
+from PyInstaller.utils.hooks import collect_all
+
 block_cipher = None
+
+# The AI step: onnxruntime_genai, plus onnxruntime's own libonnxruntime dylib,
+# which genai finds by looking in onnxruntime/capi. Same as the Linux spec.
+_ai_d, _ai_b, _ai_h = collect_all('onnxruntime_genai')
+import onnxruntime as _ort  # noqa: E402
+
+_ai_d += [(f, 'onnxruntime/capi') for f in glob.glob(os.path.join(
+    os.path.dirname(_ort.__file__), 'capi', 'libonnxruntime*.dylib'))]
+assert any('libonnxruntime' in f for f, _ in _ai_d), 'libonnxruntime dylib not found'
 
 # icon.icns is generated from icon.png by the macOS workflow, using iconutil,
 # which exists only on macOS. Build without an icon rather than fail when it is
@@ -26,9 +38,9 @@ if not os.path.exists(os.path.join(os.path.dirname(os.path.abspath(SPEC)), _ICON
 a = Analysis(
     ['../backend/main_mac.py'],
     pathex=['../backend'],
-    binaries=[],
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
-    hiddenimports=[
+    binaries=_ai_b,
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
+    hiddenimports=_ai_h + [
         'engine', 'engine.geometry', 'engine.storage',
         'platform_mac', 'platform_mac.accessibility', 'platform_mac.input',
         'platform_mac.processes', 'platform_mac.autostart', 'platform_mac.paths',
@@ -45,6 +57,8 @@ a = Analysis(
         # main_mac.py, which PyInstaller does follow, but naming them is
         # cheaper than finding out in a built bundle that it did not.
         'review_card', 'mac_card', 'mac_badge',
+        # Step two: the shared steps, the model runner and its engine.
+        'card_steps', 'local_model', 'onnxruntime_genai', 'onnxruntime',
         'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk',
         'tkinter',
     ],

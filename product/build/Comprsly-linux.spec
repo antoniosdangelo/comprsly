@@ -70,7 +70,7 @@ a = Analysis(
         'PIL._tkinter_finder',
         'tkinter',
         # The local AI step: the model download and the inference worker.
-        'local_model', 'onnxruntime_genai', 'onnxruntime',
+        'card_steps', 'local_model', 'onnxruntime_genai', 'onnxruntime',
     ] + _ai_h,
     hookspath=[],
     runtime_hooks=[],

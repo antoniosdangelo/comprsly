@@ -31,6 +31,7 @@ same reason on Windows and is 140 lines. Here it is two calls, because writing
 to a captured element needs no focus at all.
 """
 
+import card_steps
 import mac_badge
 import review_card
 import suggestion_engine
@@ -178,7 +179,7 @@ def _card_corner(bx, by, anchor_x, anchor_y):
     )
 
 
-class MacCard:
+class MacCard(card_steps.TwoSteps):
     """The card, opened on a text box, applying back to that same text box.
 
     Owns the two things the card itself has no way to know on macOS: which
@@ -193,6 +194,8 @@ class MacCard:
         self.owner_pid = None
         self.text = ""
         self.applied = None  # how the last Apply went, for the report
+        self.ai = card_steps.ai_available()
+        self.where = (0, 0)
 
     # ------------------------------------------------------------------ open
 
@@ -220,18 +223,11 @@ class MacCard:
         )
         self.popup.box_rect_provider = lambda: _SimpleRect(left, top, right, bottom)
 
+        self.where = (badge.left, badge.top)
         if analysis is None:
             analysis = suggestion_engine.analyze_in_its_own_language(text)
         self.popup.show_suggestions(
-            badge.left,
-            badge.top,
-            analysis,
-            # The local model is not on macOS yet, so step two has nothing to
-            # offer and the card shows step one alone. Same as Windows with
-            # the AI toggle off.
-            False,
-            self.apply,
-            len(text.strip()),
+            badge.left, badge.top, analysis, self.ai, self.apply, len(text.strip())
         )
         return self.popup.last_position()
 
@@ -243,22 +239,13 @@ class MacCard:
         return self.popup.window
 
     # ----------------------------------------------------------------- apply
+    # The steps themselves are card_steps.TwoSteps. Writes go to the captured
+    # element rather than to whatever has the caret, because clicking the
+    # card activated us. See the module docstring.
 
-    def apply(self, checked):
-        """Apply the ticked suggestions to the box the card was opened on.
+    def write(self, text):
+        return input.write_into(self.element, text)
 
-        Written to the captured element rather than to whatever has the caret,
-        because clicking the card activated us. See the module docstring.
-        """
-        fixed = suggestion_engine.apply_suggestions(self.text, checked) if checked else self.text
-        how = None
-        if fixed != self.text:
-            how = input.write_into(self.element, fixed)
-        self.applied = how
-        self.popup.dismiss()
-        # Give the user back the application they were typing in. Last, so the
-        # card is already gone when the screen changes.
+    def hand_back(self):
+        # Give the user back the application they were typing in.
         window.activate_app(self.owner_pid)
-        if self.on_applied is not None:
-            self.on_applied(fixed, how)
-        return how
