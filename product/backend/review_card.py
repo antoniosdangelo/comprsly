@@ -539,7 +539,6 @@ class SuggestionPopup:
         self._pos = (x, y)
 
         theme_sig = self._current_theme_sig()
-        dark = theme_sig[1]  # noqa: F841
         if self._pool is not None and self._pool_theme_sig == theme_sig:
             # Fast path (the common case): the header this window was built
             # with is still correct for the current theme, so reuse the
