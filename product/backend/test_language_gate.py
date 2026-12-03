@@ -142,7 +142,8 @@ class SpanishTrims(unittest.TestCase):
         edits = offered(text, "es")
         self.assertIn(("con el fin de", "para"), edits)
         self.assertIn(("Me preguntaba si podrías", ""), edits)
-        self.assertIn(("gracias de antemano", ""), edits)
+        self.assertIn((", gracias de antemano", ""), edits)
+        self.assertEqual("Revisar este código para encontrar el error.", self.applied(text))
         self.assertEqual(se.analyze(text, "es"), se.analyze_in_its_own_language(text))
 
     def test_verbose_phrases(self):
