@@ -3899,6 +3899,20 @@ def apply_new_text(
         # a direct write, fall through to the clipboard path below, which
         # refuses to touch anything until restore_field_focus proves the
         # caret is genuinely back in the user's box.
+        if pattern is not None and expected_old_text is not None:
+            # The user may have kept typing while the card was open (a compress
+            # takes seconds). Writing over that would lose it, so only take the
+            # direct route when the box still holds exactly what was analysed;
+            # otherwise the checked clipboard route below decides.
+            try:
+                still = " ".join((pattern.Value or "").split()) == " ".join(
+                    expected_old_text.split()
+                )
+            except Exception:
+                still = False
+            if not still:
+                log("apply_new_text: box changed since the card opened, skipping SetValue")
+                pattern = None
         if pattern is not None:
             try:
                 pattern.SetValue(new_text)
