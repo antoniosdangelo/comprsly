@@ -46,6 +46,7 @@ def asset_path(name):
     drawing code never learns either layout.
     """
     import sys
+
     base = getattr(sys, "_MEIPASS", None)
     if base is None:
         backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

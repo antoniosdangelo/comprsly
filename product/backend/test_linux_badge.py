@@ -34,7 +34,7 @@ class WhereItGoes(unittest.TestCase):
         rect = linux_badge.badge_rect(BOX)
         self.assertEqual(linux_badge.BADGE_SIZE, rect.right - rect.left)
         self.assertEqual(linux_badge.BADGE_SIZE, rect.bottom - rect.top)
-        self.assertLess(rect.right, BOX[2])        # inside the box
+        self.assertLess(rect.right, BOX[2])  # inside the box
         self.assertGreater(rect.left, BOX[0])
 
     def test_the_mac_and_linux_agree_on_the_same_box(self):
@@ -42,35 +42,37 @@ class WhereItGoes(unittest.TestCase):
         engine helpers, and a user on two machines should see the badge in
         the same place."""
         import mac_badge
+
         mine = linux_badge.badge_rect(BOX)
         theirs = mac_badge.badge_rect(BOX)
-        self.assertEqual((theirs.left, theirs.top, theirs.right, theirs.bottom),
-                         (mine.left, mine.top, mine.right, mine.bottom))
+        self.assertEqual(
+            (theirs.left, theirs.top, theirs.right, theirs.bottom),
+            (mine.left, mine.top, mine.right, mine.bottom),
+        )
 
     def test_the_heat_runs_from_calm_to_hot(self):
         calm = linux_badge.heat_color(0)
         hot = linux_badge.heat_color(linux_badge.BADGE_HEAT_MAX)
         self.assertNotEqual(calm, hot)
-        self.assertEqual(hot, linux_badge.heat_color(
-            linux_badge.BADGE_HEAT_MAX + 5))       # clamped, not wrapped
+        self.assertEqual(
+            hot, linux_badge.heat_color(linux_badge.BADGE_HEAT_MAX + 5)
+        )  # clamped, not wrapped
 
 
-@unittest.skipIf(sys.platform == "darwin",
-                 "a Tk root aborts the process on the macOS runner")
+@unittest.skipIf(sys.platform == "darwin", "a Tk root aborts the process on the macOS runner")
 class TheWindowItBuilds(unittest.TestCase):
-
     def setUp(self):
         import tkinter as tk
+
         try:
             self.root = tk.Tk()
-        except Exception as exc:                   # a machine with no display
+        except Exception as exc:  # a machine with no display
             self.skipTest("no display: %s" % exc)
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
         linux_badge.configure_art()
         self.clicks = []
-        self.badge = linux_badge.LinuxBadge(
-            self.root, on_click=lambda: self.clicks.append(1))
+        self.badge = linux_badge.LinuxBadge(self.root, on_click=lambda: self.clicks.append(1))
         self.addCleanup(self.badge.destroy)
 
     def test_it_is_borderless_and_where_the_arithmetic_said(self):
@@ -79,8 +81,7 @@ class TheWindowItBuilds(unittest.TestCase):
         win.update_idletasks()
         self.assertTrue(win.overrideredirect())
         self.assertEqual(linux_badge.BADGE_SIZE, win.winfo_width())
-        self.assertEqual((rect.left, rect.top),
-                         (win.winfo_x(), win.winfo_y()))
+        self.assertEqual((rect.left, rect.top), (win.winfo_x(), win.winfo_y()))
 
     def test_it_reports_which_rung_it_reached(self):
         """Never None once shown: the smoke run reads this to say whether
@@ -101,10 +102,12 @@ class TheWindowItBuilds(unittest.TestCase):
         that looks broken rather than one that fails, and nothing else in
         the product would notice, so it is pinned here."""
         self.badge.show(BOX, 3)
-        self.assertIsNotNone(self.badge._photo,
-                             "the badge fell back to the glyph, which means "
-                             "configure_art was not called or the asset is "
-                             "missing from the build")
+        self.assertIsNotNone(
+            self.badge._photo,
+            "the badge fell back to the glyph, which means "
+            "configure_art was not called or the asset is "
+            "missing from the build",
+        )
         self.assertEqual("Label", self.badge._label.winfo_class())
         self.assertEqual("", str(self.badge._label.cget("text")))
 
@@ -125,8 +128,7 @@ class TheWindowItBuilds(unittest.TestCase):
         self.badge.show(BOX, 1)
         self.assertIs(first, self.badge._photo, "repainted for nothing")
         self.badge.show(BOX, 4)
-        self.assertIsNot(first, self.badge._photo, "the count changed and "
-                                                   "the badge did not")
+        self.assertIsNot(first, self.badge._photo, "the count changed and the badge did not")
 
     def test_the_hole_is_recut_when_the_artwork_changes(self):
         """A shaped window keeps the hole it was given. New artwork through
@@ -138,7 +140,7 @@ class TheWindowItBuilds(unittest.TestCase):
         was = window.cut_to_shape
         window.cut_to_shape = lambda win, image: recut.append(image) or True
         self.addCleanup(setattr, window, "cut_to_shape", was)
-        self.badge.transparency = "shaped"         # as a real X server gives
+        self.badge.transparency = "shaped"  # as a real X server gives
         self.badge.show(BOX, 5)
         self.assertEqual(1, len(recut), "the hole was not recut")
         self.badge.show(BOX, 5)
@@ -162,8 +164,7 @@ class TheWindowItBuilds(unittest.TestCase):
         first = (self.badge.window.winfo_x(), self.badge.window.winfo_y())
         self.badge.show((100, 100, 400, 260), 1)
         self.badge.window.update_idletasks()
-        self.assertNotEqual(first, (self.badge.window.winfo_x(),
-                                    self.badge.window.winfo_y()))
+        self.assertNotEqual(first, (self.badge.window.winfo_x(), self.badge.window.winfo_y()))
 
 
 if __name__ == "__main__":

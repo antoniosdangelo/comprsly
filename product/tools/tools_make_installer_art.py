@@ -10,18 +10,29 @@ the right one per display scaling. Run after changing assets/logo.png:
 
     python tools_make_installer_art.py
 """
+
 import os
 
 from PIL import Image
 
-BG = (14, 14, 17)          # POPUP_BG, the same dark the app's card uses
+BG = (14, 14, 17)  # POPUP_BG, the same dark the app's card uses
 OUT_DIR = "assets"
 
 # Inno's documented sizes for WizardImageFile, 100% through 250% scaling.
 LARGE_SIZES = [(164, 314), (192, 386), (256, 515), (320, 644), (384, 773)]
 # ...and for WizardSmallImageFile.
-SMALL_SIZES = [(55, 58), (64, 68), (83, 80), (92, 97), (110, 106),
-               (119, 123), (138, 140), (150, 161), (164, 161), (192, 192)]
+SMALL_SIZES = [
+    (55, 58),
+    (64, 68),
+    (83, 80),
+    (92, 97),
+    (110, 106),
+    (119, 123),
+    (138, 140),
+    (150, 161),
+    (164, 161),
+    (192, 192),
+]
 
 
 def _mark(size):

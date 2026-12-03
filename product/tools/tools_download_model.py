@@ -18,6 +18,7 @@ there is no code-execution path here the way there would be with a .bin
 torch checkpoint, but the build quality is unverified until it is actually
 run against real prompts.
 """
+
 import os
 import shutil
 import sys
@@ -48,8 +49,7 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("--list", "-l", "-h", "--help"):
         print("Available:")
         for key, s in SOURCES.items():
-            print(f"  {key:<16} {s['repo']}  ~{s['approx_mb']} MB\n"
-                  f"  {'':<16} {s['why']}")
+            print(f"  {key:<16} {s['repo']}  ~{s['approx_mb']} MB\n  {'':<16} {s['why']}")
         return 0
 
     key = sys.argv[1]
@@ -84,11 +84,14 @@ def main():
 
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import local_model
+
     print(f"local_model now resolves to: {local_model.model_label()}")
     print(f"  {local_model.model_dir()}")
     if not local_model.is_model_downloaded():
-        print("  WARNING: the expected model file is missing, check the spec's "
-              "'filename' against what actually landed above")
+        print(
+            "  WARNING: the expected model file is missing, check the spec's "
+            "'filename' against what actually landed above"
+        )
         return 1
     return 0
 

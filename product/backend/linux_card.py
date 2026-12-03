@@ -54,10 +54,14 @@ fonts = None
 # What a Linux desktop almost always has, most preferred first. Nothing here
 # is guessed: these are the families that ship with the fontconfig defaults
 # on Debian, Ubuntu, Fedora and Arch. DejaVu is the one that is always there.
-PLAIN_FAMILIES = ("Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans",
-                  "Liberation Sans")
-SEMIBOLD_FAMILIES = ("Cantarell Bold", "Ubuntu Medium", "Noto Sans Medium",
-                     "DejaVu Sans Bold", "Liberation Sans Bold")
+PLAIN_FAMILIES = ("Cantarell", "Ubuntu", "Noto Sans", "DejaVu Sans", "Liberation Sans")
+SEMIBOLD_FAMILIES = (
+    "Cantarell Bold",
+    "Ubuntu Medium",
+    "Noto Sans Medium",
+    "DejaVu Sans Bold",
+    "Liberation Sans Bold",
+)
 
 
 def scale(px):
@@ -80,6 +84,7 @@ def pick_fonts(root):
     """
     try:
         import tkinter.font as tkfont
+
         have = set(tkfont.families(root))
     except Exception:
         return (PLAIN_FAMILIES[-2], PLAIN_FAMILIES[-2])
@@ -123,7 +128,7 @@ def configure(root, log=None):
         scale=scale,
         popup_width=scale(560),
         design_width=560,
-        min_text_length=20,          # main.py's MIN_TEXT_LENGTH_TO_ANALYZE
+        min_text_length=20,  # main.py's MIN_TEXT_LENGTH_TO_ANALYZE
         brand_name="Comprsly",
         brand_primary="#6471db",
         ui_font=fonts[0],
@@ -152,25 +157,35 @@ def configure(root, log=None):
 
 def _fit_screen(x, y, width, height):
     from engine.geometry import fit_on_one_screen
+
     return fit_on_one_screen(
-        x, y, width, height,
-        window.screen_work_area(x + width // 2, y + height // 2))
+        x, y, width, height, window.screen_work_area(x + width // 2, y + height // 2)
+    )
 
 
 def _fit_window_and_screen(x, y, width, height, anchor_x, anchor_y):
     from engine.geometry import fit_within_window_and_screen
+
     return fit_within_window_and_screen(
-        x, y, width, height,
+        x,
+        y,
+        width,
+        height,
         window.screen_work_area(x + width // 2, y + height // 2),
-        accessibility.window_rect_at(anchor_x, anchor_y))
+        accessibility.window_rect_at(anchor_x, anchor_y),
+    )
 
 
 def _card_corner(bx, by, anchor_x, anchor_y):
     from engine.geometry import card_corner
+
     return card_corner(
-        bx, linux_badge.BADGE_SIZE, review_card.POPUP_WIDTH,
+        bx,
+        linux_badge.BADGE_SIZE,
+        review_card.POPUP_WIDTH,
         accessibility.window_rect_at(anchor_x, anchor_y)
-        or window.screen_work_area(anchor_x, anchor_y))
+        or window.screen_work_area(anchor_x, anchor_y),
+    )
 
 
 def ai_available():
@@ -179,18 +194,21 @@ def ai_available():
     global AI_ERROR
     try:
         import onnxruntime_genai  # noqa: F401
+
         return True
     except Exception as exc:
         AI_ERROR = "%s: %s" % (type(exc).__name__, exc)
         return False
 
 
-AI_ERROR = None    # why the engine did not load, for --check
+AI_ERROR = None  # why the engine did not load, for --check
 
 
-DOWNLOADING = ("Comprsly is downloading its AI model now, about 1 GB and only "
-               "once. Try Compress again in a few minutes. Spelling and "
-               "grammar work without it.")
+DOWNLOADING = (
+    "Comprsly is downloading its AI model now, about 1 GB and only "
+    "once. Try Compress again in a few minutes. Spelling and "
+    "grammar work without it."
+)
 
 
 class LinuxCard:
@@ -207,7 +225,7 @@ class LinuxCard:
         self.on_applied = on_applied
         self.element = None
         self.text = ""
-        self.applied = None          # how the last Apply went, for the report
+        self.applied = None  # how the last Apply went, for the report
         self.ai = ai_available()
         self.where = (0, 0)
 
@@ -223,19 +241,22 @@ class LinuxCard:
         # whole of the Linux badge rule.
         self.popup.anchor_provider = lambda: (
             badge.left + (badge.right - badge.left) // 2,
-            badge.top + (badge.bottom - badge.top) // 2)
+            badge.top + (badge.bottom - badge.top) // 2,
+        )
         self.popup.badge_rect_provider = lambda: (
-            badge.left, badge.top,
-            badge.right - badge.left, badge.bottom - badge.top)
-        self.popup.box_rect_provider = lambda: _SimpleRect(
-            left, top, right, bottom)
+            badge.left,
+            badge.top,
+            badge.right - badge.left,
+            badge.bottom - badge.top,
+        )
+        self.popup.box_rect_provider = lambda: _SimpleRect(left, top, right, bottom)
 
         self.where = (badge.left, badge.top)
         if analysis is None:
             analysis = suggestion_engine.analyze_in_its_own_language(text)
         self.popup.show_suggestions(
-            badge.left, badge.top, analysis,
-            self.ai, self.apply, len(text.strip()))
+            badge.left, badge.top, analysis, self.ai, self.apply, len(text.strip())
+        )
         return self.popup.last_position()
 
     def dismiss(self):
@@ -253,8 +274,7 @@ class LinuxCard:
         up. With nothing ticked there is nothing to write: without the AI
         that is a dismissal, with it the button was Compress, as on Windows.
         """
-        fixed = suggestion_engine.apply_suggestions(self.text, checked) \
-            if checked else self.text
+        fixed = suggestion_engine.apply_suggestions(self.text, checked) if checked else self.text
         how = None
         if fixed != self.text:
             how = accessibility.write_text(self.element, fixed)
@@ -283,8 +303,7 @@ class LinuxCard:
         x, y = self.where
         if not local_model.is_model_downloaded():
             if not local_model.is_downloading():
-                threading.Thread(target=local_model.download_model,
-                                 daemon=True).start()
+                threading.Thread(target=local_model.download_model, daemon=True).start()
             self.popup.show_error(x, y, DOWNLOADING)
             return
         if not self.popup.step2_loading():
@@ -299,14 +318,16 @@ class LinuxCard:
             if error or not rewritten:
                 self.root.after(0, self.popup.dismiss)
                 return
-            self.root.after(0, lambda: self.popup.show_compress_result(
-                x, y, source, rewritten,
-                lambda: self._apply_rewrite(rewritten)))
+            self.root.after(
+                0,
+                lambda: self.popup.show_compress_result(
+                    x, y, source, rewritten, lambda: self._apply_rewrite(rewritten)
+                ),
+            )
 
         # One event loop turn first, so the loading state paints before the
         # model starts.
-        self.root.after(80, lambda: threading.Thread(
-            target=worker, daemon=True).start())
+        self.root.after(80, lambda: threading.Thread(target=worker, daemon=True).start())
 
     def _apply_rewrite(self, rewritten):
         how = accessibility.write_text(self.element, rewritten)

@@ -23,8 +23,7 @@ def support_dir():
     ~/Library/Application Support/Comprsly in the user's home. Creating is now
     a separate thing you have to ask for.
     """
-    return os.path.join(os.path.expanduser("~"), "Library",
-                        "Application Support", APP_NAME)
+    return os.path.join(os.path.expanduser("~"), "Library", "Application Support", APP_NAME)
 
 
 def ensure_support_dir():
@@ -54,6 +53,7 @@ def asset_path(name):
     takes this so the shared drawing code never learns either layout.
     """
     import sys
+
     base = getattr(sys, "_MEIPASS", None)
     if base is None:
         backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -40,7 +40,9 @@ def cmdlines_by_pid():
     )
     out = subprocess.run(
         ["powershell", "-NoProfile", "-Command", ps],
-        capture_output=True, text=True, timeout=120,
+        capture_output=True,
+        text=True,
+        timeout=120,
     ).stdout
     try:
         rows = json.loads(out)
@@ -75,8 +77,10 @@ def main():
     print(f"Launching {which} and letting it settle...")
     proc = subprocess.Popen(
         ["cmd.exe", "/c", shim],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        creationflags=0x00000008 | 0x08000000,   # DETACHED_PROCESS | NO_WINDOW
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=0x00000008 | 0x08000000,  # DETACHED_PROCESS | NO_WINDOW
     )
     try:
         time.sleep(9)
@@ -95,13 +99,17 @@ def main():
         print("\n--- what a detector could match on ---")
         names = sorted({snapshot.get(p, (None, "?"))[1] for p in pids})
         print("process names:", ", ".join(names) or "(none)")
-        for marker in ("@openai/codex", "@openai\\codex", "@google/gemini-cli", "@google\\gemini-cli"):
+        for marker in (
+            "@openai/codex",
+            "@openai\\codex",
+            "@google/gemini-cli",
+            "@google\\gemini-cli",
+        ):
             hits = [p for p in pids if marker in cmds.get(p, ("", ""))[1]]
             if hits:
                 print(f"cmdline marker {marker!r} matches pids {hits}")
     finally:
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-                       capture_output=True)
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
         print("\ncleaned up.")
 
 

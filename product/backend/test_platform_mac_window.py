@@ -70,8 +70,9 @@ class FakeNS:
     way AppKit really reports it, from the bottom of the screen."""
 
     def __init__(self, rect):
-        self._frame = FakeFrame(rect.left, SCREEN_HEIGHT - rect.bottom,
-                                rect.right - rect.left, rect.bottom - rect.top)
+        self._frame = FakeFrame(
+            rect.left, SCREEN_HEIGHT - rect.bottom, rect.right - rect.left, rect.bottom - rect.top
+        )
 
     def isVisible(self):
         return True
@@ -83,15 +84,20 @@ class FakeNS:
 @contextlib.contextmanager
 def fake_appkit(windows, extra=None):
     """An AppKit whose application shows exactly these windows."""
-    screen = type("Screen", (), {
-        "frame": staticmethod(lambda: FakeFrame(0, 0, 1024, SCREEN_HEIGHT))})
+    screen = type(
+        "Screen", (), {"frame": staticmethod(lambda: FakeFrame(0, 0, 1024, SCREEN_HEIGHT))}
+    )
     members = {
-        "NSApplication": type("NSApplication", (), {
-            "sharedApplication": staticmethod(
-                lambda: type("App", (), {
-                    "windows": staticmethod(lambda: windows)}))}),
-        "NSScreen": type("NSScreen", (), {
-            "screens": staticmethod(lambda: [screen])}),
+        "NSApplication": type(
+            "NSApplication",
+            (),
+            {
+                "sharedApplication": staticmethod(
+                    lambda: type("App", (), {"windows": staticmethod(lambda: windows)})
+                )
+            },
+        ),
+        "NSScreen": type("NSScreen", (), {"screens": staticmethod(lambda: [screen])}),
     }
     members.update(extra or {})
     with mock.patch.dict("sys.modules", {"AppKit": type("AppKit", (), members)}):
@@ -106,8 +112,7 @@ def as_platform(macos):
 def appkit_clear(works):
     """Whether AppKit gives us a per pixel transparent window. That needs a
     real NSWindow, so it is an input here rather than a fact."""
-    return mock.patch.object(window, "upgrade_to_clear",
-                             lambda win, rect: works)
+    return mock.patch.object(window, "upgrade_to_clear", lambda win, rect: works)
 
 
 class TransparencyFallsBackRatherThanFails(unittest.TestCase):
@@ -153,15 +158,14 @@ class TransparencyFallsBackRatherThanFails(unittest.TestCase):
             with self.subTest(macos=macos):
                 w = FakeWin(refuse={"-transparentcolor", "-alpha"})
                 with as_platform(macos=macos):
-                    self.assertEqual(
-                        window.make_badge_window_transparent(w, KEY), "opaque")
+                    self.assertEqual(window.make_badge_window_transparent(w, KEY), "opaque")
 
     def test_it_never_raises_whatever_the_toolkit_does(self):
         for macos in (False, True):
             with self.subTest(macos=macos):
                 w = FakeWin(refuse={"-transparentcolor", "-alpha"})
                 with as_platform(macos=macos):
-                    window.make_badge_window_transparent(w, KEY)   # must return
+                    window.make_badge_window_transparent(w, KEY)  # must return
 
 
 class TheLadderHasToReachTheWidgetsInside(unittest.TestCase):
@@ -173,8 +177,7 @@ class TheLadderHasToReachTheWidgetsInside(unittest.TestCase):
 
     def test_a_cleared_mac_window_makes_its_children_transparent_too(self):
         with as_platform(macos=True):
-            self.assertEqual("systemTransparent",
-                             window.badge_background("clear", KEY))
+            self.assertEqual("systemTransparent", window.badge_background("clear", KEY))
 
     def test_the_dead_macos_keying_is_not_coming_back(self):
         """keyed is the Windows colour key now and nothing else. On Aqua it
@@ -215,30 +218,27 @@ class TheLadderCanBeForcedToOneRung(unittest.TestCase):
                 w = FakeWin()
                 with as_platform(macos=macos):
                     self.assertEqual(
-                        "alpha",
-                        window.make_badge_window_transparent(w, KEY, prefer="alpha"))
+                        "alpha", window.make_badge_window_transparent(w, KEY, prefer="alpha")
+                    )
                 self.assertNotIn(("-transparentcolor", KEY), w.calls)
 
     def test_forcing_opaque_asks_for_nothing_at_all(self):
         w = FakeWin()
         with as_platform(macos=True):
             self.assertEqual(
-                "opaque",
-                window.make_badge_window_transparent(w, KEY, prefer="opaque"))
+                "opaque", window.make_badge_window_transparent(w, KEY, prefer="opaque")
+            )
         self.assertEqual([], w.calls)
 
     def test_no_preference_takes_the_top_rung(self):
         w = FakeWin()
         with as_platform(macos=False):
-            self.assertEqual("keyed",
-                             window.make_badge_window_transparent(w, KEY))
+            self.assertEqual("keyed", window.make_badge_window_transparent(w, KEY))
 
     def test_a_forced_rung_that_the_toolkit_refuses_still_degrades(self):
         w = FakeWin(refuse={"-alpha"})
         with as_platform(macos=True):
-            self.assertEqual(
-                "opaque",
-                window.make_badge_window_transparent(w, KEY, prefer="alpha"))
+            self.assertEqual("opaque", window.make_badge_window_transparent(w, KEY, prefer="alpha"))
 
 
 class TheAppMustNotBeARegularApplication(unittest.TestCase):
@@ -273,9 +273,9 @@ class TheAppMustNotBeARegularApplication(unittest.TestCase):
                 raise AssertionError("must go through sharedApplication")
 
         FakeAppKit.NSApplication = type(
-            "NSApplication", (), {"sharedApplication": staticmethod(lambda: FakeNSApp)})
-        with as_platform(macos=True), mock.patch.dict(
-                "sys.modules", {"AppKit": FakeAppKit}):
+            "NSApplication", (), {"sharedApplication": staticmethod(lambda: FakeNSApp)}
+        )
+        with as_platform(macos=True), mock.patch.dict("sys.modules", {"AppKit": FakeAppKit}):
             self.assertTrue(window.become_accessory_app())
         self.assertEqual([1], asked)
 
@@ -285,10 +285,19 @@ class TheAppMustNotBeARegularApplication(unittest.TestCase):
             def sharedApplication():
                 raise RuntimeError("no NSApplication here")
 
-        with as_platform(macos=True), mock.patch.dict(
-                "sys.modules", {"AppKit": type("AppKit", (), {
-                    "NSApplication": Broken,
-                    "NSApplicationActivationPolicyAccessory": 1})}):
+        with (
+            as_platform(macos=True),
+            mock.patch.dict(
+                "sys.modules",
+                {
+                    "AppKit": type(
+                        "AppKit",
+                        (),
+                        {"NSApplication": Broken, "NSApplicationActivationPolicyAccessory": 1},
+                    )
+                },
+            ),
+        ):
             self.assertFalse(window.become_accessory_app())
 
 
@@ -314,14 +323,14 @@ class WhatAppKitIsAskedForDirectly(unittest.TestCase):
     def test_a_broken_appkit_is_swallowed_rather_than_raised(self):
         """A badge is decoration. It may fail to float; it may not take the
         product down while someone is typing."""
+
         class Broken:
             @staticmethod
             def sharedApplication():
                 raise RuntimeError("no NSApplication here")
 
         fake = type("AppKit", (), {"NSApplication": Broken})
-        with as_platform(macos=True), mock.patch.dict(
-                "sys.modules", {"AppKit": fake}):
+        with as_platform(macos=True), mock.patch.dict("sys.modules", {"AppKit": fake}):
             self.assertIsNone(window.native_window(FakeWin()))
             self.assertFalse(window.upgrade_to_clear(FakeWin(), RECT))
             self.assertFalse(window.float_without_activating(FakeWin()))
@@ -338,8 +347,7 @@ class WhatAppKitIsAskedForDirectly(unittest.TestCase):
         """This is how the first four CI rounds failed: an overrideredirect
         window on Aqua is a borderless NSWindow and `wm title` does not reach
         it, so every AppKit call reported success doing nothing."""
-        with open(os.path.join(HERE, "platform_mac", "window.py"),
-                  encoding="utf-8") as handle:
+        with open(os.path.join(HERE, "platform_mac", "window.py"), encoding="utf-8") as handle:
             tree = ast.parse(handle.read())
         called = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         self.assertNotIn("title", called)
@@ -356,8 +364,10 @@ class WhatAppKitIsAskedForDirectly(unittest.TestCase):
     def test_several_windows_and_none_of_them_fit_is_none(self):
         with as_platform(macos=True), fake_appkit([FakeNS(Rect(1, 1, 9, 9))]):
             # one visible window is taken on trust; two that do not fit is not
-            with as_platform(macos=True), fake_appkit(
-                    [FakeNS(Rect(1, 1, 9, 9)), FakeNS(Rect(2, 2, 9, 9))]):
+            with (
+                as_platform(macos=True),
+                fake_appkit([FakeNS(Rect(1, 1, 9, 9)), FakeNS(Rect(2, 2, 9, 9))]),
+            ):
                 self.assertIsNone(window.native_window(FakeWin(), RECT))
 
 
@@ -381,8 +391,11 @@ class AppKitDrawsTheMarkBecauseTkWillNot(unittest.TestCase):
             def dataWithBytes_length_(data, length):
                 raise RuntimeError("no Foundation here")
 
-        with as_platform(macos=True), fake_appkit([FakeNS(RECT)]), \
-                mock.patch.dict("sys.modules", {"Foundation": Boom}):
+        with (
+            as_platform(macos=True),
+            fake_appkit([FakeNS(RECT)]),
+            mock.patch.dict("sys.modules", {"Foundation": Boom}),
+        ):
             self.assertIsNone(window.attach_badge_image(FakeWin(), RECT, b"x"))
 
     def test_an_image_the_system_cannot_read_is_not_attached(self):
@@ -403,14 +416,28 @@ class AppKitDrawsTheMarkBecauseTkWillNot(unittest.TestCase):
         ns = FakeNS(RECT)
         ns.contentView = lambda: Content
         appkit = {
-            "NSImage": type("NSImage", (), {"alloc": staticmethod(
-                lambda: type("A", (), {"initWithData_": staticmethod(
-                    lambda data: None)}))}),
+            "NSImage": type(
+                "NSImage",
+                (),
+                {
+                    "alloc": staticmethod(
+                        lambda: type("A", (), {"initWithData_": staticmethod(lambda data: None)})
+                    )
+                },
+            ),
         }
-        with as_platform(macos=True), fake_appkit([ns], extra=appkit), \
-                mock.patch.dict("sys.modules", {"Foundation": type(
-                    "F", (), {"dataWithBytes_length_": staticmethod(
-                        lambda d, n: d)})}):
+        with (
+            as_platform(macos=True),
+            fake_appkit([ns], extra=appkit),
+            mock.patch.dict(
+                "sys.modules",
+                {
+                    "Foundation": type(
+                        "F", (), {"dataWithBytes_length_": staticmethod(lambda d, n: d)}
+                    )
+                },
+            ),
+        ):
             self.assertIsNone(window.attach_badge_image(FakeWin(), RECT, b"x"))
         self.assertEqual([], added, "an unreadable image was attached anyway")
 
@@ -424,8 +451,7 @@ class TheMacBadgeMustNotStealFocus(unittest.TestCase):
         with as_platform(macos=True):
             self.assertTrue(window.keep_on_top(w))
         self.assertIn(
-            ("::tk::unsupported::MacWindowStyle", "style", ".fake",
-             "utility", "noActivates"),
+            ("::tk::unsupported::MacWindowStyle", "style", ".fake", "utility", "noActivates"),
             w.calls,
         )
 
@@ -447,6 +473,7 @@ class TheMacBadgeMustNotStealFocus(unittest.TestCase):
     def test_an_older_tk_without_the_call_still_floats(self):
         """Losing noActivates costs focus on click, which is worth knowing and
         not worth refusing to float over."""
+
         class NoSuchCall(FakeWin):
             def call(self, *args):
                 raise RuntimeError("bad window style")
@@ -473,24 +500,26 @@ class TheBadgeIsAButtonAndHasToTakeAClick(unittest.TestCase):
 
     def test_the_image_view_refuses_hits(self):
         tree = self.source()
-        factory = [n for n in tree.body if isinstance(n, ast.FunctionDef)
-                   and n.name == "_image_view_class"]
+        factory = [
+            n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_image_view_class"
+        ]
         self.assertEqual(1, len(factory), "_image_view_class moved")
         classes = [n for n in ast.walk(factory[0]) if isinstance(n, ast.ClassDef)]
         self.assertEqual(1, len(classes), "the view class moved out of it")
-        methods = {n.name: n for n in classes[0].body
-                   if isinstance(n, ast.FunctionDef)}
+        methods = {n.name: n for n in classes[0].body if isinstance(n, ast.FunctionDef)}
         self.assertIn("hitTest_", methods)
         body = methods["hitTest_"].body
         self.assertEqual(1, len(body))
         self.assertIsInstance(body[0], ast.Return)
-        self.assertIsNone(body[0].value.value,
-                          "hitTest_ has to return None for the click to pass")
+        self.assertIsNone(body[0].value.value, "hitTest_ has to return None for the click to pass")
 
     def test_the_badge_really_uses_that_class(self):
         tree = self.source()
-        attach = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
-                  and n.name == "attach_badge_image"]
+        attach = [
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, ast.FunctionDef) and n.name == "attach_badge_image"
+        ]
         self.assertEqual(1, len(attach))
         src = ast.unparse(attach[0])
         self.assertIn("_image_view_class()", src)
@@ -499,8 +528,7 @@ class TheBadgeIsAButtonAndHasToTakeAClick(unittest.TestCase):
     def test_appkit_is_not_imported_until_it_is_needed(self):
         """This module has to import on Windows for the suite to run at all."""
         tree = self.source()
-        top = {a.name for n in tree.body if isinstance(n, ast.Import)
-               for a in n.names}
+        top = {a.name for n in tree.body if isinstance(n, ast.Import) for a in n.names}
         self.assertNotIn("AppKit", top)
 
 

@@ -27,8 +27,15 @@ _SCREEN = None
 
 # Roles that hold text somebody might be writing a prompt into. AT-SPI role
 # names, which are lowercase words with spaces, unlike the Mac's AX names.
-TEXT_ROLES = {"text", "entry", "paragraph", "document text", "terminal",
-              "document frame", "password text"}
+TEXT_ROLES = {
+    "text",
+    "entry",
+    "paragraph",
+    "document text",
+    "terminal",
+    "document frame",
+    "password text",
+}
 
 # How deep to walk before deciding the tree is a loop rather than a window.
 MAX_DEPTH = 14
@@ -40,8 +47,10 @@ def _atspi():
         return None
     global _FOCUSED, _SCREEN
     import gi
+
     gi.require_version("Atspi", "2.0")
     from gi.repository import Atspi
+
     if _FOCUSED is None:
         try:
             Atspi.init()
@@ -162,8 +171,7 @@ def element_rect(element):
         return None
     if extents is None or extents.width <= 0 or extents.height <= 0:
         return None
-    return (extents.x, extents.y,
-            extents.x + extents.width, extents.y + extents.height)
+    return (extents.x, extents.y, extents.x + extents.width, extents.y + extents.height)
 
 
 def read_text(element):
@@ -172,7 +180,7 @@ def read_text(element):
     if Atspi is None or element is None:
         return None
     try:
-        return Atspi.Text.get_text(element, 0, -1)     # -1 is "to the end"
+        return Atspi.Text.get_text(element, 0, -1)  # -1 is "to the end"
     except Exception:
         return None
 

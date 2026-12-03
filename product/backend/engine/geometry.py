@@ -79,8 +79,7 @@ BADGE_MIN_SIZE = 13
 SHORT_BOX_MARGIN = 2
 
 
-def badge_in_box(box, size, inset, min_size=BADGE_MIN_SIZE,
-                 margin=SHORT_BOX_MARGIN):
+def badge_in_box(box, size, inset, min_size=BADGE_MIN_SIZE, margin=SHORT_BOX_MARGIN):
     """Where a square badge goes inside a text box at (left, top, right, bottom).
 
     The rule, which is Antonio's from 2026-11-25: the bottom right corner of
@@ -117,8 +116,7 @@ def badge_in_box(box, size, inset, min_size=BADGE_MIN_SIZE,
         gap = (height - size) // 2
     right_edge = right - inset
     bottom_edge = bottom - gap
-    return _SimpleRect(right_edge - size, bottom_edge - size,
-                       right_edge, bottom_edge)
+    return _SimpleRect(right_edge - size, bottom_edge - size, right_edge, bottom_edge)
 
 
 def _heat_color(count, heat_max):

@@ -86,48 +86,74 @@ class ProcessMatching(unittest.TestCase):
         return {pid: (ppid, comm, args) for pid, ppid, comm, args in rows}
 
     def test_finds_a_cli_by_its_own_binary(self):
-        t = self.table([(100, 1, "iTerm2", "iTerm"),
-                        (200, 100, "zsh", "-zsh"),
-                        (300, 200, "claude", "claude")])
+        t = self.table(
+            [(100, 1, "iTerm2", "iTerm"), (200, 100, "zsh", "-zsh"), (300, 200, "claude", "claude")]
+        )
         self.assertEqual(processes.ai_cli_under(100, t), "Claude Code")
 
     def test_finds_gemini_which_ships_no_binary(self):
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (200, 100, "zsh", "-zsh"),
-                        (300, 200, "node", "node /opt/n/@google/gemini-cli/dist/index.js")])
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (200, 100, "zsh", "-zsh"),
+                (300, 200, "node", "node /opt/n/@google/gemini-cli/dist/index.js"),
+            ]
+        )
         self.assertEqual(processes.ai_cli_under(100, t), "Gemini CLI")
 
     def test_bare_node_is_never_a_match(self):
         """The rule that keeps the badge off every dev server and build. The
         Windows layer has the same test for the same reason."""
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (200, 100, "zsh", "-zsh"),
-                        (300, 200, "node", "node server.js")])
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (200, 100, "zsh", "-zsh"),
+                (300, 200, "node", "node server.js"),
+            ]
+        )
         self.assertIsNone(processes.ai_cli_under(100, t))
 
     def test_an_unrelated_tree_does_not_match(self):
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (200, 100, "zsh", "-zsh"),
-                        (300, 200, "vim", "vim notes.md")])
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (200, 100, "zsh", "-zsh"),
+                (300, 200, "vim", "vim notes.md"),
+            ]
+        )
         self.assertIsNone(processes.ai_cli_under(100, t))
 
     def test_it_reaches_a_grandchild(self):
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (200, 100, "zsh", "-zsh"),
-                        (300, 200, "npm", "npm exec"),
-                        (400, 300, "codex", "codex")])
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (200, 100, "zsh", "-zsh"),
+                (300, 200, "npm", "npm exec"),
+                (400, 300, "codex", "codex"),
+            ]
+        )
         self.assertEqual(processes.ai_cli_under(100, t), "Codex CLI")
 
     def test_a_cli_in_another_terminal_is_not_borrowed(self):
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (500, 1, "iTerm2", "iTerm"),
-                        (600, 500, "claude", "claude")])
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (500, 1, "iTerm2", "iTerm"),
+                (600, 500, "claude", "claude"),
+            ]
+        )
         self.assertIsNone(processes.ai_cli_under(100, t))
 
     def test_a_cycle_cannot_hang_the_walk(self):
-        t = self.table([(100, 1, "Terminal", "Terminal"),
-                        (200, 100, "a", "a"), (300, 200, "b", "b"), (200, 300, "a", "a")])
-        processes.ai_cli_under(100, t)   # must simply return
+        t = self.table(
+            [
+                (100, 1, "Terminal", "Terminal"),
+                (200, 100, "a", "a"),
+                (300, 200, "b", "b"),
+                (200, 300, "a", "a"),
+            ]
+        )
+        processes.ai_cli_under(100, t)  # must simply return
 
     def test_an_empty_table_fails_closed(self):
         self.assertIsNone(processes.ai_cli_under(100, {}))
@@ -153,13 +179,13 @@ class PathsMatchTheMacConvention(unittest.TestCase):
             paths.storage_paths()
             paths.log_path()
             paths.model_dir()
-            self.assertFalse(os.path.isdir(folder),
-                             "a path helper created %s" % folder)
+            self.assertFalse(os.path.isdir(folder), "a path helper created %s" % folder)
         else:
             # Someone has really run the app here; do not touch their data.
             self.skipTest("the support directory already exists on this machine")
-        self.assertTrue(hasattr(paths, "ensure_support_dir"),
-                        "the creating half has to exist somewhere")
+        self.assertTrue(
+            hasattr(paths, "ensure_support_dir"), "the creating half has to exist somewhere"
+        )
 
     def test_storage_paths_cover_what_the_engine_configures(self):
         got = set(paths.storage_paths())
@@ -178,25 +204,29 @@ class AutostartIsALaunchAgent(unittest.TestCase):
         """KeepAlive would relaunch Comprsly the moment the user quit it, which
         reads as an app refusing to close."""
         import inspect
+
         self.assertIn('"KeepAlive": False', inspect.getsource(autostart.enable))
 
 
 # Both of these read main.py, which calls ctypes.windll at import. They guard
 # against the two layers drifting apart, and the windows-latest job runs them
 # on every pull request, so skipping them on a Mac loses no coverage.
-@unittest.skipUnless(sys.platform == "win32",
-                     "reads main.py, which imports Windows only")
+@unittest.skipUnless(sys.platform == "win32", "reads main.py, which imports Windows only")
 class SharedWithWindowsOnPurpose(unittest.TestCase):
     def test_the_cli_names_match_the_windows_layer(self):
         import main
+
         win = set(v for v in main.AI_CLI_DESCENDANT_PROCESSES.values())
         mac = set(processes.AI_CLI_PROCESSES.values())
         self.assertEqual(win, mac, "the two layers disagree about which CLIs exist")
 
     def test_node_is_the_only_interpreter_inspected_on_both(self):
         import main
-        self.assertEqual({p.replace(".exe", "") for p in main.CMDLINE_CHECK_PROCESSES},
-                         processes.CMDLINE_CHECK_PROCESSES)
+
+        self.assertEqual(
+            {p.replace(".exe", "") for p in main.CMDLINE_CHECK_PROCESSES},
+            processes.CMDLINE_CHECK_PROCESSES,
+        )
 
 
 @unittest.skipUnless(sys.platform == "darwin", "needs a real Mac")
@@ -211,8 +241,7 @@ class OnARealMac(unittest.TestCase):
     """
 
     def test_pyobjc_really_is_installed(self):
-        self.assertTrue(platform_mac.available(),
-                        "requirements-mac.txt did not install")
+        self.assertTrue(platform_mac.available(), "requirements-mac.txt did not install")
 
     def test_the_process_table_is_real(self):
         table = processes.process_table()

@@ -48,7 +48,7 @@ from suggestion_engine import estimate_tokens
 
 try:
     from PIL import ImageTk
-except Exception:          # pragma: no cover - a build without Pillow
+except Exception:  # pragma: no cover - a build without Pillow
     ImageTk = None
 
 
@@ -59,8 +59,8 @@ except Exception:          # pragma: no cover - a build without Pillow
 # is still None after a configure(), so this list cannot quietly fall behind
 # the card.
 
-S = None                       # a design pixel -> a pixel on this screen
-POPUP_WIDTH = None             # the live card width, re-set per open
+S = None  # a design pixel -> a pixel on this screen
+POPUP_WIDTH = None  # the live card width, re-set per open
 DESIGN_POPUP_WIDTH = None
 MIN_TEXT_LENGTH_TO_ANALYZE = None
 BRAND_NAME = None
@@ -81,11 +81,28 @@ log = None
 log_exception = None
 
 
-def configure(scale, popup_width, design_width, min_text_length, brand_name,
-              brand_primary, ui_font, ui_font_semibold, gap_punch,
-              flat_buttons, non_activating, on_shown, fit_monitor, fit_window_and_monitor,
-              card_corner, host_window_rect, mark_image, app_icon_image,
-              log_line, log_error):
+def configure(
+    scale,
+    popup_width,
+    design_width,
+    min_text_length,
+    brand_name,
+    brand_primary,
+    ui_font,
+    ui_font_semibold,
+    gap_punch,
+    flat_buttons,
+    non_activating,
+    on_shown,
+    fit_monitor,
+    fit_window_and_monitor,
+    card_corner,
+    host_window_rect,
+    mark_image,
+    app_icon_image,
+    log_line,
+    log_error,
+):
     """Called once by the platform layer, before any card is built."""
     global S, POPUP_WIDTH, DESIGN_POPUP_WIDTH, MIN_TEXT_LENGTH_TO_ANALYZE
     global BRAND_NAME, BRAND_PRIMARY, UI_FONT, UI_FONT_SEMIBOLD, GAP_PUNCH
@@ -156,15 +173,25 @@ STEP2_TITLE = "Make it concise"
 # card opens (see open_suggestions). White button text is readable on both
 # accents, so no per-theme button-text handling is needed.
 CARD_DARK = {
-    "POPUP_BG": "#232228", "POPUP_BORDER": "#33323c", "POPUP_CARD_BG": "#1d1c23",
-    "POPUP_TEXT": "#ecebf0", "POPUP_SUBTEXT": "#9c99a8", "POPUP_MUTED_BTN": "#2c2b34",
-    "ACCENT_VIOLET": "#7b61e8", "ACCENT_GREEN": "#4fb980",
+    "POPUP_BG": "#232228",
+    "POPUP_BORDER": "#33323c",
+    "POPUP_CARD_BG": "#1d1c23",
+    "POPUP_TEXT": "#ecebf0",
+    "POPUP_SUBTEXT": "#9c99a8",
+    "POPUP_MUTED_BTN": "#2c2b34",
+    "ACCENT_VIOLET": "#7b61e8",
+    "ACCENT_GREEN": "#4fb980",
 }
 CARD_LIGHT = {
-    "POPUP_BG": "#ffffff", "POPUP_BORDER": "#eceaf2", "POPUP_CARD_BG": "#fbfafd",
-    "POPUP_TEXT": "#1b1a21", "POPUP_SUBTEXT": "#6e6b7b", "POPUP_MUTED_BTN": "#f0eff4",
+    "POPUP_BG": "#ffffff",
+    "POPUP_BORDER": "#eceaf2",
+    "POPUP_CARD_BG": "#fbfafd",
+    "POPUP_TEXT": "#1b1a21",
+    "POPUP_SUBTEXT": "#6e6b7b",
+    "POPUP_MUTED_BTN": "#f0eff4",
     # 2026-07-26: monochrome pass, was violet/green ("purple's too gamified", Antonio) -- now black/gray
-    "ACCENT_VIOLET": "#1b1a21", "ACCENT_GREEN": "#6e6b7b",
+    "ACCENT_VIOLET": "#1b1a21",
+    "ACCENT_GREEN": "#6e6b7b",
 }
 
 
@@ -173,7 +200,8 @@ def _blend(fg, bg, t):
     like the numbered step circles, so they read as a soft accent wash rather
     than a hard block, matching the web mockup."""
     try:
-        fg = fg.lstrip("#"); bg = bg.lstrip("#")
+        fg = fg.lstrip("#")
+        bg = bg.lstrip("#")
         fr, fgc, fb = int(fg[0:2], 16), int(fg[2:4], 16), int(fg[4:6], 16)
         br, bgc, bb = int(bg[0:2], 16), int(bg[2:4], 16), int(bg[4:6], 16)
         r = round(fr * t + br * (1 - t))
@@ -227,9 +255,14 @@ def apply_palette():
     global POPUP_BG, POPUP_BORDER, POPUP_CARD_BG, POPUP_TEXT, POPUP_SUBTEXT
     global POPUP_MUTED_BTN, ACCENT_VIOLET, ACCENT_GREEN
     p = CARD_LIGHT
-    POPUP_BG = p["POPUP_BG"]; POPUP_BORDER = p["POPUP_BORDER"]; POPUP_CARD_BG = p["POPUP_CARD_BG"]
-    POPUP_TEXT = p["POPUP_TEXT"]; POPUP_SUBTEXT = p["POPUP_SUBTEXT"]; POPUP_MUTED_BTN = p["POPUP_MUTED_BTN"]
-    ACCENT_VIOLET = p["ACCENT_VIOLET"]; ACCENT_GREEN = p["ACCENT_GREEN"]
+    POPUP_BG = p["POPUP_BG"]
+    POPUP_BORDER = p["POPUP_BORDER"]
+    POPUP_CARD_BG = p["POPUP_CARD_BG"]
+    POPUP_TEXT = p["POPUP_TEXT"]
+    POPUP_SUBTEXT = p["POPUP_SUBTEXT"]
+    POPUP_MUTED_BTN = p["POPUP_MUTED_BTN"]
+    ACCENT_VIOLET = p["ACCENT_VIOLET"]
+    ACCENT_GREEN = p["ACCENT_GREEN"]
 
 
 # Each suggestion kind gets a friendly category name and an accent color,
@@ -268,13 +301,13 @@ class _FlatButton(tk.Label):
     silently become the look on both.
     """
 
-    def __init__(self, parent, command=None, activebackground=None,
-                 activeforeground=None, **options):
+    def __init__(
+        self, parent, command=None, activebackground=None, activeforeground=None, **options
+    ):
         tk.Label.__init__(self, parent, **options)
         self._command = command
         self._rest = (options.get("bg"), options.get("fg"))
-        self._active = (activebackground or self._rest[0],
-                        activeforeground or self._rest[1])
+        self._active = (activebackground or self._rest[0], activeforeground or self._rest[1])
         self._live = True
         self.bind("<Button-1>", self._clicked)
         self.bind("<Enter>", lambda _e: self._paint(self._active))
@@ -458,7 +491,7 @@ class SuggestionPopup:
 
         def _step(i=0):
             try:
-                frac = 1 - (1 - (i + 1) / steps) ** 2   # ease-out: a soft drop
+                frac = 1 - (1 - (i + 1) / steps) ** 2  # ease-out: a soft drop
                 win.geometry(f"+{x0}+{y0 + int(drop * frac)}")
             except Exception:
                 pass
@@ -468,6 +501,7 @@ class SuggestionPopup:
                 self.dismiss()
                 if self.on_settings_click is not None:
                     self.on_settings_click()
+
         _step()
 
     def _badge_rect(self):
@@ -505,7 +539,7 @@ class SuggestionPopup:
         self._pos = (x, y)
 
         theme_sig = self._current_theme_sig()
-        dark = theme_sig[1]
+        dark = theme_sig[1]  # noqa: F841
         if self._pool is not None and self._pool_theme_sig == theme_sig:
             # Fast path (the common case): the header this window was built
             # with is still correct for the current theme, so reuse the
@@ -607,7 +641,11 @@ class SuggestionPopup:
             self._photos.append(photo)
             tk.Label(header, image=photo, bg=POPUP_BG).pack(side="left")
         close = tk.Label(
-            header, text="✕", font=(UI_FONT, self._fs(11)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
+            header,
+            text="✕",
+            font=(UI_FONT, self._fs(11)),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_BG,
             cursor="hand2",
         )
         close.pack(side="right")
@@ -616,8 +654,15 @@ class SuggestionPopup:
         # don't want the settings gear on the actual badge, I wanted it in the
         # UI that pops up"). Sits beside the close X, top-right of the card.
         gear_d = S(20)
-        gear = tk.Canvas(header, width=gear_d, height=gear_d, bg=POPUP_BG,
-                         highlightthickness=0, bd=0, cursor="hand2")
+        gear = tk.Canvas(
+            header,
+            width=gear_d,
+            height=gear_d,
+            bg=POPUP_BG,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
         gear.pack(side="right", padx=(0, S(10)))
         _draw_header_settings_icon(gear, gear_d, POPUP_SUBTEXT)
 
@@ -730,8 +775,7 @@ class SuggestionPopup:
                     flipped = True
             py = (by + bh // 2) if flipped else (by + bh // 2 - height)
             pre_clamp = (px, py)
-            px, py = fit_within_window_and_monitor(
-                px, py, POPUP_WIDTH, height, anchor_x, anchor_y)
+            px, py = fit_within_window_and_monitor(px, py, POPUP_WIDTH, height, anchor_x, anchor_y)
             # Diagnostic only (real ask 2026-07-25: card landing somewhere
             # disconnected from the badge/box on a second, larger monitor --
             # "I like where the badge is... but I do not like how it pops up
@@ -740,11 +784,13 @@ class SuggestionPopup:
             # enough event that this can't spam the log the way a per-tick
             # line would.
             clamped = (px, py) != pre_clamp
-            log(f"card _finalize: badge=({bx},{by},{bw},{bh}) "
+            log(
+                f"card _finalize: badge=({bx},{by},{bw},{bh}) "
                 f"box_rect={(box.left, box.top, box.right, box.bottom) if box is not None else None} "
                 f"anchor=({anchor_x:.0f},{anchor_y:.0f}) corner={corner} flipped={flipped} "
                 f"pre_clamp={pre_clamp} host_window={host} "
-                f"final=({px:.0f},{py:.0f}) clamped={clamped}")
+                f"final=({px:.0f},{py:.0f}) clamped={clamped}"
+            )
             self._anchor_edge = "top" if flipped else "bottom"
             # Skip the badge-docking notch entirely when flipped (wrong
             # corner for it, see _punch_gap -- always punches at the
@@ -758,8 +804,7 @@ class SuggestionPopup:
             # this exact math, see its docstring) means the clamped case
             # should be rare, not the common case -- a plain corner in
             # either case reads as "no special treatment here," not broken.
-            self._gap_bw = (None if (flipped or clamped or not GAP_PUNCH)
-                            else bw)
+            self._gap_bw = None if (flipped or clamped or not GAP_PUNCH) else bw
         else:
             # No badge (rare): fall back to the anchored position, grow down.
             px, py = fit_on_one_monitor(self._pos[0], self._pos[1], POPUP_WIDTH, height)
@@ -793,25 +838,35 @@ class SuggestionPopup:
                     self._gap_canvas.destroy()
                 except Exception:
                     pass
-            cv = tk.Canvas(win, width=D, height=D, bg=POPUP_BG,
-                           highlightthickness=0, bd=0)
+            cv = tk.Canvas(win, width=D, height=D, bg=POPUP_BG, highlightthickness=0, bd=0)
             cv_x = int(w) - D if corner == "right" else 0
             cv.place(x=cv_x, y=int(h) - D)
             # Disc centred at the card's very corner (canvas bottom-right,
             # or bottom-left when the card opened the other way).
             cx = D if corner == "right" else 0
             cy = D
-            cv.create_oval(cx - r_gap, cy - r_gap, cx + r_gap, cy + r_gap,
-                           fill=self._GAP_KEY, outline="")
+            cv.create_oval(
+                cx - r_gap, cy - r_gap, cx + r_gap, cy + r_gap, fill=self._GAP_KEY, outline=""
+            )
             self._gap_canvas = cv
         except Exception:
             log_exception("_punch_gap")
 
     def _primary_button(self, parent, text, command):
         return button_class()(
-            parent, text=text, font=(UI_FONT_SEMIBOLD, self._fs(9)), fg="white", bg=ACCENT_VIOLET,
-            activebackground=ACCENT_VIOLET, activeforeground="white", relief="flat",
-            padx=S(18), pady=S(7), command=command, takefocus=0, cursor="hand2",
+            parent,
+            text=text,
+            font=(UI_FONT_SEMIBOLD, self._fs(9)),
+            fg="white",
+            bg=ACCENT_VIOLET,
+            activebackground=ACCENT_VIOLET,
+            activeforeground="white",
+            relief="flat",
+            padx=S(18),
+            pady=S(7),
+            command=command,
+            takefocus=0,
+            cursor="hand2",
             borderwidth=0,
         )
 
@@ -875,18 +930,40 @@ class SuggestionPopup:
 
     def _muted_button(self, parent, text, command):
         return button_class()(
-            parent, text=text, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT, bg=POPUP_MUTED_BTN,
-            activebackground=POPUP_MUTED_BTN, activeforeground=POPUP_TEXT, relief="flat",
-            padx=S(16), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,
+            parent,
+            text=text,
+            font=(UI_FONT, self._fs(9)),
+            fg=POPUP_TEXT,
+            bg=POPUP_MUTED_BTN,
+            activebackground=POPUP_MUTED_BTN,
+            activeforeground=POPUP_TEXT,
+            relief="flat",
+            padx=S(16),
+            pady=S(7),
+            command=command,
+            takefocus=0,
+            cursor="hand2",
+            borderwidth=0,
         )
 
     def _ghost_button(self, parent, text, command):
         """Transparent text button (the mockup's 'Dismiss'): no fill, muted
         text, so it reads as secondary next to the filled primary."""
         return button_class()(
-            parent, text=text, font=(UI_FONT, self._fs(9)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-            activebackground=POPUP_BG, activeforeground=POPUP_TEXT, relief="flat",
-            padx=S(14), pady=S(7), command=command, takefocus=0, cursor="hand2", borderwidth=0,
+            parent,
+            text=text,
+            font=(UI_FONT, self._fs(9)),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_BG,
+            activebackground=POPUP_BG,
+            activeforeground=POPUP_TEXT,
+            relief="flat",
+            padx=S(14),
+            pady=S(7),
+            command=command,
+            takefocus=0,
+            cursor="hand2",
+            borderwidth=0,
         )
 
     def _step_header(self, parent, glyph, glyph_fg, step_label, title, subtitle):
@@ -908,22 +985,34 @@ class SuggestionPopup:
         D = S(24)
         badge = tk.Canvas(row, width=D, height=D, bg=POPUP_BG, highlightthickness=0, bd=0)
         badge.pack(side="left", pady=(S(2), 0))
-        badge.create_oval(S(1), S(1), D - S(1), D - S(1),
-                          fill=_blend(glyph_fg, POPUP_BG, 0.16), outline="")
-        badge.create_text(D / 2, D / 2, text=num, fill=glyph_fg,
-                          font=(UI_FONT_SEMIBOLD, self._fs(11)))
+        badge.create_oval(
+            S(1), S(1), D - S(1), D - S(1), fill=_blend(glyph_fg, POPUP_BG, 0.16), outline=""
+        )
+        badge.create_text(
+            D / 2, D / 2, text=num, fill=glyph_fg, font=(UI_FONT_SEMIBOLD, self._fs(11))
+        )
         titles = tk.Frame(row, bg=POPUP_BG)
         titles.pack(side="left", padx=(S(10), S(0)), fill="x", expand=True)
         tk.Label(
-            titles, text=title, font=(UI_FONT_SEMIBOLD, self._fs(11)), fg=POPUP_TEXT, bg=POPUP_BG,
+            titles,
+            text=title,
+            font=(UI_FONT_SEMIBOLD, self._fs(11)),
+            fg=POPUP_TEXT,
+            bg=POPUP_BG,
             anchor="w",
         ).pack(anchor="w")
         sub = tk.Label(
-            titles, text=subtitle, font=(UI_FONT, self._fs(9)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
+            titles,
+            text=subtitle,
+            font=(UI_FONT, self._fs(9)),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_BG,
             # Reserve enough for the WIDEST button that can sit in the action
             # slot, so the subtitle never runs under it. Tk labels don't clip,
             # so an over-wide wraplength only shows up in a render.
-            anchor="w", justify="left", wraplength=POPUP_WIDTH - S(205),
+            anchor="w",
+            justify="left",
+            wraplength=POPUP_WIDTH - S(205),
         )
         sub.pack(anchor="w", pady=(S(2), S(0)))
         # Exposed so a live refresh can update the count text in place without
@@ -937,15 +1026,28 @@ class SuggestionPopup:
         bar.pack(fill="x", padx=S(18), pady=(S(10), S(12)))
         # Single green privacy line, matching the web mockup's footer.
         tk.Label(
-            bar, text="🔒  100% on your device — nothing you type leaves it",
-            font=(UI_FONT, self._fs(8)), fg=ACCENT_GREEN, bg=POPUP_BG,
+            bar,
+            text="🔒  100% on your device — nothing you type leaves it",
+            font=(UI_FONT, self._fs(8)),
+            fg=ACCENT_GREEN,
+            bg=POPUP_BG,
         ).pack(side="left")
 
-    def show_loading(self, x, y, message="Compressing your prompt with the local AI, this takes a few seconds..."):
+    def show_loading(
+        self, x, y, message="Compressing your prompt with the local AI, this takes a few seconds..."
+    ):
         win = self._new_window(x, y)
         tk.Label(
-            self._body, text=message, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT, bg=POPUP_BG,
-            padx=S(16), pady=S(14), wraplength=POPUP_WIDTH - S(40), justify="left", anchor="w",
+            self._body,
+            text=message,
+            font=(UI_FONT, self._fs(9)),
+            fg=POPUP_TEXT,
+            bg=POPUP_BG,
+            padx=S(16),
+            pady=S(14),
+            wraplength=POPUP_WIDTH - S(40),
+            justify="left",
+            anchor="w",
         ).pack(fill="x")
         self._finalize(win, x, y)
         # Real bug found 2026-07-20: Antonio saw the loading card render as a
@@ -966,8 +1068,16 @@ class SuggestionPopup:
     def show_error(self, x, y, message):
         win = self._new_window(x, y)
         tk.Label(
-            self._body, text=message, font=(UI_FONT, self._fs(9)), bg=POPUP_BG, fg=CORRECTNESS_ACCENT,
-            padx=S(16), pady=S(12), wraplength=POPUP_WIDTH - S(40), justify="left", anchor="w",
+            self._body,
+            text=message,
+            font=(UI_FONT, self._fs(9)),
+            bg=POPUP_BG,
+            fg=CORRECTNESS_ACCENT,
+            padx=S(16),
+            pady=S(12),
+            wraplength=POPUP_WIDTH - S(40),
+            justify="left",
+            anchor="w",
         ).pack(fill="x")
         footer = tk.Frame(self._body, bg=POPUP_BG)
         footer.pack(fill="x", padx=S(16), pady=(S(0), S(12)))
@@ -986,9 +1096,13 @@ class SuggestionPopup:
         # Live-refresh bookkeeping (2026-07-23): the card updates in place as
         # the user keeps typing (see refresh()). active flips off once they
         # click Apply/Compress so we stop rebuilding under them.
-        self._live = {"on_apply": on_apply, "ai_enabled": ai_enabled,
-                      "text_length": text_length,
-                      "sig": self._suggestions_sig(analysis), "active": True}
+        self._live = {
+            "on_apply": on_apply,
+            "ai_enabled": ai_enabled,
+            "text_length": text_length,
+            "sig": self._suggestions_sig(analysis),
+            "active": True,
+        }
         self._render_review_body(analysis, ai_enabled, on_apply, text_length)
         self._finalize(win, x, y)
 
@@ -996,8 +1110,10 @@ class SuggestionPopup:
     def _suggestions_sig(analysis):
         """Cheap identity for the current fix set, so refresh() only rebuilds
         when the fixes actually change, not on every 0.7s poll."""
-        return tuple((s.get("kind"), s.get("original"), s.get("replacement"))
-                     for s in analysis.get("suggestions", []))
+        return tuple(
+            (s.get("kind"), s.get("original"), s.get("replacement"))
+            for s in analysis.get("suggestions", [])
+        )
 
     def refresh(self, analysis, ai_enabled, text_length, text=None):
         """Rebuild the OPEN card's body in place when the fixes change as the
@@ -1023,9 +1139,11 @@ class SuggestionPopup:
         # while a list is already showing — updates the list INCREMENTALLY:
         # existing rows are untouched, just the new row is added, so there's no
         # white flash and no wholesale "replacement" (2026-07-23, seamless).
-        structural = (bool(suggestions) != bool(self._fl_sigs)
-                      or ai_enabled != live.get("ai_enabled")
-                      or not self._fl)
+        structural = (
+            bool(suggestions) != bool(self._fl_sigs)
+            or ai_enabled != live.get("ai_enabled")
+            or not self._fl
+        )
         live["sig"] = sig
         live["ai_enabled"] = ai_enabled
         live["text_length"] = text_length
@@ -1054,8 +1172,9 @@ class SuggestionPopup:
         return f"Apply {n} fix{'es' if n != 1 else ''}"
 
     def _fl_visible_h(self):
-        return min(len(getattr(self, "_fl_sigs", [])),
-                   getattr(self, "_fl_max", 3)) * getattr(self, "_fl_rowh", S(58))
+        return min(len(getattr(self, "_fl_sigs", [])), getattr(self, "_fl_max", 3)) * getattr(
+            self, "_fl_rowh", S(58)
+        )
 
     def _update_fixlabels(self, n):
         try:
@@ -1092,8 +1211,7 @@ class SuggestionPopup:
         holder.pack(fill="x", padx=S(17), pady=(S(10), S(0)))
         h0 = min(len(suggestions), MAX) * ROW_H
         canvas = tk.Canvas(holder, bg=POPUP_BG, highlightthickness=0, bd=0, height=h0)
-        sb = tk.Canvas(holder, width=SB_W, height=h0, bg=POPUP_BG,
-                       highlightthickness=0, bd=0)
+        sb = tk.Canvas(holder, width=SB_W, height=h0, bg=POPUP_BG, highlightthickness=0, bd=0)
 
         def paint(first, last):
             sb.delete("thumb")
@@ -1112,16 +1230,28 @@ class SuggestionPopup:
             if y1 - y0 < 2 * r + S(10):
                 y1 = y0 + 2 * r + S(10)
             cx = SB_W / 2
-            sb.create_line(cx, y0 + r, cx, y1 - r, fill=ACCENT_VIOLET,
-                           width=SB_W - S(2), capstyle="round", tags="thumb")
+            sb.create_line(
+                cx,
+                y0 + r,
+                cx,
+                y1 - r,
+                fill=ACCENT_VIOLET,
+                width=SB_W - S(2),
+                capstyle="round",
+                tags="thumb",
+            )
 
         canvas.configure(yscrollcommand=paint)
         inner = tk.Frame(canvas, bg=POPUP_BG)
         cw = canvas.create_window((0, 0), window=inner, anchor="nw")
-        inner.bind("<Configure>", lambda _e: (
-            canvas.configure(scrollregion=canvas.bbox("all")), paint(*canvas.yview())))
-        canvas.bind("<Configure>", lambda e: (
-            canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())))
+        inner.bind(
+            "<Configure>",
+            lambda _e: (canvas.configure(scrollregion=canvas.bbox("all")), paint(*canvas.yview())),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda e: (canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())),
+        )
         sb.bind("<Configure>", lambda _e: paint(*canvas.yview()))
         sb.pack(side="right", padx=(S(4), 0))
         canvas.pack(side="left", fill="x", expand=True)
@@ -1130,11 +1260,13 @@ class SuggestionPopup:
         def sb_jump(e):
             frac = max(0.0, min(1.0, e.y / max(int(canvas.cget("height")), 1)))
             canvas.yview_moveto(frac)
+
         sb.bind("<Button-1>", sb_jump)
         sb.bind("<B1-Motion>", sb_jump)
 
         def wheel(e):
             canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+
         canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", wheel))
         canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
 
@@ -1154,8 +1286,8 @@ class SuggestionPopup:
         inner = fl["inner"]
         new_sigs = [(s["kind"], s["original"], s["replacement"]) for s in suggestions]
         old = self._fl_sigs
-        if len(new_sigs) >= len(old) and new_sigs[:len(old)] == old:
-            for s in suggestions[len(old):]:
+        if len(new_sigs) >= len(old) and new_sigs[: len(old)] == old:
+            for s in suggestions[len(old) :]:
                 # Tier 1/2 (safe/objective) start CHECKED; Tier 3 (homophones,
                 # stylistic punctuation, style trims) start UNCHECKED so a bulk
                 # "Apply" never forces a judgment call (grammar spec v2).
@@ -1186,7 +1318,7 @@ class SuggestionPopup:
         Step 1 + Step 2 + footer. Kept separate from show_suggestions so
         refresh() can re-run it into the same window."""
         body = self._body
-        for w in body.winfo_children():   # reused by refresh(): clear first
+        for w in body.winfo_children():  # reused by refresh(): clear first
             w.destroy()
         self._suggestion_vars = []
         # Fixes-list refs, rebuilt below when there are fixes to show. Cleared
@@ -1205,7 +1337,7 @@ class SuggestionPopup:
         def _fix_clicked():
             live = getattr(self, "_live", None)
             if live:
-                live["active"] = False   # user acted; stop live refresh
+                live["active"] = False  # user acted; stop live refresh
             checked = [s for var, s in self._suggestion_vars if var.get()]
             checked.extend(self._extra_suggestions)
             on_apply(checked)
@@ -1218,14 +1350,23 @@ class SuggestionPopup:
         can_compress = ai_enabled and text_length >= MIN_TEXT_LENGTH_TO_ANALYZE
         if not suggestions and not can_compress:
             if text_length < MIN_TEXT_LENGTH_TO_ANALYZE:
-                msg = ("Nothing to fix yet. Start typing and Comprsly will "
-                       "catch spelling, grammar and punctuation as you go.")
+                msg = (
+                    "Nothing to fix yet. Start typing and Comprsly will "
+                    "catch spelling, grammar and punctuation as you go."
+                )
             else:
                 msg = "No spelling, grammar or punctuation issues found. Looks clean."
             tk.Label(
-                body, text=msg, font=(UI_FONT, self._fs(10)), fg=POPUP_SUBTEXT, bg=POPUP_BG,
-                padx=S(18), pady=S(16), wraplength=POPUP_WIDTH - S(40),
-                justify="left", anchor="w",
+                body,
+                text=msg,
+                font=(UI_FONT, self._fs(10)),
+                fg=POPUP_SUBTEXT,
+                bg=POPUP_BG,
+                padx=S(18),
+                pady=S(16),
+                wraplength=POPUP_WIDTH - S(40),
+                justify="left",
+                anchor="w",
             ).pack(fill="x")
             self._footer_bar(body)
             return
@@ -1249,15 +1390,23 @@ class SuggestionPopup:
             # be the live thing, so the card opens already on the part they
             # actually want.
             tk.Label(
-                step1, text="✓  No grammar or spelling issues found",
-                font=(UI_FONT_SEMIBOLD, self._fs(9)), fg="#2e9e5b", bg=POPUP_BG, anchor="w",
+                step1,
+                text="✓  No grammar or spelling issues found",
+                font=(UI_FONT_SEMIBOLD, self._fs(9)),
+                fg="#2e9e5b",
+                bg=POPUP_BG,
+                anchor="w",
             ).pack(fill="x", padx=S(18), pady=(S(14), S(0)))
         else:
             # Buttons go BELOW the fixes list (see after the list), matching the
             # mockup, so the subtitle gets the full width and never runs under a
             # button. The header's right-hand action slot stays empty here.
             self._step_header(
-                step1, "✓", ACCENT_VIOLET, "Step 1:", "Fix grammar & clarity",
+                step1,
+                "✓",
+                ACCENT_VIOLET,
+                "Step 1:",
+                "Fix grammar & clarity",
                 self._fix_subtitle(n),
             )
             # Captured so a live refresh can update the count in place.
@@ -1284,7 +1433,8 @@ class SuggestionPopup:
             apply_holder = self._fixed_width_apply_holder(btnrow, n)
             apply_holder.pack(side="left")
             self._apply_btn = self._busy_button(
-                apply_holder, self._fix_btn_label(n), _fix_clicked, "Fixing...")
+                apply_holder, self._fix_btn_label(n), _fix_clicked, "Fixing..."
+            )
             self._apply_btn.pack(fill="both", expand=True)
             self._ghost_button(btnrow, "Dismiss", self.dismiss).pack(side="left", padx=(S(6), 0))
             # Reflect the DEFAULT-checked count (Tier 1/2), since Tier 3 rows
@@ -1296,9 +1446,12 @@ class SuggestionPopup:
             step2 = tk.Frame(body, bg=POPUP_BG)
             step2.pack(fill="x")
             self._step2_frame = step2
-            self._render_step2_offer(step2, waiting_on_step1=bool(suggestions),
-                                     on_compress=_fix_clicked,
-                                     enough_text=text_length >= MIN_TEXT_LENGTH_TO_ANALYZE)
+            self._render_step2_offer(
+                step2,
+                waiting_on_step1=bool(suggestions),
+                on_compress=_fix_clicked,
+                enough_text=text_length >= MIN_TEXT_LENGTH_TO_ANALYZE,
+            )
 
         self._footer_bar(body)
 
@@ -1319,20 +1472,32 @@ class SuggestionPopup:
         threshold the rules stage already uses) gates the live button
         ahead of waiting_on_step1, not after it: not enough text wins even
         once step one is otherwise done."""
-        tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(14), S(0)))
+        tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(
+            fill="x", padx=S(18), pady=(S(14), S(0))
+        )
         action = self._step_header(
-            parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
+            parent,
+            "◎",
+            ACCENT_VIOLET,
+            "Step 2:",
+            STEP2_TITLE,
             "Shorten it with the local AI, then review the result before applying.",
         )
         if not enough_text:
             tk.Label(
-                action, text="nothing to compress", font=(UI_FONT, self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
+                action,
+                text="nothing to compress",
+                font=(UI_FONT, self._fs(8)),
+                fg=POPUP_SUBTEXT,
+                bg=POPUP_BG,
             ).pack()
         elif waiting_on_step1:
             tk.Label(
-                action, text="after Step 1", font=(UI_FONT, self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
+                action,
+                text="after Step 1",
+                font=(UI_FONT, self._fs(8)),
+                fg=POPUP_SUBTEXT,
+                bg=POPUP_BG,
             ).pack()
         else:
             # Real fix 2026-07-25 (button text/placement report): this used
@@ -1395,8 +1560,9 @@ class SuggestionPopup:
             # opened (self._gap_corner) -- height changing never moves the
             # card left/right, so the side chosen in _finalize still holds.
             if getattr(self, "_gap_bw", None):
-                self._punch_gap(win, POPUP_WIDTH, new_h, self._gap_bw,
-                                 getattr(self, "_gap_corner", "right"))
+                self._punch_gap(
+                    win, POPUP_WIDTH, new_h, self._gap_bw, getattr(self, "_gap_corner", "right")
+                )
         except Exception:
             log_exception("popup _refit")
 
@@ -1431,7 +1597,10 @@ class SuggestionPopup:
             receipt = tk.Label(
                 self._body,
                 text=f"✓  Step 1 done · {fixed_count} issue{'s' if fixed_count != 1 else ''} fixed",
-                font=(UI_FONT_SEMIBOLD, self._fs(9)), fg="#2e9e5b", bg=POPUP_BG, anchor="w",
+                font=(UI_FONT_SEMIBOLD, self._fs(9)),
+                fg="#2e9e5b",
+                bg=POPUP_BG,
+                anchor="w",
             )
             # `before` is what actually puts the receipt where step one was.
             # Packed without it, the receipt would land underneath step two.
@@ -1440,9 +1609,15 @@ class SuggestionPopup:
             self._step1_frame = None
 
             def build(parent):
-                tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
+                tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(
+                    fill="x", padx=S(18), pady=(S(12), S(0))
+                )
                 self._step_header(
-                    parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
+                    parent,
+                    "◎",
+                    ACCENT_VIOLET,
+                    "Step 2:",
+                    STEP2_TITLE,
                     "Shorten this with the local AI, then review the result before applying.",
                 )
                 # Buttons on their own row, not in the header's action slot.
@@ -1455,11 +1630,15 @@ class SuggestionPopup:
                 self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
                 if enough_text:
                     self._primary_button(footer, "Compress with AI", on_compress).pack(
-                        side="right", padx=(S(0), S(8)))
+                        side="right", padx=(S(0), S(8))
+                    )
                 else:
                     tk.Label(
-                        footer, text="nothing to compress", font=(UI_FONT, self._fs(8)),
-                        fg=POPUP_SUBTEXT, bg=POPUP_BG,
+                        footer,
+                        text="nothing to compress",
+                        font=(UI_FONT, self._fs(8)),
+                        fg=POPUP_SUBTEXT,
+                        bg=POPUP_BG,
                     ).pack(side="right", padx=(S(0), S(8)))
 
             return self._swap_step2(build)
@@ -1469,11 +1648,20 @@ class SuggestionPopup:
 
     def step2_loading(self, message="Compressing with the local AI, a few seconds..."):
         """Loading state rendered inside step two rather than as a new card."""
+
         def build(parent):
-            tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-            self._step_header(
-                parent, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE, message,
+            tk.Frame(parent, bg=POPUP_BORDER, height=S(1)).pack(
+                fill="x", padx=S(18), pady=(S(12), S(0))
             )
+            self._step_header(
+                parent,
+                "◎",
+                ACCENT_VIOLET,
+                "Step 2:",
+                STEP2_TITLE,
+                message,
+            )
+
         ok = self._swap_step2(build)
         if ok and self.window is not None:
             # update_idletasks does layout but NOT a repaint, and the worker
@@ -1492,53 +1680,87 @@ class SuggestionPopup:
         checkmark), the change shown as struck-through old → bold new, and a
         muted category label on the right."""
         cat_name, _accent = SUGGESTION_CATEGORY.get(s["kind"], ("Suggestion", BRAND_PRIMARY))
-        card = tk.Frame(parent, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER,
-                        highlightthickness=1)
+        card = tk.Frame(
+            parent, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER, highlightthickness=1
+        )
         card.pack(fill="x", pady=S(4), padx=S(1))
 
         # Custom checkbox: a filled Deep Iris square with a white tick when on,
         # a hairline outline when off (the OS Checkbutton can't be themed to
         # match). Clicking it toggles the same BooleanVar _fix_clicked reads.
         cbsz = S(20)
-        chk = tk.Canvas(card, width=cbsz, height=cbsz, bg=POPUP_CARD_BG,
-                        highlightthickness=0, bd=0, cursor="hand2")
+        chk = tk.Canvas(
+            card,
+            width=cbsz,
+            height=cbsz,
+            bg=POPUP_CARD_BG,
+            highlightthickness=0,
+            bd=0,
+            cursor="hand2",
+        )
         chk.pack(side="left", padx=(S(10), S(4)), pady=S(10))
 
         def _redraw():
             chk.delete("all")
             if var.get():
-                chk.create_rectangle(S(2), S(2), cbsz - S(2), cbsz - S(2),
-                                     fill=ACCENT_VIOLET, outline=ACCENT_VIOLET)
-                chk.create_line(S(6), S(10), S(9), S(13), S(15), S(6),
-                                fill="white", width=S(2), capstyle="round", joinstyle="round")
+                chk.create_rectangle(
+                    S(2), S(2), cbsz - S(2), cbsz - S(2), fill=ACCENT_VIOLET, outline=ACCENT_VIOLET
+                )
+                chk.create_line(
+                    S(6),
+                    S(10),
+                    S(9),
+                    S(13),
+                    S(15),
+                    S(6),
+                    fill="white",
+                    width=S(2),
+                    capstyle="round",
+                    joinstyle="round",
+                )
             else:
-                chk.create_rectangle(S(2), S(2), cbsz - S(2), cbsz - S(2),
-                                     fill=POPUP_CARD_BG, outline=POPUP_SUBTEXT)
+                chk.create_rectangle(
+                    S(2), S(2), cbsz - S(2), cbsz - S(2), fill=POPUP_CARD_BG, outline=POPUP_SUBTEXT
+                )
 
         def _toggle(_e=None):
             var.set(not var.get())
             _redraw()
-            self._refresh_apply_count()   # keep "Apply N fixes" honest
+            self._refresh_apply_count()  # keep "Apply N fixes" honest
+
         chk.bind("<Button-1>", _toggle)
         _redraw()
 
         # Category label, muted, on the right (like the mockup).
-        tk.Label(card, text=cat_name.lower(), font=(UI_FONT, self._fs(8)), fg=POPUP_SUBTEXT,
-                 bg=POPUP_CARD_BG).pack(side="right", padx=(S(6), S(12)))
+        tk.Label(
+            card,
+            text=cat_name.lower(),
+            font=(UI_FONT, self._fs(8)),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_CARD_BG,
+        ).pack(side="right", padx=(S(6), S(12)))
 
         # The change: struck-through old → bold new, on one line.
         def _clip(txt, limit=18):
             txt = " ".join(txt.split())
             return txt if len(txt) <= limit else txt[: limit - 1] + "…"
+
         row = tk.Frame(card, bg=POPUP_CARD_BG)
         row.pack(side="left", fill="x", expand=True, padx=(S(2), S(6)), pady=S(9))
-        tk.Label(row, text=_clip(s["original"]), font=(UI_FONT, self._fs(10), "overstrike"),
-                 fg=POPUP_SUBTEXT, bg=POPUP_CARD_BG).pack(side="left")
-        tk.Label(row, text="→", font=(UI_FONT, self._fs(10)), fg=POPUP_SUBTEXT,
-                 bg=POPUP_CARD_BG).pack(side="left", padx=S(6))
+        tk.Label(
+            row,
+            text=_clip(s["original"]),
+            font=(UI_FONT, self._fs(10), "overstrike"),
+            fg=POPUP_SUBTEXT,
+            bg=POPUP_CARD_BG,
+        ).pack(side="left")
+        tk.Label(
+            row, text="→", font=(UI_FONT, self._fs(10)), fg=POPUP_SUBTEXT, bg=POPUP_CARD_BG
+        ).pack(side="left", padx=S(6))
         new = _clip(s["replacement"]) if s["replacement"].strip() else "removed"
-        tk.Label(row, text=new, font=(UI_FONT_SEMIBOLD, self._fs(10)), fg=POPUP_TEXT,
-                 bg=POPUP_CARD_BG).pack(side="left")
+        tk.Label(
+            row, text=new, font=(UI_FONT_SEMIBOLD, self._fs(10)), fg=POPUP_TEXT, bg=POPUP_CARD_BG
+        ).pack(side="left")
 
     def show_compress_offer(self, x, y, on_compress, enough_text=True):
         """Step two of the two-step Apply flow (real ask 2026-07-20): shown
@@ -1553,28 +1775,45 @@ class SuggestionPopup:
         title_row = tk.Frame(body, bg=POPUP_BG)
         title_row.pack(fill="x", padx=S(16), pady=(S(12), S(4)))
         tk.Label(
-            title_row, text="✓", font=(UI_FONT, self._fs(11), "bold"), fg="#2e9e5b", bg=POPUP_BG,
+            title_row,
+            text="✓",
+            font=(UI_FONT, self._fs(11), "bold"),
+            fg="#2e9e5b",
+            bg=POPUP_BG,
         ).pack(side="left")
         tk.Label(
-            title_row, text="Spelling & grammar fixed", font=(UI_FONT_SEMIBOLD, self._fs(11)),
-            fg=POPUP_TEXT, bg=POPUP_BG,
+            title_row,
+            text="Spelling & grammar fixed",
+            font=(UI_FONT_SEMIBOLD, self._fs(11)),
+            fg=POPUP_TEXT,
+            bg=POPUP_BG,
         ).pack(side="left", padx=(S(6), S(0)))
 
         tk.Label(
-            body, text="Now shorten the whole prompt with the local AI, then review it before applying.",
-            font=(UI_FONT, self._fs(9)), bg=POPUP_BG, fg=POPUP_SUBTEXT, anchor="w",
-            wraplength=POPUP_WIDTH - S(32), justify="left",
+            body,
+            text="Now shorten the whole prompt with the local AI, then review it before applying.",
+            font=(UI_FONT, self._fs(9)),
+            bg=POPUP_BG,
+            fg=POPUP_SUBTEXT,
+            anchor="w",
+            wraplength=POPUP_WIDTH - S(32),
+            justify="left",
         ).pack(fill="x", padx=S(16), pady=(S(0), S(12)))
 
         footer = tk.Frame(body, bg=POPUP_BG)
         footer.pack(fill="x", padx=S(16), pady=(S(0), S(13)))
         self._muted_button(footer, "Done", self.dismiss).pack(side="right")
         if enough_text:
-            self._primary_button(footer, "Compress with AI", on_compress).pack(side="right", padx=(S(0), S(8)))
+            self._primary_button(footer, "Compress with AI", on_compress).pack(
+                side="right", padx=(S(0), S(8))
+            )
         else:
             tk.Label(
-                footer, text="nothing to compress", font=(UI_FONT, self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_BG,
+                footer,
+                text="nothing to compress",
+                font=(UI_FONT, self._fs(8)),
+                fg=POPUP_SUBTEXT,
+                bg=POPUP_BG,
             ).pack(side="right", padx=(S(0), S(8)))
         self._finalize(win, x, y)
 
@@ -1587,12 +1826,14 @@ class SuggestionPopup:
         # Real ask 2026-07-21: same in-place behaviour as step one. If the
         # card is still open with a step-two slot, the result replaces that
         # slot rather than the whole window, so the flow never jumps.
-        if self._swap_step2(lambda parent: self._render_compress_result(
-                parent, before_text, after_text, on_apply, separator=True)):
+        if self._swap_step2(
+            lambda parent: self._render_compress_result(
+                parent, before_text, after_text, on_apply, separator=True
+            )
+        ):
             return
         win = self._new_window(x, y)
-        self._render_compress_result(self._body, before_text, after_text, on_apply,
-                                     separator=False)
+        self._render_compress_result(self._body, before_text, after_text, on_apply, separator=False)
         self._footer_bar(self._body)
         self._finalize(win, x, y)
 
@@ -1603,24 +1844,34 @@ class SuggestionPopup:
 
         pct = round((saved / before) * 100) if before else 0
         if separator:
-            tk.Frame(body, bg=POPUP_BORDER, height=S(1)).pack(fill="x", padx=S(18), pady=(S(12), S(0)))
+            tk.Frame(body, bg=POPUP_BORDER, height=S(1)).pack(
+                fill="x", padx=S(18), pady=(S(12), S(0))
+            )
         # Shorter title here than in the step list: the savings pill sits in
         # the same row and the long form got clipped (caught in a render check).
         action = self._step_header(
-            body, "◎", ACCENT_VIOLET, "Step 2:", STEP2_TITLE,
+            body,
+            "◎",
+            ACCENT_VIOLET,
+            "Step 2:",
+            STEP2_TITLE,
             "Compare both sides. Apply only if nothing important was cut.",
         )
         if saved > 0:
             # Green is our reserved "savings" colour (matches the mockup),
             # not the violet accent.
             tk.Label(
-                action, text=f"↓ {saved} tokens · {pct}% shorter", font=(UI_FONT_SEMIBOLD, self._fs(9)),
-                fg=ACCENT_GREEN, bg=POPUP_BG,
+                action,
+                text=f"↓ {saved} tokens · {pct}% shorter",
+                font=(UI_FONT_SEMIBOLD, self._fs(9)),
+                fg=ACCENT_GREEN,
+                bg=POPUP_BG,
             ).pack()
 
         # Side-by-side Original vs Optimized, per the 2026-07-21 mockup.
-        cols = tk.Frame(body, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER,
-                        highlightthickness=1)
+        cols = tk.Frame(
+            body, bg=POPUP_CARD_BG, highlightbackground=POPUP_BORDER, highlightthickness=1
+        )
         cols.pack(fill="x", padx=S(18), pady=(S(10), S(0)))
         half = (POPUP_WIDTH - S(40)) // 2
 
@@ -1628,12 +1879,20 @@ class SuggestionPopup:
             col = tk.Frame(parent, bg=POPUP_CARD_BG, width=half)
             col.pack(side=side, fill="both", expand=True, padx=S(12), pady=S(10))
             tk.Label(
-                col, text=heading, font=(UI_FONT_SEMIBOLD, self._fs(9)), fg=POPUP_TEXT,
-                bg=POPUP_CARD_BG, anchor="w",
+                col,
+                text=heading,
+                font=(UI_FONT_SEMIBOLD, self._fs(9)),
+                fg=POPUP_TEXT,
+                bg=POPUP_CARD_BG,
+                anchor="w",
             ).pack(fill="x")
             tk.Label(
-                col, text=f"{words} words • {tokens} tokens", font=(UI_FONT, self._fs(8)),
-                fg=POPUP_SUBTEXT, bg=POPUP_CARD_BG, anchor="w",
+                col,
+                text=f"{words} words • {tokens} tokens",
+                font=(UI_FONT, self._fs(8)),
+                fg=POPUP_SUBTEXT,
+                bg=POPUP_CARD_BG,
+                anchor="w",
             ).pack(fill="x", pady=(S(1), S(6)))
 
             # Real ask 2026-07-24 (Antonio, after pasting a long redundant test
@@ -1650,8 +1909,16 @@ class SuggestionPopup:
             holder = tk.Frame(col, bg=POPUP_CARD_BG)
             holder.pack(fill="x")
 
-            probe = tk.Label(holder, text=content, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT,
-                             bg=POPUP_CARD_BG, anchor="nw", justify="left", wraplength=wrap_w)
+            probe = tk.Label(
+                holder,
+                text=content,
+                font=(UI_FONT, self._fs(9)),
+                fg=POPUP_TEXT,
+                bg=POPUP_CARD_BG,
+                anchor="nw",
+                justify="left",
+                wraplength=wrap_w,
+            )
             probe.pack()
             probe.update_idletasks()
             natural_h = probe.winfo_reqheight()
@@ -1659,8 +1926,14 @@ class SuggestionPopup:
 
             if natural_h <= CAP_H:
                 tk.Label(
-                    holder, text=content, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT, bg=POPUP_CARD_BG,
-                    anchor="nw", justify="left", wraplength=half - S(24),
+                    holder,
+                    text=content,
+                    font=(UI_FONT, self._fs(9)),
+                    fg=POPUP_TEXT,
+                    bg=POPUP_CARD_BG,
+                    anchor="nw",
+                    justify="left",
+                    wraplength=half - S(24),
                 ).pack(fill="x")
                 return
 
@@ -1673,10 +1946,12 @@ class SuggestionPopup:
             # that first-pass width can exceed `half` and starve the sibling
             # "Optimized" column of the space it needs, collapsing the
             # two-column layout to one (real bug, caught live 2026-07-24).
-            canvas = tk.Canvas(holder, bg=POPUP_CARD_BG, highlightthickness=0, bd=0,
-                               height=h0, width=wrap_w)
-            sb = tk.Canvas(holder, width=SB_W, height=h0, bg=POPUP_CARD_BG,
-                           highlightthickness=0, bd=0)
+            canvas = tk.Canvas(
+                holder, bg=POPUP_CARD_BG, highlightthickness=0, bd=0, height=h0, width=wrap_w
+            )
+            sb = tk.Canvas(
+                holder, width=SB_W, height=h0, bg=POPUP_CARD_BG, highlightthickness=0, bd=0
+            )
 
             def paint(first, last):
                 sb.delete("thumb")
@@ -1695,20 +1970,41 @@ class SuggestionPopup:
                 if y1 - y0 < 2 * r + S(10):
                     y1 = y0 + 2 * r + S(10)
                 cx = SB_W / 2
-                sb.create_line(cx, y0 + r, cx, y1 - r, fill=ACCENT_VIOLET,
-                               width=SB_W - S(2), capstyle="round", tags="thumb")
+                sb.create_line(
+                    cx,
+                    y0 + r,
+                    cx,
+                    y1 - r,
+                    fill=ACCENT_VIOLET,
+                    width=SB_W - S(2),
+                    capstyle="round",
+                    tags="thumb",
+                )
 
             canvas.configure(yscrollcommand=paint)
             inner = tk.Frame(canvas, bg=POPUP_CARD_BG)
             cw = canvas.create_window((0, 0), window=inner, anchor="nw")
             tk.Label(
-                inner, text=content, font=(UI_FONT, self._fs(9)), fg=POPUP_TEXT, bg=POPUP_CARD_BG,
-                anchor="nw", justify="left", wraplength=wrap_w,
+                inner,
+                text=content,
+                font=(UI_FONT, self._fs(9)),
+                fg=POPUP_TEXT,
+                bg=POPUP_CARD_BG,
+                anchor="nw",
+                justify="left",
+                wraplength=wrap_w,
             ).pack(fill="x")
-            inner.bind("<Configure>", lambda _e: (
-                canvas.configure(scrollregion=canvas.bbox("all")), paint(*canvas.yview())))
-            canvas.bind("<Configure>", lambda e: (
-                canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())))
+            inner.bind(
+                "<Configure>",
+                lambda _e: (
+                    canvas.configure(scrollregion=canvas.bbox("all")),
+                    paint(*canvas.yview()),
+                ),
+            )
+            canvas.bind(
+                "<Configure>",
+                lambda e: (canvas.itemconfigure(cw, width=e.width), paint(*canvas.yview())),
+            )
             sb.bind("<Configure>", lambda _e: paint(*canvas.yview()))
             sb.pack(side="right", padx=(S(4), 0))
             canvas.pack(side="left", fill="x", expand=True)
@@ -1717,11 +2013,13 @@ class SuggestionPopup:
             def sb_jump(e):
                 frac = max(0.0, min(1.0, e.y / max(int(canvas.cget("height")), 1)))
                 canvas.yview_moveto(frac)
+
             sb.bind("<Button-1>", sb_jump)
             sb.bind("<B1-Motion>", sb_jump)
 
             def wheel(e):
                 canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+
             canvas.bind("<Enter>", lambda _e: canvas.bind_all("<MouseWheel>", wheel))
             canvas.bind("<Leave>", lambda _e: canvas.unbind_all("<MouseWheel>"))
 
@@ -1732,4 +2030,6 @@ class SuggestionPopup:
         footer = tk.Frame(body, bg=POPUP_BG)
         footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
         self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
-        self._busy_button(footer, "Apply", on_apply, "Applying...").pack(side="right", padx=(S(0), S(8)))
+        self._busy_button(footer, "Apply", on_apply, "Applying...").pack(
+            side="right", padx=(S(0), S(8))
+        )

@@ -46,15 +46,15 @@ from platform_mac import window
 
 try:
     from PIL import ImageTk
-except Exception:          # pragma: no cover - a build without Pillow
+except Exception:  # pragma: no cover - a build without Pillow
     ImageTk = None
 
-BRAND_DARK = "#0b0b0d"     # the key colour, same shade as main.py's
+BRAND_DARK = "#0b0b0d"  # the key colour, same shade as main.py's
 BRAND_PRIMARY = "#6471db"
-BADGE_SIZE = 38            # points, see the module docstring
-BADGE_INSET = 11           # points, from the right edge of the text box
-BADGE_MIN_SIZE = 13        # below this the mark stops reading as the logo
-BADGE_HEAT_MAX = 6         # count at which the heat ring is fully red
+BADGE_SIZE = 38  # points, see the module docstring
+BADGE_INSET = 11  # points, from the right edge of the text box
+BADGE_MIN_SIZE = 13  # below this the mark stops reading as the logo
+BADGE_HEAT_MAX = 6  # count at which the heat ring is fully red
 
 
 def badge_rect(text_box, size=BADGE_SIZE, inset=BADGE_INSET):
@@ -72,6 +72,7 @@ def badge_rect(text_box, size=BADGE_SIZE, inset=BADGE_INSET):
 
 def heat_color(count):
     from engine.geometry import _heat_color
+
     return _heat_color(count, BADGE_HEAT_MAX)
 
 
@@ -89,16 +90,15 @@ class MacBadge:
         # Forced only by the smoke run, through COMPRSLY_BADGE_TRANSPARENCY,
         # so a real Mac can measure all three rungs of the ladder in one go.
         # None means the ladder picks, which is what the product does.
-        self.prefer = transparency or os.environ.get(
-            "COMPRSLY_BADGE_TRANSPARENCY") or None
-        self.transparency = None   # what the ladder actually managed
+        self.prefer = transparency or os.environ.get("COMPRSLY_BADGE_TRANSPARENCY") or None
+        self.transparency = None  # what the ladder actually managed
         self.floated = None
         self.window = None
-        self.placed = None         # where Tk says it ended up, after mapping
-        self.native = None         # and what AppKit says about the same window
-        self._view = None          # the NSImageView, once AppKit is drawing
-        self._image = None         # the picture both of them are showing
-        self._photo = None         # must stay referenced, Tk drops GC'd images
+        self.placed = None  # where Tk says it ended up, after mapping
+        self.native = None  # and what AppKit says about the same window
+        self._view = None  # the NSImageView, once AppKit is drawing
+        self._image = None  # the picture both of them are showing
+        self._photo = None  # must stay referenced, Tk drops GC'd images
         self._label = None
         self._size = None
         self._heat = None
@@ -123,7 +123,8 @@ class MacBadge:
         # right place now instead of the wrong one.
         win.geometry("%dx%d+%d+%d" % (size, size, rect.left, rect.top))
         self.transparency = window.make_badge_window_transparent(
-            win, BRAND_DARK, prefer=self.prefer)
+            win, BRAND_DARK, prefer=self.prefer
+        )
         bg = window.badge_background(self.transparency, BRAND_DARK)
         win.configure(bg=bg)
         self.floated = window.keep_on_top(win)
@@ -131,14 +132,22 @@ class MacBadge:
         image = badge_art.make_heat_badge_image(size, 0, checked=False)
         if image is not None and ImageTk is not None:
             self._photo = ImageTk.PhotoImage(image)
-            label = tk.Label(win, image=self._photo, bg=bg, borderwidth=0,
-                             highlightthickness=0, cursor="hand2")
+            label = tk.Label(
+                win, image=self._photo, bg=bg, borderwidth=0, highlightthickness=0, cursor="hand2"
+            )
         else:
             # Same fallback as Windows: a text glyph rather than no badge, if
             # Pillow or the asset is ever missing from the bundle.
-            label = tk.Label(win, text="C", font=("Helvetica", int(size * 0.5), "bold"),
-                             fg=BRAND_PRIMARY, bg=bg, borderwidth=0,
-                             highlightthickness=0, cursor="hand2")
+            label = tk.Label(
+                win,
+                text="C",
+                font=("Helvetica", int(size * 0.5), "bold"),
+                fg=BRAND_PRIMARY,
+                bg=bg,
+                borderwidth=0,
+                highlightthickness=0,
+                cursor="hand2",
+            )
         label.pack()
         if self.on_click is not None:
             # The window alone, not the window AND the label. Tk runs a
@@ -178,8 +187,7 @@ class MacBadge:
         2026-11-26 rule. Nothing on macOS measures one yet, so it is only
         ever passed by a caller that has one.
         """
-        size = BADGE_SIZE if line_h is None else max(BADGE_MIN_SIZE,
-                                                     min(int(line_h), BADGE_SIZE))
+        size = BADGE_SIZE if line_h is None else max(BADGE_MIN_SIZE, min(int(line_h), BADGE_SIZE))
         rect = badge_rect(text_box, size=size)
         # The size the box allows, not the size asked for: a one line field
         # is too short for a full badge and badge_rect shrinks it. Building
@@ -198,11 +206,11 @@ class MacBadge:
         # and found nothing on every CI round, so the ladder reported its
         # fallback rung on runs where the clearing itself was never tried.
         self._upgrade(rect)
-        self.floated = (window.float_without_activating(self.window, rect)
-                        or self.floated)
+        self.floated = window.float_without_activating(self.window, rect) or self.floated
         self.native = "%s drawn-by=%s" % (
             window.describe_native(self.window, rect),
-            "appkit" if self._view is not None else "tk")
+            "appkit" if self._view is not None else "tk",
+        )
         # What Tk believes, as opposed to what is on screen. When the two
         # disagree, which one is wrong is the whole question, so both are
         # reported rather than only the one we can see from in here.
@@ -211,7 +219,8 @@ class MacBadge:
             self.placed = "%s mapped=%s viewable=%s" % (
                 self.window.winfo_geometry(),
                 self.window.winfo_ismapped(),
-                self.window.winfo_viewable())
+                self.window.winfo_viewable(),
+            )
         except Exception as exc:
             self.placed = "could not be read: %s" % exc
         return rect
@@ -241,8 +250,7 @@ class MacBadge:
                 return
         # Tk draws nothing at all on a clear Aqua window, so AppKit draws the
         # mark from here on. See platform_mac/window.py.
-        self._view = window.attach_badge_image(self.window, rect,
-                                               _png(self._image))
+        self._view = window.attach_badge_image(self.window, rect, _png(self._image))
         if self._view is None:
             self.transparency = "clear-but-undrawn"
 
@@ -284,4 +292,5 @@ def configure_art():
     """Point badge_art at this platform's assets and heat scale. Once, at
     startup, the same call main.py makes with its own two answers."""
     from platform_mac import paths
+
     badge_art.configure(asset_path=paths.asset_path, heat_color=heat_color)
