@@ -152,7 +152,29 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         card = linux_card.LinuxCard(None)
         card.element = "the text box"
         card.text = SENTENCE
+        card.ai = False   # these are the step one rules; the AI has its own tests
         return card
+
+    def test_with_the_ai_step_one_hands_over_to_step_two(self):
+        """Fixes written, then the card waits for Compress instead of closing."""
+        card = self.card()
+        card.ai = True
+        card.popup = _NoWindow()
+        found = suggestion_engine.analyze_in_its_own_language(
+            SENTENCE)["suggestions"]
+        card.apply(found)
+        self.assertEqual(1, len(self.written))
+        self.assertEqual(["collapse_step1"], card.popup.calls)
+
+    def test_with_the_ai_and_nothing_ticked_the_button_was_compress(self):
+        card = self.card()
+        card.ai = True
+        card.popup = _NoWindow()
+        compressed = []
+        card.compress = compressed.append
+        card.apply([])
+        self.assertEqual([SENTENCE], compressed)
+        self.assertEqual([], self.written)
 
     def test_the_ticked_fixes_are_written_to_that_element(self):
         card = self.card()
@@ -180,6 +202,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         card = linux_card.LinuxCard(None,
                                     on_applied=lambda t, how: seen.append(how))
         card.element, card.text = "box", SENTENCE
+        card.ai = False
         card.popup = _NoWindow()
         card.apply(suggestion_engine.analyze_in_its_own_language(
             SENTENCE)["suggestions"])
@@ -195,13 +218,20 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
 
 
 class _NoWindow(object):
-    """Stands in for the popup when there is no display: apply() only ever
-    asks it to go away."""
+    """Stands in for the popup when there is no display, and remembers what
+    apply() asked of it."""
 
     window = None
 
+    def __init__(self):
+        self.calls = []
+
     def dismiss(self):
-        pass
+        self.calls.append("dismiss")
+
+    def collapse_step1(self, fixed_count, on_compress, enough_text=True):
+        self.calls.append("collapse_step1")
+        return True
 
 
 if __name__ == "__main__":

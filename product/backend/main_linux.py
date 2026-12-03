@@ -59,6 +59,17 @@ def suggestion_count(text):
     return len(found["suggestions"]), True
 
 
+def ai_status():
+    """One line on the AI step: whether its engine loads, and the model."""
+    if not linux_card.ai_available():
+        return ("the AI engine: missing, so only spelling and grammar (%s)"
+                % linux_card.AI_ERROR)
+    import local_model
+    return "the AI engine loads; model %s" % (
+        "downloaded" if local_model.is_model_downloaded()
+        else "not downloaded yet, fetched on the first Compress")
+
+
 def check():
     """Say exactly what works here and what does not, in plain words."""
     session = platform_linux.session_type()
@@ -90,6 +101,7 @@ def check():
     if rect is None:
         print("It will not say where it is, so the badge has nowhere to go.")
         return 4
+    print(ai_status())
     count, judged = suggestion_count(text)
     print("the rules find: %d fix(es)%s"
           % (count, "" if judged else ", too short to judge yet"))
@@ -263,6 +275,18 @@ def watch(seconds=None):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    # The AI runs in a second copy of this program so a compress never
+    # freezes the badge; local_model starts it with this flag.
+    if "--inference-worker" in argv:
+        import local_model
+        local_model.run_inference_worker()
+        return 0
+    if "--download-model" in argv:
+        import local_model
+        ok, err = local_model.download_model()
+        print("AI model downloaded" if ok else "download failed: %s" % err)
+        return 0 if ok else 1
     parser = argparse.ArgumentParser(description="Comprsly for Linux")
     parser.add_argument("--check", action="store_true",
                         help="say what works here and what does not")
