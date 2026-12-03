@@ -26,10 +26,13 @@ which is the only honest test that they travelled.
 
 import os
 
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_dynamic_libs
 
-# The AI engine is a compiled library PyInstaller cannot see through.
+# The AI engine is a compiled library PyInstaller cannot see through, and it
+# loads onnxruntime's own libonnxruntime.so from that package's capi folder
+# at import time, so both have to travel.
 _ai_d, _ai_b, _ai_h = collect_all('onnxruntime_genai')
+_ai_b += collect_dynamic_libs('onnxruntime')
 
 block_cipher = None
 
@@ -60,7 +63,7 @@ a = Analysis(
         'PIL._tkinter_finder',
         'tkinter',
         # The local AI step: the model download and the inference worker.
-        'local_model', 'onnxruntime_genai',
+        'local_model', 'onnxruntime_genai', 'onnxruntime',
     ] + _ai_h,
     hookspath=[],
     runtime_hooks=[],

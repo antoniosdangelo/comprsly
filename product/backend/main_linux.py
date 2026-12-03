@@ -62,7 +62,8 @@ def suggestion_count(text):
 def ai_status():
     """One line on the AI step: whether its engine loads, and the model."""
     if not linux_card.ai_available():
-        return "the AI engine: missing, so only spelling and grammar"
+        return ("the AI engine: missing, so only spelling and grammar (%s)"
+                % linux_card.AI_ERROR)
     import local_model
     return "the AI engine loads; model %s" % (
         "downloaded" if local_model.is_model_downloaded()

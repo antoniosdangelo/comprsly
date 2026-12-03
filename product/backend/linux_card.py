@@ -176,11 +176,16 @@ def _card_corner(bx, by, anchor_x, anchor_y):
 def ai_available():
     """True when the AI engine ships in this build. The model itself is a
     separate one time download, fetched the first time Compress is clicked."""
+    global AI_ERROR
     try:
         import onnxruntime_genai  # noqa: F401
         return True
-    except Exception:
+    except Exception as exc:
+        AI_ERROR = "%s: %s" % (type(exc).__name__, exc)
         return False
+
+
+AI_ERROR = None    # why the engine did not load, for --check
 
 
 DOWNLOADING = ("Comprsly is downloading its AI model now, about 1 GB and only "
