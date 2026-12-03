@@ -6,7 +6,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 ![The Comprsly review card, listing three ticked spelling and grammar fixes above an Apply 3 fixes button](docs/screenshot.png)
 
-**Version 1.1.1** (December 2026).
+**Version 1.1.2** (December 2026).
 
 - **Windows 10 and 11:** on the Microsoft Store, or as a [direct download](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe).
 - **Mac (beta):** a [free download](https://github.com/antoniosdangelo/comprsly/releases/download/mac/Comprsly-mac.tar.gz) for Macs with Apple silicon.
