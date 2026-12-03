@@ -2037,6 +2037,7 @@ def _write_console_records(pid, records):
             ok = _console_kernel32.WriteConsoleInputW(
                 h_in, arr, len(records), ctypes.byref(written)
             )
+            _console_kernel32.CloseHandle(h_in)  # one leaked handle per Apply otherwise
             return bool(ok) and written.value == len(records)
         finally:
             _console_kernel32.FreeConsole()
@@ -3401,13 +3402,6 @@ def run_keyboard_idle_watcher():
             ctypes.windll.user32.DispatchMessageW(ctypes.byref(msg))
     except Exception:
         log_exception("run_keyboard_idle_watcher")
-
-
-def idle_seconds():
-    last = _last_keystroke_time[0]
-    if last == 0.0:
-        return 999.0  # no keystroke observed yet this session, treat as idle
-    return time.time() - last
 
 
 def winspell_available():
@@ -9996,122 +9990,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     # (Runs after show_suggestions on the same after-queue, so
                     # the card exists and is deiconified first.)
                     popup.root.after(0, badge.raise_to_front)
-
-                def launch_web_card():
-                    import tempfile
-
-                    try:
-                        payload = {
-                            "text": base_text,
-                            "suggestions": base_analysis["suggestions"],
-                            "is_llm": is_llm,
-                            "ai_enabled": ai_enabled,
-                            "theme": "light",  # light-only now, see _apply_card_palette
-                            "width": 430,
-                            "height": 560,
-                            "rect": {"x": int(x), "y": int(y)},
-                        }
-                        fd, path = tempfile.mkstemp(suffix=".json", prefix="comprsly_rc_")
-                        os.close(fd)
-                        with open(path, "w", encoding="utf-8") as f:
-                            json.dump(payload, f)
-                        cmd = (
-                            [sys.executable, "--review-card", path]
-                            if getattr(sys, "frozen", False)
-                            else [sys.executable, os.path.abspath(__file__), "--review-card", path]
-                        )
-                        flags = 0x08000000 if os.name == "nt" else 0
-                        proc = subprocess.Popen(
-                            cmd,
-                            stdout=subprocess.PIPE,
-                            text=True,
-                            encoding="utf-8",
-                            creationflags=flags,
-                        )
-                    except Exception:
-                        log_exception("launch web review card")
-                        return False
-
-                    # The card is now the UI: hide the badge so it doesn't sit
-                    # on top of the card, and flag the watch loop to keep it
-                    # hidden until the card process exits.
-                    _review_card_open[0] = True
-                    badge.root.after(0, badge.hide)
-
-                    st = {"applied": base_text, "actions": 0}
-
-                    def reader():
-                        try:
-                            for line in proc.stdout:
-                                line = line.strip()
-                                if not line:
-                                    continue
-                                try:
-                                    msg = json.loads(line)
-                                except Exception:
-                                    continue
-                                if msg.get("action") == "apply":
-                                    st["actions"] += 1
-                                    new_text = msg.get("text", "")
-                                    used_ai = msg.get("stage") == "final"
-                                    prev = st["applied"]
-
-                                    def do(new_text=new_text, prev=prev, used_ai=used_ai):
-                                        try:
-                                            # Dormant path today (the warm
-                                            # card / native card front this
-                                            # one), but kept honest with the
-                                            # live callers (2026-07-25 audit):
-                                            # record only after the apply
-                                            # reports it really landed.
-                                            ok = apply_new_text(
-                                                root,
-                                                popup,
-                                                new_text,
-                                                target_hwnd=hwnd,
-                                                dismiss_after=False,
-                                                target_control=field,
-                                                expected_old_text=prev,
-                                                safe_write_only=safe_write_only,
-                                            )
-                                            if ok:
-                                                append_history(
-                                                    {
-                                                        "timestamp": time.time(),
-                                                        "tokens_saved": max(
-                                                            estimate_tokens(prev)
-                                                            - estimate_tokens(new_text),
-                                                            0,
-                                                        ),
-                                                        "used_ai": used_ai,
-                                                    }
-                                                )
-                                        except Exception:
-                                            log_exception("web card apply")
-
-                                    root.after(0, do)
-                                    st["applied"] = new_text
-                                elif msg.get("action") == "dismiss":
-                                    st["actions"] += 1
-                            proc.wait()
-                            try:
-                                os.remove(path)
-                            except OSError:
-                                pass
-                            if proc.returncode not in (0, None) and st["actions"] == 0:
-                                log(
-                                    f"web review card exited {proc.returncode} with no actions, Tk fallback"
-                                )
-                                _show_tk_card()
-                        except Exception:
-                            log_exception("web review card reader")
-                        finally:
-                            # Card closed: let the badge come back on the next
-                            # watch-loop tick.
-                            _review_card_open[0] = False
-
-                    threading.Thread(target=reader, daemon=True).start()
-                    return True
 
                 # Prefer the WARM web card (2026-07-23): the persistent server
                 # holds the full HTML design ready, so it pops instantly at the
