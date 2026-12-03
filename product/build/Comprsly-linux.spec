@@ -1,0 +1,84 @@
+# -*- mode: python ; coding: utf-8 -*-
+"""PyInstaller spec for the Linux build, which becomes an AppImage.
+
+Separate from the Windows and macOS specs rather than branching inside one,
+for the reason the macOS spec gives: different entry point, different hidden
+imports, different packaging rules, and a spec full of `if sys.platform` is
+how one platform's build quietly breaks another.
+
+The hard part, stated plainly
+------------------------------
+Comprsly reads the focused text box through AT-SPI, and the only sane way to
+reach AT-SPI from Python is PyGObject, which on every distribution is a
+SYSTEM package compiled against the system Python. It does not pip install
+cleanly and it does not relocate neatly.
+
+So this build must run under the system python3, with PyInstaller installed
+into a virtualenv created with --system-site-packages so that it can see
+python3-gi. Building under actions/setup-python instead gives a bundle whose
+`import gi` fails at the first keystroke, in front of a user, and never in
+CI. The workflow does it the right way and says so.
+
+PyInstaller's gi hooks collect the shared libraries and the .typelib
+files. The CI build runs the finished AppImage's own --check afterwards,
+which is the only honest test that they travelled.
+"""
+
+import os
+
+block_cipher = None
+
+HERE = os.path.dirname(os.path.abspath(SPEC))
+_ICON = os.path.join(HERE, '../frontend/assets/icon.png')
+if not os.path.exists(_ICON):
+    _ICON = None
+
+a = Analysis(
+    ['../backend/main_linux.py'],
+    pathex=['../backend'],
+    binaries=[],
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
+    hiddenimports=[
+        'engine', 'engine.geometry', 'engine.storage', 'engine.text_offsets',
+        'platform_linux', 'platform_linux.accessibility',
+        'platform_linux.window', 'platform_linux.paths',
+        # AT-SPI, reached through GObject introspection. gi.repository.Atspi
+        # is resolved at run time by name, so nothing static sees it.
+        'gi', 'gi.repository.Atspi', 'gi.repository.GLib',
+        'gi.repository.GObject',
+        # The badge and the card: shared artwork and the shared card, plus
+        # the Linux answers each of them asks for.
+        'badge_art', 'suggestion_engine', 'language',
+        'review_card', 'linux_card', 'linux_badge',
+        'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk',
+        'tkinter',
+    ],
+    hookspath=[],
+    runtime_hooks=[],
+    # Windows and macOS only. Importing either here would fail the build.
+    excludes=['uiautomation', 'comtypes', 'pythonnet', 'clr', 'winspell',
+              'win32api', 'AppKit', 'Quartz', 'objc', 'macspell'],
+    cipher=block_cipher,
+    noarchive=False,
+)
+
+pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
+
+exe = EXE(
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name='Comprsly',
+    debug=False,
+    strip=False,
+    upx=False,
+    # A console, deliberately. --check prints what works and what does not,
+    # and an AppImage a user runs from a terminal to diagnose a problem is
+    # useless if its output goes nowhere.
+    console=True,
+    icon=_ICON,
+)
+
+coll = COLLECT(
+    exe, a.binaries, a.zipfiles, a.datas,
+    strip=False, upx=False, name='Comprsly',
+)
