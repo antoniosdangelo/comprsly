@@ -8,7 +8,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 ## Install
 
-**Version 1.1.5** (December 2026). Free, no account.
+**Version 1.1.6** (December 2026). Free, no account.
 
 **Windows 10 and 11:** open the [Microsoft Store listing](https://apps.microsoft.com/detail/9N8W5HPJ4DHV) and click Get. Prefer not to use the Store? Run the [direct installer](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe). It is not signed yet, so Windows may warn you: click More info, then Run anyway.
 
@@ -23,7 +23,7 @@ Launch Comprsly once and it runs in the background, appearing when you type in a
 1. **Type in an AI chat as usual.** A small round badge appears in the box once there is text in it.
 2. **Click the badge** to see the spelling and grammar fixes. Each one shows the old text struck through and the correction beside it. Confident ones are ticked, less certain ones are left for you to check.
 3. **Click Apply** to write the ticked fixes into the box. Nothing changes until you do.
-4. **Optionally, click Compress.** The local AI model writes a shorter version of your prompt, shown side by side with the tokens saved. Apply it or leave it. The model downloads once, about 1 GB, the first time you use it. This step is on Windows and Linux; the Mac beta has step one only for now.
+4. **Optionally, click Compress.** The local AI model writes a shorter version of your prompt, shown side by side with the tokens saved. Apply it or leave it. The model downloads once, about 1 GB, the first time you use it.
 
 Filler and wordy phrases are trimmed in English and Spanish prompts.
 
@@ -43,7 +43,7 @@ Full policy: [comprsly.com/privacy](https://comprsly.com/privacy/)
 
 **The badge does not appear.** Check that **AI chat apps** is on in Settings, General, and that you are in one of the apps listed above. The badge only shows once there is text in the box, and in a terminal only when an AI CLI is running.
 
-**Compress is unavailable.** The AI model is not on your device yet. On Windows open Settings, AI and download it, about 1 GB. On Linux it downloads by itself the first time you click Compress.
+**Compress is unavailable.** The AI model is not on your device yet. On Windows open Settings, AI and download it, about 1 GB. On a Mac or Linux it downloads by itself the first time you click Compress.
 
 **Something else.** The `debug.log` file in the folder above records what Comprsly is doing and is the fastest way to see what went wrong.
 

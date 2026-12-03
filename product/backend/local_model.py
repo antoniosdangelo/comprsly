@@ -1757,7 +1757,9 @@ def _worker_alive():
 def _worker_command():
     if getattr(sys, "frozen", False):
         return [sys.executable, "--inference-worker"]
-    entry = "main_linux.py" if sys.platform.startswith("linux") else "main.py"
+    entry = {"linux": "main_linux.py", "darwin": "main_mac.py"}.get(
+        "linux" if sys.platform.startswith("linux") else sys.platform, "main.py"
+    )
     main_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), entry)
     return [sys.executable, main_py, "--inference-worker"]
 

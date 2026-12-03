@@ -211,6 +211,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         card.element = "the text box"
         card.owner_pid = 4242
         card.text = self.SENTENCE
+        card.ai = False  # step one rules here; step two shares card_steps with Linux
         return card
 
     def test_the_ticked_fixes_are_written_to_that_element(self):
@@ -248,6 +249,7 @@ class ApplyWritesToTheBoxTheCardWasOpenedOn(unittest.TestCase):
         seen = []
         card = mac_card.MacCard(None, on_applied=lambda text, how: seen.append((text, how)))
         card.element, card.owner_pid, card.text = "box", 1, self.SENTENCE
+        card.ai = False
         card.apply(suggestion_engine.analyze(self.SENTENCE)["suggestions"])
         self.assertEqual(1, len(seen))
         self.assertEqual("accessibility", seen[0][1])
