@@ -86,6 +86,7 @@ def _heat_color(count):
 
 
 import language
+import everyday_apps
 import local_model
 import suggestion_engine
 import review_card
@@ -959,14 +960,19 @@ _storage.configure(
 # compression. What's left of the category system is a single remaining
 # category/flag so the Settings UI (both the web one and the Tk fallback,
 # both iterate this list generically) needs no other code changes.
-APP_CATEGORIES = ("ai_chat",)
-CATEGORY_SETTING = {"ai_chat": "cat_ai_chat"}
+# 2026-12-06: the everyday apps (everyday_apps.APPS) came back, one switch
+# each, spelling and grammar only. Compress stays in AI apps.
+APP_CATEGORIES = ("ai_chat",) + tuple(everyday_apps.APPS)
+CATEGORY_SETTING = {c: "cat_" + c for c in APP_CATEGORIES}
 CATEGORY_LABEL = {"ai_chat": "AI chat apps"}
 CATEGORY_BLURB = {
     "ai_chat": "Claude, ChatGPT, Gemini, Perplexity, Copilot, and other AI "
-    "chat -- the only surface Comprsly works on. Turn this off "
-    "to disable Comprsly everywhere without uninstalling.",
+    "chat and AI terminals. Both steps: fixes, then Compress.",
 }
+for _c, (_label, _blurb) in everyday_apps.APPS.items():
+    CATEGORY_LABEL[_c] = _label
+    CATEGORY_BLURB[_c] = _blurb + " Spelling and grammar only."
+    DEFAULT_SETTINGS[CATEGORY_SETTING[_c]] = True
 
 
 def consume_version_update_flag():
@@ -8452,6 +8458,20 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # Electron build), via the keystroke fallback -- that's why this
             # doesn't also require uia_readable.
             active = app_label is not None and bool(APP_SETTINGS.get("cat_ai_chat"))
+            # Everyday apps (2026-12-06): only a box UIA can actually read,
+            # never a password box or the address bar, and no keystroke
+            # fallback, so nothing is buffered outside AI apps.
+            everyday = None
+            if app_label is None:
+                everyday = everyday_apps.app_for(process_name, APP_SETTINGS)
+                if (
+                    everyday is not None
+                    and uia_readable
+                    and not everyday_apps.is_off_limits(control)
+                ):
+                    active = True
+                else:
+                    everyday = None
 
             if not active:
                 if last_context_label != process_name:
@@ -8517,7 +8537,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 last_text = None
                 continue
 
-            context_label = app_label or process_name
+            context_label = app_label or (
+                everyday_apps.label(everyday) if everyday else process_name
+            )
             last_context_label = context_label
             if last_real_llm_label != context_label:
                 # Debounced the same way rect changes already are (see
@@ -9639,7 +9661,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # Ctrl+A" safety knob) has no process left to apply to now that
             # PowerPoint is never an active category, so it's hardcoded off.
             is_llm_snapshot = app_label is not None
-            safe_write_snapshot = False
+            # Everyday apps hold formatted mail and documents: write through
+            # the box's own value only, never select-all and paste over it.
+            safe_write_snapshot = everyday is not None
 
             def open_suggestions(
                 base_text=text_snapshot,
