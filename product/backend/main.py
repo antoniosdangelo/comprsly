@@ -8467,7 +8467,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 if (
                     everyday is not None
                     and uia_readable
-                    and not everyday_apps.is_off_limits(control)
+                    and not everyday_apps.is_off_limits(control, everyday)
                 ):
                     active = True
                 else:
@@ -9661,9 +9661,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # Ctrl+A" safety knob) has no process left to apply to now that
             # PowerPoint is never an active category, so it's hardcoded off.
             is_llm_snapshot = app_label is not None
-            # Everyday apps hold formatted mail and documents: write through
-            # the box's own value only, never select-all and paste over it.
-            safe_write_snapshot = everyday is not None
+            # Plain web boxes: write through the box's own value only, never
+            # select-all and paste. Chat composers write like AI apps do.
+            safe_write_snapshot = everyday is not None and everyday not in everyday_apps.CHAT_APPS
 
             def open_suggestions(
                 base_text=text_snapshot,
@@ -9958,7 +9958,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             safe_write_only=safe_write_only,
                         )
                         if applied:
-                            _record(cur_text, rules_text, used_ai=False)
+                            if is_llm:  # tokens saved only means something in a prompt
+                                _record(cur_text, rules_text, used_ai=False)
                         if ai_enabled:
                             # Step one collapses to a one-line receipt in the
                             # SAME card and step two rises into its place.

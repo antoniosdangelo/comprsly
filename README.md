@@ -31,7 +31,7 @@ Filler and wordy phrases are trimmed in English and Spanish prompts.
 
 **In a terminal:** Windows Terminal, PowerShell, Command Prompt, Git Bash, WSL, and the integrated terminal in VS Code, Cursor and Windsurf, but only while an AI CLI is running there: Claude Code, Codex CLI, Copilot CLI or Gemini CLI.
 
-**In everyday apps (Windows):** Outlook, Slack, Teams, Discord, Notion, and text boxes on web pages in Chrome and Edge. Here it fixes spelling and grammar only, with no Compress. Each app has its own switch in Settings.
+**In everyday apps (Windows):** Slack, Teams, Discord, and plain text boxes on web pages in Chrome and Edge, like forms, comments and email subject lines. Here it fixes spelling and grammar only, with no Compress. Each app has its own switch in Settings.
 
 It never reads password boxes or the browser address bar. Everywhere else it stays out of the way, by design.
 
@@ -68,7 +68,8 @@ Questions: [contact@comprsly.com](mailto:contact@comprsly.com)
 - [x] R13 · The Microsoft Store version catches up with the newest release (S)
 - [x] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
-- [ ] R16 · Spelling and grammar in everyday apps like Outlook, Slack and Gmail (M)
+- [ ] R16 · Spelling and grammar in everyday apps like Slack, Teams and web forms (M)
+- [ ] R17 · Spelling and grammar in email bodies, Notion and Word, without losing formatting (L)
 
 Up next: R12
 
