@@ -46,6 +46,7 @@ import badge_art
 import linux_badge
 from engine.geometry import _SimpleRect
 from platform_linux import accessibility, window
+from platform_mac import processes
 
 fonts = None
 
@@ -208,6 +209,15 @@ class LinuxCard(card_steps.TwoSteps):
         """Show the card for this text box. Returns where the card landed."""
         self.element = element
         self.text = text
+        front = accessibility.frontmost()
+        in_ai_terminal = (
+            accessibility.element_role(element) == "terminal"
+            and front is not None
+            and bool(processes.ai_cli_under(front[0]))
+        )
+        self.ai = card_steps.ai_available() and card_steps.compress_here(
+            front[2] if front else "", accessibility.window_title(element), in_ai_terminal
+        )
         badge = linux_badge.badge_rect(text_box)
         left, top, right, bottom = text_box
 

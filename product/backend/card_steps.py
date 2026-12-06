@@ -10,6 +10,7 @@ import threading
 import local_model
 import review_card
 import suggestion_engine
+from engine import llm_titles
 
 AI_ERROR = None  # why the engine did not load, for --check
 
@@ -18,6 +19,20 @@ DOWNLOADING = (
     "once. Try Compress again in a few minutes. Spelling and "
     "grammar work without it."
 )
+
+
+# Desktop AI apps, by the name the system shows for them.
+AI_APP_NAMES = {"claude", "chatgpt"}
+
+
+def compress_here(app_name, window_title, in_ai_terminal=False):
+    """Compress is for prompts: an AI app, an AI chat tab, or a terminal
+    running an AI CLI. Everywhere else the card only fixes, as on Windows."""
+    return (
+        in_ai_terminal
+        or (app_name or "").strip().lower() in AI_APP_NAMES
+        or llm_titles._llm_title_match(window_title or "") is not None
+    )
 
 
 def ai_available():

@@ -71,5 +71,22 @@ class OffLimits(unittest.TestCase):
         self.assertTrue(ea.is_off_limits(Box(broken=True), "web"))
 
 
+class CompressOnlyForPromptsOnMacAndLinux(unittest.TestCase):
+    def test_ai_apps_tabs_and_terminals(self):
+        import card_steps as cs
+
+        self.assertTrue(cs.compress_here("Claude", ""))
+        self.assertTrue(cs.compress_here("Firefox", "New chat - Claude"))
+        self.assertTrue(cs.compress_here("Terminal", "zsh", in_ai_terminal=True))
+
+    def test_everyday_apps_get_fixes_only(self):
+        import card_steps as cs
+
+        self.assertFalse(cs.compress_here("Mail", "Re: lunch"))
+        self.assertFalse(cs.compress_here("Slack", "general - Acme"))
+        self.assertFalse(cs.compress_here("Firefox", "Grok vs Claude benchmarks : r/LocalLLaMA"))
+        self.assertFalse(cs.compress_here("Terminal", "zsh"))
+
+
 if __name__ == "__main__":
     unittest.main()

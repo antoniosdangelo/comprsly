@@ -275,6 +275,22 @@ def element_window_rect(element):
     return None
 
 
+def window_title(element):
+    """Title of the window `element` lives in, or ''."""
+    Atspi = _atspi()
+    node = element
+    for _ in range(MAX_DEPTH):
+        if Atspi is None or node is None:
+            return ""
+        try:
+            if Atspi.Accessible.get_role_name(node) in WINDOW_ROLES:
+                return _name(node) or ""
+            node = Atspi.Accessible.get_parent(node)
+        except Exception:
+            return ""
+    return ""
+
+
 def focused_pid(trace=None):
     """The process id behind the focused element, or None."""
     Atspi = _atspi()

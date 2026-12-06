@@ -353,7 +353,8 @@ def watch(seconds=None):
             return
         element = accessibility.focused_element()
         role = accessibility.element_role(element) if element else None
-        rect = accessibility.element_rect(element) if role in TEXT_ROLES else None
+        typing_box = role in TEXT_ROLES and not accessibility.is_password_box(element)
+        rect = accessibility.element_rect(element) if typing_box else None
         if rect:
             text = accessibility.read_text(element) or ""
             focused.update(element=element, rect=rect, text=text)

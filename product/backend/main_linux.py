@@ -106,7 +106,7 @@ def check():
 def _focused_box():
     """(element, rect, text) for the focused text box, or None."""
     element = accessibility.focused_element()
-    if element is None:
+    if element is None or accessibility.element_role(element) == "password text":
         return None
     rect = accessibility.element_rect(element)
     if rect is None:

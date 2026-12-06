@@ -54,9 +54,11 @@ a = Analysis(
     binaries=_ai_b,
     datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
     hiddenimports=[
-        'engine', 'engine.geometry', 'engine.storage', 'engine.text_offsets',
+        'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'engine.text_offsets',
         'platform_linux', 'platform_linux.accessibility',
         'platform_linux.window', 'platform_linux.paths',
+        # The AI CLI check under a terminal is plain `ps`, shared with the Mac.
+        'platform_mac', 'platform_mac.processes',
         # AT-SPI, reached through GObject introspection. gi.repository.Atspi
         # is resolved at run time by name, so nothing static sees it.
         'gi', 'gi.repository.Atspi', 'gi.repository.GLib',
