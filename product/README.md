@@ -11,7 +11,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 | Folder | What it is |
 |---|---|
 | `backend/` | The engine: detection, grammar, Compress, the tests, and `platform_mac/` and `platform_linux/` |
-| `frontend/` | The settings, onboarding and review screens, and the icons |
+| `frontend/` | The settings and review screens, and the icons |
 | `build/` | The PyInstaller specs, Inno Setup, the Store manifest, the requirements files |
 | `tools/` | Dev only scripts, never shipped |
 
