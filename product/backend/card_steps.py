@@ -5,13 +5,11 @@ share, so the Mac and Linux never drift apart: each card only says how it
 writes into a text box and what to do after a write.
 """
 
-import local_model
 import prompt_trim
 import review_card
 import suggestion_engine
 from engine import llm_titles
 
-AI_ERROR = None  # why the engine did not load, for --check
 
 # Desktop AI apps, by the name the system shows for them.
 AI_APP_NAMES = {"claude", "chatgpt"}
@@ -22,30 +20,6 @@ def compress_here(app_name, window_title):
     the card only fixes, as on Windows."""
     return (app_name or "").strip().lower() in AI_APP_NAMES or (
         llm_titles._llm_title_match(window_title or "") is not None
-    )
-
-
-def ai_available():
-    """True when the AI engine ships in this build. The model itself is a
-    separate one time download, fetched the first time Compress is clicked."""
-    global AI_ERROR
-    try:
-        import onnxruntime_genai  # noqa: F401
-
-        return True
-    except Exception as exc:
-        AI_ERROR = "%s: %s" % (type(exc).__name__, exc)
-        return False
-
-
-def ai_status():
-    """One line on the AI step, for --check."""
-    if not ai_available():
-        return "the AI engine: missing, so only spelling and grammar (%s)" % AI_ERROR
-    return "the AI engine loads; model %s" % (
-        "downloaded"
-        if local_model.is_model_downloaded()
-        else "not downloaded yet, fetched on the first Compress"
     )
 
 

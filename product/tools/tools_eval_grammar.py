@@ -1,5 +1,5 @@
 """Measured evaluation of the rules-first grammar/spelling engine
-(suggestion_engine.py), same discipline as tools_eval_compression.py for the
+(suggestion_engine.py), same discipline as the old compression eval for the
 AI path: change the rules, run this before and after, never ship on
 reasoning alone.
 

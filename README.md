@@ -23,7 +23,7 @@ Launch Comprsly once and it runs in the background, appearing when you type in a
 1. **Type in an AI chat as usual.** A small round badge appears in the box once there is text in it.
 2. **Click the badge** to see the spelling and grammar fixes. Each one shows the old text struck through and the correction beside it. Confident ones are ticked, less certain ones are left for you to check.
 3. **Click Apply** to write the ticked fixes into the box. Nothing changes until you do.
-4. **Optionally, click Compress.** It cuts the padding from your prompt (greetings, hedges, filler, sign-offs) and shows the result side by side with the tokens saved. Apply it or leave it. It is instant and needs no download. On Windows you can switch on a local AI model in Settings for a deeper rewrite, a one time download of about 1 GB.
+4. **Optionally, click Compress.** It cuts the padding from your prompt (greetings, hedges, filler, sign-offs) and shows the result side by side with the tokens saved. Apply it or leave it. It is instant and there is nothing to download.
 
 Filler and wordy phrases are trimmed in English and Spanish prompts.
 
@@ -39,7 +39,7 @@ It never shows on password boxes, and on Windows never on the browser address ba
 
 ## Privacy
 
-Spelling and grammar run on your computer with a rules engine: no model, no network. The shortening step uses rules too, or, if you switch it on in Windows Settings, a small open model running locally on your CPU. There is no account, no sign in and no telemetry. Settings, history and logs stay on your machine, in `%LOCALAPPDATA%\Comprsly` on Windows, `~/Library/Application Support/Comprsly` on a Mac and `~/.local/share/Comprsly` on Linux.
+Spelling, grammar and Compress all run on your computer with a rules engine: no AI model, no network, nothing to download. There is no account, no sign in and no telemetry. Settings, history and logs stay on your machine, in `%LOCALAPPDATA%\Comprsly` on Windows, `~/Library/Application Support/Comprsly` on a Mac and `~/.local/share/Comprsly` on Linux.
 
 Full policy: [comprsly.com/privacy](https://comprsly.com/privacy/)
 
@@ -47,7 +47,7 @@ Full policy: [comprsly.com/privacy](https://comprsly.com/privacy/)
 
 **The badge does not appear.** Check that **AI chat apps** is on in Settings, General, and that you are in one of the apps listed above. The badge only shows once there is text in the box, and in a terminal only when an AI CLI is running.
 
-**Compress says there is nothing to cut.** The prompt is already tight. On Windows, the AI model in Settings can rewrite it shorter.
+**Compress says there is nothing to cut.** The prompt is already tight, so there is no padding to remove.
 
 **Something else.** The `debug.log` file in the folder above records what Comprsly is doing and is the fastest way to see what went wrong.
 

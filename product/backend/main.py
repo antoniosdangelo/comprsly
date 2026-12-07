@@ -5,15 +5,9 @@ currently focused text field system-wide, native apps and browsers alike,
 and shows the same suggestion card design as the browser extension, just
 rendered as a native popup instead of injected HTML.
 
-Real product pivot 2026-07-20: rules-first, AI-second. The local LLM
-(local_model.py) was the whole rewrite mechanism until this pivot; it's now
-only a fallback for text the fast, local, zero-network suggestion_engine.py
-rules can't confidently improve on their own, since running a multi-second,
-multi-GB local model for every single click was never actually necessary
-for the common case (a rule-findable filler phrase or redundant sentence),
-and doing that by default is what caused the memory-pressure lag earlier
-this session. Token efficiency stays the first-order goal; grammar/clarity
-improvement rides along as a secondary benefit of whichever mechanism runs.
+Rules only since 2026-12: spelling and grammar come from suggestion_engine.py
+and Compress from prompt_trim.py. The local AI model that used to do the
+rewrite is gone, and so is its download.
 
 This is a real, running proof of concept, not a mockup, but it's a v1:
 - Polling-based (checks the focused control every 700ms), not a true
@@ -27,6 +21,7 @@ This is a real, running proof of concept, not a mockup, but it's a v1:
 
 import json
 import os
+import shutil
 import re
 import sys
 import subprocess
@@ -89,7 +84,6 @@ def _heat_color(count):
 import language
 import everyday_apps
 import prompt_trim
-import local_model
 import suggestion_engine
 import review_card
 from suggestion_engine import estimate_tokens
@@ -814,12 +808,8 @@ def _migrate_legacy_data_dir():
     in place. Runs at import, before anything writes, and is a pure no-op
     on a fresh install (no legacy folder) or once migration has happened.
 
-    Only the small JSON/log files are copied here, never the ~1GB model:
-    the installer bundles the model straight into the new folder and then
-    deletes the whole legacy folder, so copying the model app-side would
-    just duplicate a gigabyte. If the running exe still lives in the legacy
-    folder (a dev run), the model is found there by local_model's own path
-    only when that hasn't been repointed, so this stays limited to data."""
+    Only the small JSON/log files are copied; the installer deletes the
+    rest of the legacy folder."""
     try:
         if not os.path.isdir(_LEGACY_DATA_DIR):
             return
@@ -901,16 +891,6 @@ def load_saved_badge_position():
 # older-version file can't inject something unexpected.
 DEFAULT_SETTINGS = {
     "launch_on_login": False,
-    # Real direction 2026-07-20: rules and the AI always work TOGETHER, not
-    # one gating out the other, and there is deliberately no confidence/
-    # threshold variable, everyone gets the same pipeline and the same kind
-    # of output. This is the only AI-related switch: a plain on/off for the
-    # AI compression stage (a capability toggle for slow machines), not a
-    # quality dial. Default on.
-    # Off by default since 2026-12: Compress trims padding with rules, and
-    # the model is an opt in for a deeper rewrite.
-    "ai_enabled": False,
-    "trim_is_default": False,  # set once the switch below has run
     # Real direction 2026-07-25 (Antonio, reversing the 2026-07-21
     # "Grammarly-style, use it anywhere" pivot): Comprsly should ONLY ever
     # activate inside a recognized LLM app or LLM website tab -- Claude,
@@ -927,10 +907,6 @@ DEFAULT_SETTINGS = {
     # "what text box this lives in" by process name or browser tab title,
     # this change just makes EVERYTHING gate on it, not only compression.
     "cat_ai_chat": True,
-    # Real ask 2026-07-22: with the model no longer bundled, offer the AI
-    # download in a first-run prompt. Shown once (this flag), only when the
-    # model isn't already present. See show_ai_onboarding().
-    "ai_onboarding_shown": False,
     # Real ask 2026-07-30 (Antonio, direct: notify on next login that an
     # update landed). The last APP_VERSION this install actually showed the
     # Settings sidebar for -- see consume_version_update_flag(). Blank means
@@ -1277,12 +1253,6 @@ def remove_stale_compresly_startup_entry():
 # watch_loop's polling both run cooperatively (no real concurrent-write
 # race, watch_loop only ever reads these values).
 APP_SETTINGS = load_settings()
-if not APP_SETTINGS["trim_is_default"]:
-    # One time, for installs from before the trim: the model used to be on
-    # by default, so "on" was never a choice. Settings turns it back on.
-    APP_SETTINGS["ai_enabled"] = False
-    APP_SETTINGS["trim_is_default"] = True
-    save_settings(APP_SETTINGS)
 
 
 # Document editors, communication apps, and the general "other" catch-all
@@ -2759,15 +2729,6 @@ _select_all_pending = [False]
 _self_injecting = [False]
 _buffer_untrusted = [False]
 
-# Real bug found live 2026-07-24 (Antonio: click away from a finished Step-2
-# result, come back, and it re-runs the ~1.5B model from scratch on the EXACT
-# same text): SuggestionPopup.dismiss() wipes ALL card state on every close
-# (see watch_loop's popup.dismiss() calls when the focused control drops out
-# of view, even momentarily), and nothing else remembered the result -- every
-# reopen called rewrite_prompt_via_subprocess unconditionally. One-slot
-# cache, not a dict: only the MOST RECENT compression needs remembering here,
-# and a single slot can't grow unbounded over a long session.
-_last_compression = {"source": None, "rewritten": None}
 
 _HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
 
@@ -7105,7 +7066,7 @@ class SettingsWindow:
     normal, activatable window (no WS_EX_NOACTIVATE), you open it on
     purpose, it's fine for it to take focus like any other app window."""
 
-    SECTIONS = ["General", "Rules & AI", "Model", "History", "About"]
+    SECTIONS = ["General", "History", "About"]
 
     def __init__(self, root, badge):
         self.root = root
@@ -7292,20 +7253,7 @@ class SettingsWindow:
         for w in self._status_frame.winfo_children():
             w.destroy()
 
-        downloaded = local_model.is_model_downloaded()
-        ai_on = APP_SETTINGS["ai_enabled"]
-        if not downloaded:
-            # Honest wording (audit 2026-07-25): "still downloading" was a
-            # flat lie for a user who simply declined the model download.
-            downloading = local_model.is_downloading() or bool(
-                (local_model.download_progress_from_disk() or {}).get("active")
-            )
-            dot_color = "#5a5a64"
-            label = "Model downloading…" if downloading else "AI model not downloaded"
-        elif not ai_on:
-            dot_color, label = "#5a5a64", "AI compression off"
-        else:
-            dot_color, label = "#2e9e5b", local_model.model_label()
+        dot_color, label = "#2e9e5b", "Runs on this device"
 
         left = tk.Frame(self._status_frame, bg=SETTINGS_SIDEBAR_BG)
         left.pack(side="left", padx=S(18))
@@ -7355,8 +7303,6 @@ class SettingsWindow:
             widget.destroy()
         {
             "General": self._render_general,
-            "Rules & AI": self._render_rules_ai,
-            "Model": self._render_model,
             "History": self._render_history,
             "About": self._render_about,
         }[section]()
@@ -7524,96 +7470,6 @@ class SettingsWindow:
         # reset. The equivalent web Settings control was already removed for
         # the same reason back on 2026-07-25 (see webui.py Bridge); this Tk
         # fallback had simply drifted out of sync with that until now.
-
-    def _render_rules_ai(self):
-        self._section_header("Rules & AI")
-
-        # Real direction 2026-07-20: rules and AI always work together, one
-        # combined Apply, no confidence dial. This is the only knob left, a
-        # plain on/off for the AI compression stage.
-        row = self._row(
-            "Use the AI model for Compress",
-            "Off: Compress cuts padding instantly, no download. On: a local AI model rewrites the "
-            "whole prompt shorter, which is slower and needs a one time download of about 1 GB.",
-        )
-        ai_var = tk.BooleanVar(value=APP_SETTINGS["ai_enabled"])
-
-        def _toggle_ai():
-            APP_SETTINGS["ai_enabled"] = ai_var.get()
-            save_settings(APP_SETTINGS)
-
-        self._toggle(row, ai_var, _toggle_ai).pack(side="right")
-
-        self._row(
-            "How it works",
-            "Rules and the AI cooperate on every Apply, the rules hand a clean prompt to the AI, "
-            "the AI does the deeper compression the rules can't. Same behavior for everyone, no dials.",
-        )
-
-    def _render_model(self):
-        self._section_header("Model")
-
-        downloaded = local_model.is_model_downloaded()
-        downloading = local_model.is_downloading()
-        self._row("Model", local_model.model_label())
-
-        if downloaded:
-            self._row("Status", "Downloaded and ready")
-            size_gb = local_model.model_dir_size_bytes() / (1024**3)
-            self._row("Size on disk", f"{size_gb:.1f} GB")
-        elif downloading:
-            st = local_model.download_state()
-            mb_done = st["done"] // (1024 * 1024)
-            mb_total = (st["total"] // (1024 * 1024)) or local_model._DOWNLOAD_APPROX_MB
-            pct = int(st["done"] * 100 / st["total"]) if st["total"] else 0
-            self._row(
-                "Downloading the AI model",
-                f"{pct}%  ·  {mb_done} MB of ~{mb_total} MB  ·  {st['file']}",
-            )
-
-            # Self-refreshing poll, but only while still on this section, so it
-            # stops on its own when the download ends or the user navigates away.
-            def _poll():
-                if self.window is not None and self.active_section == "Model":
-                    self._select_section("Model")
-
-            self.window.after(800, _poll)
-        else:
-            st = local_model.download_state()
-            # Real ask 2026-07-22: the installer no longer bundles the ~1GB
-            # model, so it's a one-time in-app download here. Everything else
-            # (spelling/grammar/punctuation) works without it.
-            row = self._row(
-                "AI model not installed",
-                "The AI “Make it Concise” step needs a one-time ~1 GB "
-                "download. Spelling, grammar and punctuation all work without it.",
-            )
-
-            def _start_download():
-                threading.Thread(target=local_model.download_model, daemon=True).start()
-                self.window.after(250, lambda: self._select_section("Model"))
-
-            self._button(row, "Download AI model (~1 GB)", _start_download, primary=True).pack(
-                side="right"
-            )
-            if st.get("error"):
-                self._row(
-                    "Last attempt failed", st["error"] + " — check your connection and try again"
-                )
-
-        self._row("Location", local_model.model_dir())
-
-        if downloaded:
-            row = self._row(
-                "Currently loaded in memory" if local_model.is_loaded() else "Not currently loaded",
-                "Loads while you type in an AI chat, frees its memory about 30 seconds after you stop",
-            )
-
-            def _unload_now():
-                local_model.force_unload()
-                self._select_section("Model")
-
-            self._button(row, "Unload now", _unload_now).pack(side="right")
 
     def _render_history(self):
         self._section_header("History")
@@ -7948,13 +7804,7 @@ class WarmSettingsWindow:
 
 
 def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=None):
-    last_text = None
     last_context_label = "<startup>"
-    # Throttles the typing-triggered prewarm attempt (2026-07-25). Once warm,
-    # is_loaded() short-circuits it for free -- but for a user who never
-    # downloaded the model is_loaded() is false FOREVER, and an unthrottled
-    # attempt would re-stat the model directory on every 0.7s typing tick.
-    last_prewarm_try = [0.0]
     # Real bug found 2026-07-20: this used to get wiped on EVERY switch away
     # from Claude, including a brief trip to the Snipping Tool or anything
     # else, then rebuilt from scratch on return. Your actual typed text in
@@ -8167,27 +8017,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # Let the click's focus change actually land before reading it.
             time.sleep(FOCUS_SETTLE_AFTER_CLICK_SECONDS)
         try:
-            # AI model download (2026-07-23 fix, Antonio: "the download isn't
-            # working"): Settings/Onboarding run as their own short-lived
-            # subprocess and used to start the download thread THERE, so
-            # closing that window killed the download mid-stream with no
-            # error shown. It now only writes a request; the download always
-            # runs HERE, in this persistent process, so it survives whichever
-            # window asked for it being closed.
-            if local_model.consume_download_request():
-                log("AI model download requested, starting in main process")
-                threading.Thread(target=local_model.download_model, daemon=True).start()
-
-            # Settings' "Unload from memory" writes a request file (audit
-            # 2026-07-25): the warm worker is OUR child, so only this process
-            # can actually free it. Same pattern as the download request.
-            if local_model.consume_unload_request():
-                log("model unload requested from Settings, unloading here")
-                try:
-                    local_model.force_unload()
-                except Exception:
-                    log_exception("settings-requested unload")
-
             llm_hwnd, process_name = get_foreground_window_and_process()
 
             # Real ask 2026-07-26 (Antonio, direct: his live-transcription
@@ -8245,31 +8074,12 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # review card appearing tore the badge down mid-interaction
             # (2026-07-22: "the UI just disappears and shows the drag icon").
             if process_name == _OWN_EXE_NAME:
-                # Keepalive while the REVIEW CARD is open: a compress is most
-                # likely exactly when no typing ticks fire, so without this
-                # the 30s idle unload would tear the model down while the
-                # user reads their fixes. Scoped to an actually-open card
-                # (audit 2026-07-25): "any window of ours is foreground" also
-                # covered SETTINGS, where the unconditional bump kept the
-                # warm worker pinned forever -- blocking the 30s auto-unload
-                # AND the Remove-from-device button (rmtree vs the worker's
-                # live mmap) for anyone sitting in the AI page.
-                card_is_open = popup.window is not None or (warmcard is not None and warmcard.open)
-                if card_is_open:
-                    try:
-                        local_model.note_activity()
-                    except Exception:
-                        pass
                 continue
 
             # While the web review card is open it's the UI — keep the badge
             # hidden so it doesn't float on top of the card's header.
             if _review_card_open[0]:
                 badge.root.after(0, badge.hide)
-                try:
-                    local_model.note_activity()
-                except Exception:
-                    pass
                 continue
 
             app_label = app_label_for(process_name, llm_hwnd)
@@ -8443,7 +8253,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 _typed_buffer_active[0] = False
                 badge.root.after(0, badge.hide)
                 popup.root.after(0, popup.dismiss)
-                last_text = None
                 continue
 
             context_label = app_label or (
@@ -8568,38 +8377,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             if not text:
                 badge.root.after(0, badge.hide)
                 popup.root.after(0, popup.dismiss)
-                last_text = None
                 locked_badge_rect = None  # next message starts a fresh lock
                 continue
-
-            # Predictive model lifecycle (real ask 2026-07-25, live install:
-            # "why is this running at 1.4 GB"): the text CHANGING since last
-            # tick means the user is actively typing a prompt in an LLM app --
-            # the strongest possible "a compress may be coming" signal, and it
-            # arrives tens of seconds before any compress click. Start the
-            # background load on it (no-op once warm) and count it as model
-            # use, so the 30s idle unload measures "stopped typing", not
-            # "stopped compressing". Typing stays smooth because the load
-            # runs in the BELOW_NORMAL-priority worker, off this process.
-            # last_text is not None: the previous tick ALSO saw text in this
-            # box, so a change means genuine typing. Without that condition
-            # (audit 2026-07-25), merely alt-tabbing back to an LLM window
-            # with an untouched draft fired a None -> "whole draft"
-            # transition and loaded ~1GB because the user glanced at the
-            # window. Cost: the very first keystroke tick doesn't trigger --
-            # the second one does, 0.7s later.
-            if last_text is not None and text != last_text:
-                try:
-                    local_model.note_activity()
-                    if (
-                        APP_SETTINGS.get("ai_enabled")
-                        and not local_model.is_loaded()
-                        and time.time() - last_prewarm_try[0] >= 10
-                    ):
-                        last_prewarm_try[0] = time.time()
-                        local_model.prewarm_via_subprocess()
-                except Exception:
-                    pass
 
             # We're in a known LLM app with real text: the badge shows NO
             # MATTER WHAT, this was the 2026-07-20 fix, never conditional
@@ -9593,17 +9372,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 tab_name=tab_name_snapshot,
             ):
                 card_field[0] = field
-                # Speed (2026-07-22): clicking the badge in an LLM app is a
-                # strong signal a compress is coming. Warm the model NOW, in
-                # the background, so the one-time ~10s cold load overlaps with
-                # the user reading their grammar fixes instead of being paid
-                # when they hit Compress. No-op if AI is off, the model isn't
-                # downloaded, or the worker is already warm.
-                if is_llm and APP_SETTINGS.get("ai_enabled") and not local_model.is_loaded():
-                    try:
-                        local_model.prewarm_via_subprocess()
-                    except Exception:
-                        pass
                 # Where UIA can't read the field (Claude), the badge's live
                 # count came from the keystroke buffer, which can't see
                 # dictated text. Before doing anything real, grab the ACTUAL
@@ -9660,10 +9428,8 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 #  - the model is actually downloaded (no dead "go download"
                 #    Step 2). Everywhere else the card is grammar/spelling/
                 #    punctuation only.
-                # Compress shows in every AI app. It trims padding with rules
-                # unless the model is switched on and downloaded.
+                # Compress shows in every AI app and cuts padding with rules.
                 ai_enabled = is_llm
-                use_model = APP_SETTINGS["ai_enabled"] and local_model.is_model_downloaded()
 
                 def _record(source_text, final_text, used_ai):
                     saved = estimate_tokens(source_text) - estimate_tokens(final_text)
@@ -9679,143 +9445,27 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # cleaned text with the AI, as a separate deliberate action.
                 # source_text here is always the rules-corrected text, so the
                 # model reads "output," never "putput."
-                def compress_with_ai(source_text):
-                    if not use_model:
-                        trimmed = prompt_trim.trim(source_text)
-                        if trimmed == source_text:
-                            popup.show_error(x, y, "Nothing to cut. This prompt is already tight.")
-                            return
-
-                        def apply_trim():
-                            if apply_new_text(
-                                root,
-                                popup,
-                                trimmed,
-                                target_hwnd=hwnd,
-                                dismiss_after=True,
-                                target_control=field,
-                                expected_old_text=source_text,
-                                expected_tab_name=tab_name,
-                                safe_write_only=safe_write_only,
-                            ):
-                                _record(source_text, trimmed, used_ai=False)
-
-                        popup.show_compress_result(x, y, source_text, trimmed, apply_trim)
-                        return
-                    if not local_model.is_model_downloaded():
-                        # Real ask 2026-07-22: the model isn't bundled anymore,
-                        # it's a one-time in-app download. Point the user to it
-                        # rather than dead-ending. (Left the app tiny to install.)
-                        if local_model.is_downloading():
-                            msg = (
-                                "The AI model is downloading now (one-time, "
-                                "~1 GB). Open Settings → Model to watch progress, "
-                                "then try Compress again."
-                            )
-                        else:
-                            msg = (
-                                "The AI “Make it Concise” step needs a one-time "
-                                "~1 GB model download. Open Settings (tray icon) "
-                                "→ Model → Download AI model. Spelling, grammar "
-                                "and punctuation work without it."
-                            )
-                        popup.show_error(x, y, msg)
+                def compress_prompt(source_text):
+                    trimmed = prompt_trim.trim(source_text)
+                    if trimmed == source_text:
+                        popup.show_error(x, y, "Nothing to cut. This prompt is already tight.")
                         return
 
-                    # Real ask 2026-07-20: do NOT auto-paste the AI result,
-                    # preview it in the card with Apply/Dismiss first, so the
-                    # compression is reviewable, not instant. The paste +
-                    # history record only happen if the user actually clicks
-                    # Apply. Shared by both the cache-hit and freshly-computed
-                    # paths below so there's exactly one Apply behavior.
-                    def do_apply_result(rewritten):
-                        # expected_old_text is the rules-cleaned text, i.e.
-                        # exactly what step one already put in the box, so
-                        # the focus check recognises the field by what it
-                        # really contains right now.
-                        applied = apply_new_text(
+                    def apply_trim():
+                        if apply_new_text(
                             root,
                             popup,
-                            rewritten,
+                            trimmed,
                             target_hwnd=hwnd,
                             dismiss_after=True,
                             target_control=field,
                             expected_old_text=source_text,
                             expected_tab_name=tab_name,
                             safe_write_only=safe_write_only,
-                        )
-                        # Same rule as on_apply below (2026-07-25 audit): only
-                        # an apply that landed counts toward saved tokens.
-                        if applied:
-                            _record(source_text, rewritten, used_ai=True)
+                        ):
+                            _record(source_text, trimmed, used_ai=False)
 
-                    # Cache hit: this exact source text was already compressed
-                    # (most likely the card got dismissed and reopened without
-                    # the box's text actually changing -- see _last_compression
-                    # above). Reuse it instantly instead of re-running the
-                    # model on unchanged input.
-                    if (
-                        _last_compression["source"] == source_text
-                        and _last_compression["rewritten"]
-                    ):
-                        rewritten = _last_compression["rewritten"]
-                        popup.show_compress_result(
-                            x, y, source_text, rewritten, lambda: do_apply_result(rewritten)
-                        )
-                        return
-
-                    # In-place loading state inside step two; falls back to a
-                    # standalone loading card if the step slot isn't there.
-                    if not popup.step2_loading():
-                        popup.show_loading(x, y)
-
-                    def worker():
-                        # Runs the model in a SEPARATE process (2026-07-22), so
-                        # this compress can't freeze the UI. Falls back to
-                        # in-process automatically if the subprocess can't start.
-                        #
-                        # The whole body is fenced (2026-07-22 market audit):
-                        # every path that dismisses the "Compressing..." card
-                        # lives INSIDE this function, so an unexpected raise
-                        # (rewrite is heavily guarded, but not provably
-                        # raise-free) would strand the loading card on screen
-                        # forever with no way to dismiss it programmatically.
-                        try:
-                            rewritten, error = local_model.rewrite_prompt_via_subprocess(
-                                source_text
-                            )
-                        except Exception:
-                            log_exception("compress worker")
-                            rewritten, error = None, "unexpected error"
-                        if error or not rewritten:
-                            # AI failed: the rules-cleaned text is already in
-                            # the box from step one, so just close, don't
-                            # dead-end or wipe anything.
-                            log(
-                                f"AI compression stage failed ({error}), keeping the rules-cleaned text"
-                            )
-                            popup.root.after(
-                                0, lambda: popup.show_error(x, y, review_card.COMPRESS_FAILED)
-                            )
-                            return
-
-                        _last_compression["source"] = source_text
-                        _last_compression["rewritten"] = rewritten
-
-                        def finish():
-                            popup.show_compress_result(
-                                x, y, source_text, rewritten, lambda: do_apply_result(rewritten)
-                            )
-
-                        popup.root.after(0, finish)
-
-                    # Defer the worker one event-loop cycle (real bug fix
-                    # 2026-07-20): this lets the loading card fully paint
-                    # before the CPU-heavy inference starts and starves the
-                    # UI thread, without this the card rendered half-blank.
-                    popup.root.after(
-                        80, lambda: threading.Thread(target=worker, daemon=True).start()
-                    )
+                    popup.show_compress_result(x, y, source_text, trimmed, apply_trim)
 
                 # Mutable text the apply works against. The card live-refreshes
                 # as the user keeps typing (2026-07-23), so Apply must act on
@@ -9911,7 +9561,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                             # freezes the UI for ~4 of them is not something
                             # to start on the user's behalf, and grammar-only
                             # is a perfectly normal place to stop.
-                            on_compress = lambda: compress_with_ai(rules_text)
+                            on_compress = lambda: compress_prompt(rules_text)
                             enough_text = len(rules_text.strip()) >= MIN_TEXT_LENGTH_TO_ANALYZE
                             if not popup.collapse_step1(
                                 len(checked_suggestions), on_compress, enough_text
@@ -9922,7 +9572,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                     else:
                         # No rule fixes to apply (button was "Compress with
                         # AI" directly): compress the original text as-is.
-                        compress_with_ai(rules_text)
+                        compress_prompt(rules_text)
 
                 # New web-based review card (2026-07-22 UI redesign): spawn it
                 # as a frameless WebView2 process positioned by the badge. It
@@ -10000,7 +9650,6 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # 2 does the same when there isn't enough text to be worth
             # compressing (real ask 2026-07-21, see _render_step2_offer).
             badge.on_click = open_suggestions
-            last_text = text
         except Exception:
             log_exception("watch_loop tick")
 
@@ -10109,106 +9758,6 @@ def run_tray_icon(on_quit, on_open_settings):
     log("run_tray_icon: icon.run() returned (tray stopped)")
 
 
-def show_ai_onboarding(root, settings_window):
-    """One-time first-run prompt (real ask 2026-07-22). The model isn't bundled
-    anymore, so on first launch, if it's absent, offer the optional ~1 GB AI
-    download right away. Declining is fine: the whole grammar/spelling/
-    punctuation engine works with no model, and the download stays available
-    from Settings -> Model or the first "Compress with AI" click."""
-    try:
-        win = tk.Toplevel(root)
-        win.title(BRAND_NAME)
-        win.configure(bg=POPUP_BG)
-        win.resizable(False, False)
-        win.attributes("-topmost", True)
-        # This is a real dialog (has its own taskbar entry by design, unlike
-        # the badge/card), so it must never show the default Tk/Tcl feather
-        # in its title bar or taskbar button either (2026-07-26).
-        onboarding_icon = _load_app_icon_image(32)
-        if onboarding_icon is not None:
-            win._icon_keepalive = ImageTk.PhotoImage(onboarding_icon)
-            try:
-                win.iconphoto(True, win._icon_keepalive)
-            except Exception:
-                pass
-
-        tk.Label(
-            win,
-            text=f"Welcome to {BRAND_NAME}",
-            font=("Segoe UI Semibold", 14),
-            fg=POPUP_TEXT,
-            bg=POPUP_BG,
-        ).pack(anchor="w", padx=S(22), pady=(S(20), S(4)))
-        tk.Label(
-            win,
-            text=(
-                "Spelling, grammar and punctuation fixes work right now, "
-                "nothing to download.\n\nThe optional AI “Make it "
-                "Concise” step (compress a prompt to fewer tokens) needs "
-                "a one-time ~1 GB model. It then runs fully offline. Your "
-                "text never leaves this machine."
-            ),
-            font=("Segoe UI", 10),
-            fg=POPUP_SUBTEXT,
-            bg=POPUP_BG,
-            justify="left",
-            wraplength=S(420),
-        ).pack(anchor="w", padx=S(22), pady=(0, S(16)))
-
-        row = tk.Frame(win, bg=POPUP_BG)
-        row.pack(fill="x", padx=S(22), pady=(0, S(20)))
-
-        def _later():
-            win.destroy()
-
-        def _download_now():
-            win.destroy()
-            threading.Thread(target=local_model.download_model, daemon=True).start()
-            try:
-                settings_window.show()
-                settings_window._select_section("Model")
-            except Exception:
-                log_exception("ai onboarding -> open settings")
-
-        tk.Button(
-            row,
-            text="Maybe later",
-            font=("Segoe UI", 10),
-            fg=POPUP_TEXT,
-            bg=POPUP_MUTED_BTN,
-            activebackground=POPUP_MUTED_BTN,
-            activeforeground=POPUP_TEXT,
-            relief="flat",
-            padx=S(16),
-            pady=S(7),
-            borderwidth=0,
-            cursor="hand2",
-            command=_later,
-        ).pack(side="right")
-        tk.Button(
-            row,
-            text="Download AI model (~1 GB)",
-            font=("Segoe UI Semibold", 10),
-            fg="white",
-            bg=ACCENT_VIOLET,
-            activebackground=ACCENT_VIOLET,
-            activeforeground="white",
-            relief="flat",
-            padx=S(18),
-            pady=S(7),
-            borderwidth=0,
-            cursor="hand2",
-            command=_download_now,
-        ).pack(side="right", padx=(0, S(8)))
-
-        win.update_idletasks()
-        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
-        sw, sh = win.winfo_screenwidth(), win.winfo_screenheight()
-        win.geometry(f"{w}x{h}+{(sw - w) // 2}+{(sh - h) // 3}")
-    except Exception:
-        log_exception("show_ai_onboarding")
-
-
 def main():
     log("=== main() starting ===")
 
@@ -10256,14 +9805,14 @@ def main():
     # never enabled login-launch.
     heal_launch_on_login()
     remove_stale_compresly_startup_entry()
-
-    # Cross-process model state (audit 2026-07-25): only THIS process may
-    # write the loaded-state file Settings reads, and a progress file left
-    # claiming active:true by a previous run's killed daemon thread must be
-    # neutralized before any Settings window can trust it (it used to brick
-    # the download UI into a frozen "Downloading... N%" forever).
-    local_model.enable_status_writes()
-    local_model.clear_stale_download_progress()
+    # The AI model is gone (2026-12): give back the ~1 GB an older version
+    # may have downloaded. Off the main thread, a big delete can take a moment.
+    threading.Thread(
+        target=shutil.rmtree,
+        args=(os.path.join(LOG_DIR, "model"),),
+        kwargs={"ignore_errors": True},
+        daemon=True,
+    ).start()
 
     log("creating Tk root")
     root = tk.Tk()
@@ -10493,39 +10042,6 @@ def main():
     except Exception:
         pass
 
-    # First-run: offer the optional AI-model download once, only if it isn't
-    # already present (real ask 2026-07-22). Flag is persisted immediately so
-    # it shows exactly once regardless of how the user dismisses it.
-    try:
-        if not APP_SETTINGS.get("ai_onboarding_shown") and not local_model.is_model_downloaded():
-            APP_SETTINGS["ai_onboarding_shown"] = True
-            save_settings(APP_SETTINGS)
-
-            # Prefer the new web-based first-run window (its own process, same
-            # pattern as web settings); fall back to the legacy Tk onboarding
-            # if it can't spawn or exits non-zero.
-            def _first_run():
-                try:
-                    if getattr(sys, "frozen", False):
-                        cmd = [sys.executable, "--onboarding"]
-                    else:
-                        cmd = [sys.executable, os.path.abspath(__file__), "--onboarding"]
-                    flags = 0x08000000 if os.name == "nt" else 0
-                    proc = subprocess.Popen(cmd, creationflags=flags)
-                    proc.wait()
-                    if proc.returncode == 0:
-                        reload_settings_from_disk()
-                    else:
-                        log(f"web onboarding exited {proc.returncode}, falling back to Tk")
-                        root.after(0, lambda: show_ai_onboarding(root, settings_window))
-                except Exception:
-                    log_exception("web onboarding launch")
-                    root.after(0, lambda: show_ai_onboarding(root, settings_window))
-
-            threading.Thread(target=_first_run, daemon=True).start()
-    except Exception:
-        log_exception("ai onboarding trigger")
-
     print(f"{BRAND_NAME} desktop watcher running. Focus any text field to test it.")
     print("Press Ctrl+C in this terminal to stop.")
     log("entering root.mainloop()")
@@ -10534,16 +10050,6 @@ def main():
 
 
 if __name__ == "__main__":
-    # Inference-worker mode (real ask 2026-07-22, kill the UI freeze): the app
-    # relaunches this same exe with --inference-worker to run the AI model in a
-    # SEPARATE process, so a compress can never freeze the UI. This branch runs
-    # BEFORE main(), so it never touches the single-instance mutex or the GUI.
-    if "--inference-worker" in sys.argv:
-        try:
-            local_model.run_inference_worker()
-        except Exception:
-            log_exception("inference worker")
-        sys.exit(0)
     # New web-based Settings window (2026-07-22 UI redesign), runs as its own
     # process so pywebview can own a main thread without fighting Tk/the tray.
     # Returns 0 when the window opened and closed normally, non-zero on any
@@ -10568,14 +10074,6 @@ if __name__ == "__main__":
         except Exception:
             log_exception("web settings server")
             sys.exit(1)
-    if "--onboarding" in sys.argv:
-        try:
-            import webui
-
-            sys.exit(webui.run_onboarding())
-        except Exception:
-            log_exception("web onboarding")
-            sys.exit(1)
     if "--review-card" in sys.argv:
         try:
             import webui
@@ -10596,31 +10094,6 @@ if __name__ == "__main__":
             sys.exit(webui.run_reviewcard_server())
         except Exception:
             log_exception("web review card server")
-            sys.exit(1)
-    # One-shot model download, no GUI (real ask 2026-07-24, going-to-market
-    # hardening): the installer used to run its OWN separate downloader
-    # (Inno Setup's built-in TDownloadWizardPage) to fetch the model during
-    # setup, a completely different, less-tested code path than the one the
-    # app itself uses from Settings/onboarding. That installer-only path hit
-    # two real failures live (a genuine dropped connection at 94%, and once a
-    # full, error-free completion that silently re-downloaded from scratch
-    # anyway, both undebuggable since TDownloadWizardPage is a closed Inno
-    # component). Rather than keep maintaining two divergent downloaders,
-    # installer.iss now just runs THIS exe with --download-model right after
-    # copying files, reusing local_model.download_model()'s own proven
-    # per-file retry+backoff and atomic swap-into-place. Same as
-    # --inference-worker: runs BEFORE main(), never touches the
-    # single-instance mutex or the GUI. Exit 0 on success (or already
-    # downloaded), 1 on any failure; installer.iss polls the same
-    # download_progress.json Settings already reads for live progress.
-    if "--download-model" in sys.argv:
-        try:
-            ok, err = local_model.download_model()
-            if not ok:
-                log(f"--download-model: failed ({err})")
-            sys.exit(0 if ok else 1)
-        except Exception:
-            log_exception("--download-model")
             sys.exit(1)
     try:
         main()

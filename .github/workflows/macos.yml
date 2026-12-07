@@ -95,14 +95,6 @@ jobs:
           test -d dist/Comprsly.app || { echo "no .app produced"; exit 1; }
           test -f dist/Comprsly.app/Contents/MacOS/Comprsly || { echo "no executable inside"; exit 1; }
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" dist/Comprsly.app/Contents/Info.plist
-      - name: The AI engine travelled with it
-        # --check prints the AI line before it stops at the missing
-        # Accessibility permission, which a runner can never grant.
-        working-directory: product/build
-        run: |
-          dist/Comprsly.app/Contents/MacOS/Comprsly --check | tee check.txt || true
-          grep -q "the AI engine loads" check.txt
-
       # ---- Signing and notarisation: written, switched OFF ----
       # Everything below runs only once APPLE_DEVELOPER_ID exists as a secret,
       # which needs the $99/year Apple Developer account. Until then the steps
