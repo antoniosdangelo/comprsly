@@ -41,7 +41,7 @@ a = Analysis(
     binaries=_ai_b,
     datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
     hiddenimports=_ai_h + [
-        'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim',
+        'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim', 'phrase_library',
         'platform_mac', 'platform_mac.accessibility', 'platform_mac.input',
         'platform_mac.processes', 'platform_mac.autostart', 'platform_mac.paths',
         'AppKit', 'Quartz', 'ApplicationServices', 'objc',

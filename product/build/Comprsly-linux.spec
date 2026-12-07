@@ -54,7 +54,7 @@ a = Analysis(
     binaries=_ai_b,
     datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _ai_d,
     hiddenimports=[
-        'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim', 'engine.text_offsets',
+        'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim', 'phrase_library', 'engine.text_offsets',
         'platform_linux', 'platform_linux.accessibility',
         'platform_linux.window', 'platform_linux.paths',
         # The AI CLI check under a terminal is plain `ps`, shared with the Mac.
