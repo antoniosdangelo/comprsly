@@ -19,10 +19,11 @@ and leaving the user to wonder why it is in the corner.
 """
 
 import argparse
+import os
+import shutil
 import sys
 
 import linux_badge
-import card_steps
 import linux_card
 import suggestion_engine
 import platform_linux
@@ -41,8 +42,10 @@ def configure_storage():
     import engine.storage as storage
 
     paths.ensure_support_dir()  # the one place that may create it
+    # The AI model is gone: give back the ~1 GB an older version downloaded.
+    shutil.rmtree(os.path.join(paths.support_dir(), "model"), ignore_errors=True)
     storage.configure(
-        default_settings={"cat_ai_chat": True, "ai_enabled": True, "theme": "light"},
+        default_settings={"cat_ai_chat": True, "theme": "light"},
         history_max_entries=500,
         **paths.storage_paths(),
     )
@@ -59,10 +62,6 @@ def suggestion_count(text):
         return 0, False
     found = suggestion_engine.analyze_in_its_own_language(text)
     return len(found["suggestions"]), True
-
-
-def ai_status():
-    return card_steps.ai_status()
 
 
 def check():
@@ -96,7 +95,6 @@ def check():
     if rect is None:
         print("It will not say where it is, so the badge has nowhere to go.")
         return 4
-    print(ai_status())
     count, judged = suggestion_count(text)
     print("the rules find: %d fix(es)%s" % (count, "" if judged else ", too short to judge yet"))
     print("Accessibility works and the badge has somewhere to go.")
@@ -106,7 +104,11 @@ def check():
 def _focused_box():
     """(element, rect, text) for the focused text box, or None."""
     element = accessibility.focused_element()
-    if element is None:
+    if (
+        element is None
+        or accessibility.element_role(element) == "password text"
+        or not accessibility.is_editable(element)
+    ):
         return None
     rect = accessibility.element_rect(element)
     if rect is None:
@@ -274,19 +276,6 @@ def watch(seconds=None):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    # The AI runs in a second copy of this program so a compress never
-    # freezes the badge; local_model starts it with this flag.
-    if "--inference-worker" in argv:
-        import local_model
-
-        local_model.run_inference_worker()
-        return 0
-    if "--download-model" in argv:
-        import local_model
-
-        ok, err = local_model.download_model()
-        print("AI model downloaded" if ok else "download failed: %s" % err)
-        return 0 if ok else 1
     parser = argparse.ArgumentParser(description="Comprsly for Linux")
     parser.add_argument(
         "--check", action="store_true", help="say what works here and what does not"

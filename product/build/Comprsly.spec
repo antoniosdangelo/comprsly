@@ -28,7 +28,7 @@ a = Analysis(
     # winspell drives the Windows spell-check COM API through comtypes.
     # Naming these explicitly stops PyInstaller silently omitting parts of
     # comtypes, which is what disabled spelling in the packaged build.
-    hiddenimports=['engine', 'engine.geometry', 'engine.storage', 'comtypes', 'comtypes.automation', 'comtypes._post_coinit', 'winspell',
+    hiddenimports=['engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'everyday_apps', 'prompt_trim', 'phrase_library', 'comtypes', 'comtypes.automation', 'comtypes._post_coinit', 'winspell',
                    'webui', 'clr', 'webview', 'webview.platforms.edgechromium'] + _wv_h + _pn_h + _cl_h,
     hookspath=[],
     hooksconfig={},

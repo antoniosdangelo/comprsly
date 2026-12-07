@@ -1,10 +1,7 @@
 """Comprsly -- rules-first token-reduction engine (Python port).
 
-Real product pivot 2026-07-20: rules run first and are the default path,
-the local LLM (see local_model.py) is only a fallback for text these rules
-can't confidently improve, not the primary mechanism, real priority is
-token efficiency, staying fast and lightweight (no multi-second model load,
-no multi-GB memory spike) for the common case. Every suggestion here is
+Rules are the whole product: there is no model. The priority is token
+efficiency while staying fast and lightweight. Every suggestion here is
 per-occurrence and span-based (start/end offsets into the real text), not a
 blanket whole-text transform, so the UI can show and accept them one at a
 time, Grammarly-style, as well as apply all of them together in one shot.

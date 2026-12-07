@@ -194,7 +194,7 @@ class MacCard(card_steps.TwoSteps):
         self.owner_pid = None
         self.text = ""
         self.applied = None  # how the last Apply went, for the report
-        self.ai = card_steps.ai_available()
+        self.ai = False
         self.where = (0, 0)
 
     # ------------------------------------------------------------------ open
@@ -205,6 +205,9 @@ class MacCard(card_steps.TwoSteps):
         self.text = text
         front = accessibility.frontmost()
         self.owner_pid = front[0] if front else None
+        self.ai = card_steps.compress_here(
+            front[2] if front else "", accessibility.window_title(element)
+        )
         badge = mac_badge.badge_rect(text_box)
         left, top, right, bottom = text_box
 

@@ -279,6 +279,18 @@ def element_role(element):
     return str(role) if role is not None else None
 
 
+def is_password_box(element):
+    """A password field says AXTextField like any other; its subrole is the tell."""
+    return _attr(element, "AXSubrole") == "AXSecureTextField"
+
+
+def window_title(element):
+    """Title of the window this element lives in, or ''."""
+    win = _attr(element, "AXWindow")
+    title = _attr(win, "AXTitle") if win is not None else None
+    return str(title) if isinstance(title, str) else ""
+
+
 def element_rect(element):
     """Screen rectangle as (left, top, right, bottom), or None.
 

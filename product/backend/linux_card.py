@@ -201,13 +201,17 @@ class LinuxCard(card_steps.TwoSteps):
         self.element = None
         self.text = ""
         self.applied = None  # how the last Apply went, for the report
-        self.ai = card_steps.ai_available()
+        self.ai = False
         self.where = (0, 0)
 
     def open_on(self, element, text_box, text, analysis=None):
         """Show the card for this text box. Returns where the card landed."""
         self.element = element
         self.text = text
+        front = accessibility.frontmost()
+        self.ai = card_steps.compress_here(
+            front[2] if front else "", accessibility.window_title(element)
+        )
         badge = linux_badge.badge_rect(text_box)
         left, top, right, bottom = text_box
 

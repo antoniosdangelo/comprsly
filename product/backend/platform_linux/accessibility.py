@@ -275,6 +275,32 @@ def element_window_rect(element):
     return None
 
 
+def is_editable(element):
+    """True for a box you can type in. A page, a link or a terminal has text
+    and can hold focus too, but nothing can be written back to it."""
+    Atspi = _atspi()
+    try:
+        return Atspi.Accessible.get_state_set(element).contains(Atspi.StateType.EDITABLE)
+    except Exception:
+        return False
+
+
+def window_title(element):
+    """Title of the window `element` lives in, or ''."""
+    Atspi = _atspi()
+    node = element
+    for _ in range(MAX_DEPTH):
+        if Atspi is None or node is None:
+            return ""
+        try:
+            if Atspi.Accessible.get_role_name(node) in WINDOW_ROLES:
+                return _name(node) or ""
+            node = Atspi.Accessible.get_parent(node)
+        except Exception:
+            return ""
+    return ""
+
+
 def focused_pid(trace=None):
     """The process id behind the focused element, or None."""
     Atspi = _atspi()
