@@ -70,9 +70,9 @@ Questions: [contact@comprsly.com](mailto:contact@comprsly.com)
 - [x] R13 · The Microsoft Store version catches up with the newest release (S)
 - [x] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
-- [ ] R16 · Spelling and grammar in everyday apps like Slack, Teams and web forms (M)
+- [x] R16 · Spelling and grammar in everyday apps like Slack, Teams and web forms (M)
 - [ ] R17 · Spelling and grammar in email bodies, Notion and Word, without losing formatting (L)
-- [ ] R18 · Compress without the AI model: instant, nothing to download (M)
+- [x] R18 · Compress without the AI model: instant, nothing to download (M)
 
 Up next: R12
 
