@@ -58,7 +58,6 @@ a = Analysis(
         'platform_linux', 'platform_linux.accessibility',
         'platform_linux.window', 'platform_linux.paths',
         # The AI CLI check under a terminal is plain `ps`, shared with the Mac.
-        'platform_mac', 'platform_mac.processes',
         # AT-SPI, reached through GObject introspection. gi.repository.Atspi
         # is resolved at run time by name, so nothing static sees it.
         'gi', 'gi.repository.Atspi', 'gi.repository.GLib',

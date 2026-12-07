@@ -33,9 +33,9 @@ Filler and wordy phrases are trimmed in English and Spanish prompts.
 
 **In everyday apps (Windows):** Slack, Teams, Discord, and plain text boxes on web pages in Chrome and Edge, like forms, comments and email subject lines. Here it fixes spelling and grammar only, with no Compress. Each app has its own switch in Settings.
 
-**On a Mac and Linux** the badge works in any text box, and Compress shows only in AI apps, AI chat tabs and terminals running an AI CLI.
+**On a Mac and Linux** the badge works in any text box, and Compress shows only in AI apps and AI chat tabs.
 
-It never reads password boxes or the browser address bar. Everywhere else it stays out of the way, by design.
+It never shows on password boxes, and on Windows never on the browser address bar. Everywhere else it stays out of the way, by design.
 
 ## Privacy
 

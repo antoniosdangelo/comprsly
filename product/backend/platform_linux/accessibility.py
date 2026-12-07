@@ -275,6 +275,16 @@ def element_window_rect(element):
     return None
 
 
+def is_editable(element):
+    """True for a box you can type in. A page, a link or a terminal has text
+    and can hold focus too, but nothing can be written back to it."""
+    Atspi = _atspi()
+    try:
+        return Atspi.Accessible.get_state_set(element).contains(Atspi.StateType.EDITABLE)
+    except Exception:
+        return False
+
+
 def window_title(element):
     """Title of the window `element` lives in, or ''."""
     Atspi = _atspi()

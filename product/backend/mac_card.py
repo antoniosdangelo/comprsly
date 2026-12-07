@@ -36,7 +36,7 @@ import mac_badge
 import review_card
 import suggestion_engine
 from engine.geometry import _SimpleRect
-from platform_mac import accessibility, input, paths, processes, window
+from platform_mac import accessibility, input, paths, window
 
 # A design pixel, in macOS points. See the module docstring.
 POINT_SCALE = 1 / 1.5
@@ -205,12 +205,8 @@ class MacCard(card_steps.TwoSteps):
         self.text = text
         front = accessibility.frontmost()
         self.owner_pid = front[0] if front else None
-        pid, bundle, name = front or (None, "", "")
-        in_ai_terminal = bundle in processes.TERMINAL_HOST_BUNDLES and bool(
-            processes.ai_cli_under(pid)
-        )
         self.ai = card_steps.ai_available() and card_steps.compress_here(
-            name, accessibility.window_title(element), in_ai_terminal
+            front[2] if front else "", accessibility.window_title(element)
         )
         badge = mac_badge.badge_rect(text_box)
         left, top, right, bottom = text_box

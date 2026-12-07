@@ -60,18 +60,42 @@ def label(app_id):
 
 
 def is_off_limits(control, app_id):
-    """Never a password box, the address bar, or text you can only read (a
-    page or a message you are looking at). Plain boxes must take a direct
-    write; chat apps may also use their rich message box.
+    """Never a password box, the address bar, a box scrolled out of view, or
+    anything that is not a text box (a page, a dropdown, a date picker).
+    On web pages only a plain box: one with nothing nested inside it. A rich
+    editor (a Gmail body) reports the same writable value, but writing to it
+    replaces its formatting, links and quoted reply with plain text.
     Fails closed: if the box can't be asked, it is treated as off limits."""
     if control is None:
         return True
     try:
-        if control.ClassName in _ADDRESS_BAR_CLASSES or control.GetPropertyValue(_IS_PASSWORD):
+        if (
+            control.ClassName in _ADDRESS_BAR_CLASSES
+            or control.GetPropertyValue(_IS_PASSWORD)
+            or control.IsOffscreen
+            or control.ControlType == _DOCUMENT
+            or not control.GetPropertyValue(_HAS_TEXT)
+        ):
             return True
-        if control.GetPropertyValue(_HAS_VALUE) and not control.GetPropertyValue(_READ_ONLY):
+        if app_id in CHAT_APPS:
             return False
-        rich_box = control.ControlType != _DOCUMENT and control.GetPropertyValue(_HAS_TEXT)
-        return not (app_id in CHAT_APPS and rich_box)
+        return not (
+            control.GetPropertyValue(_HAS_VALUE)
+            and not control.GetPropertyValue(_READ_ONLY)
+            and control.GetFirstChildControl() is None
+        )
     except Exception:
         return True
+
+
+def active_app(process_name, settings, control, text, min_web_length):
+    """The everyday app to show the badge for right now, else None.
+    Web boxes wait for a real sentence, so logins, searches and ZIP fields
+    stay clear; chat boxes are big enough to show it from the first word."""
+    app_id = app_for(process_name, settings)
+    if app_id is None:
+        return None
+    needed = min_web_length if app_id == "web" else 1
+    if len((text or "").strip()) < needed or is_off_limits(control, app_id):
+        return None
+    return app_id

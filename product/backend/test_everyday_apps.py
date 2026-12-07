@@ -7,12 +7,26 @@ import everyday_apps as ea
 
 class Box:
     def __init__(
-        self, cls="", password=False, broken=False, value=True, read_only=False, kind=50004
+        self,
+        cls="",
+        password=False,
+        broken=False,
+        value=True,
+        read_only=False,
+        kind=50004,
+        text=True,
+        child=None,
+        offscreen=False,
     ):
         self.ClassName = cls
         self.ControlType = kind
-        self._props = {30019: password, 30040: True, 30043: value, 30046: read_only}
+        self.IsOffscreen = offscreen
+        self._child = child
+        self._props = {30019: password, 30040: text, 30043: value, 30046: read_only}
         self._broken = broken
+
+    def GetFirstChildControl(self):
+        return self._child
 
     def GetPropertyValue(self, prop):
         if self._broken:
@@ -66,18 +80,36 @@ class OffLimits(unittest.TestCase):
         page = Box(value=False, kind=50030)
         self.assertTrue(ea.is_off_limits(page, "slack"))
 
+    def test_rich_web_editor_is_left_alone(self):
+        # A Gmail body: writable like a plain box, but with text nested inside.
+        self.assertTrue(ea.is_off_limits(Box(child=object()), "web"))
+        self.assertFalse(ea.is_off_limits(Box(child=object()), "slack"))
+
+    def test_dropdowns_and_pages_are_not_text_boxes(self):
+        self.assertTrue(ea.is_off_limits(Box(text=False, kind=50003), "web"))
+        self.assertTrue(ea.is_off_limits(Box(kind=50030), "web"))
+
+    def test_box_scrolled_out_of_view(self):
+        self.assertTrue(ea.is_off_limits(Box(offscreen=True), "web"))
+
+    def test_web_waits_for_a_sentence_chat_does_not(self):
+        self.assertIsNone(ea.active_app("chrome.exe", {}, Box(), "a", 20))
+        self.assertEqual("web", ea.active_app("chrome.exe", {}, Box(), "x" * 20, 20))
+        self.assertEqual("slack", ea.active_app("slack.exe", {}, Box(), "hi", 20))
+        self.assertIsNone(ea.active_app("slack.exe", {}, Box(), "", 20))
+        self.assertIsNone(ea.active_app("slack.exe", {"cat_slack": False}, Box(), "hi", 20))
+
     def test_unknown_fails_closed(self):
         self.assertTrue(ea.is_off_limits(None, "web"))
         self.assertTrue(ea.is_off_limits(Box(broken=True), "web"))
 
 
 class CompressOnlyForPromptsOnMacAndLinux(unittest.TestCase):
-    def test_ai_apps_tabs_and_terminals(self):
+    def test_ai_apps_and_tabs(self):
         import card_steps as cs
 
         self.assertTrue(cs.compress_here("Claude", ""))
         self.assertTrue(cs.compress_here("Firefox", "New chat - Claude"))
-        self.assertTrue(cs.compress_here("Terminal", "zsh", in_ai_terminal=True))
 
     def test_everyday_apps_get_fixes_only(self):
         import card_steps as cs

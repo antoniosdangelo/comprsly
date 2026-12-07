@@ -8027,6 +8027,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
     # while still tracking a genuine reflow within about 1.4s.
     pending_rect_tuple = [None]
     pending_rect_count = [0]
+    # The box the open card belongs to, so a card opened on one form field
+    # is closed rather than re-pointed when the caret moves to another.
+    card_field = [None]
     # Real bug found live 2026-08-02 (Antonio, screenshot: badge frozen at
     # a stale position while actively typing into Claude's "Code" view,
     # box visibly grown but badge not following). Root cause: the
@@ -8342,15 +8345,14 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # fallback, so nothing is buffered outside AI apps.
             everyday = None
             if app_label is None:
-                everyday = everyday_apps.app_for(process_name, APP_SETTINGS)
-                if (
-                    everyday is not None
-                    and uia_readable
-                    and not everyday_apps.is_off_limits(control, everyday)
-                ):
-                    active = True
-                else:
-                    everyday = None
+                everyday = everyday_apps.active_app(
+                    process_name,
+                    APP_SETTINGS,
+                    control,
+                    text if uia_readable else "",
+                    MIN_TEXT_LENGTH_TO_ANALYZE,
+                )
+                active = everyday is not None
 
             if not active:
                 if last_context_label != process_name:
@@ -9141,7 +9143,9 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                         locked_badge_rect.bottom,
                     )
 
-                if locked_badge_rect is None or rect_tuple == current_tuple:
+                # Everyday apps: every web page shares one label, so the lock
+                # is never reset between two boxes. Follow the box at once.
+                if locked_badge_rect is None or rect_tuple == current_tuple or everyday:
                     # First real reading, or unchanged from what's already
                     # locked: nothing to debounce, accept it outright.
                     locked_badge_rect = rect
@@ -9482,7 +9486,15 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             # so new typos appear (and the list grows, then scrolls) in real
             # time (2026-07-23). refresh() no-ops if the fix set is unchanged or
             # the user has already clicked Apply/Compress.
-            if popup.window is not None:
+            if (
+                popup.window is not None
+                and everyday
+                and card_field[0] is not None
+                and control is not None
+                and not auto.ControlsAreSame(card_field[0], control)
+            ):
+                badge.root.after(0, popup.dismiss)
+            elif popup.window is not None:
                 _live_ai = (
                     app_label is not None
                     and APP_SETTINGS.get("ai_enabled")
@@ -9556,6 +9568,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 safe_write_only=safe_write_snapshot,
                 tab_name=tab_name_snapshot,
             ):
+                card_field[0] = field
                 # Speed (2026-07-22): clicking the badge in an LLM app is a
                 # strong signal a compress is coming. Warm the model NOW, in
                 # the background, so the one-time ~10s cold load overlaps with
