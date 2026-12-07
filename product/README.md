@@ -2,7 +2,7 @@
 
 Comprsly fixes your spelling and grammar as you type in AI chats, then optionally shortens the whole prompt by cutting the padding. It all runs on your own machine with no AI model. Nothing you type leaves it.
 
-**Windows 10 or 11.** Version 1.1.6, live in the Microsoft Store: [Get Comprsly](https://apps.microsoft.com/detail/9N8W5HPJ4DHV). Free, no account. Mac and Linux betas are free downloads, see the main README.
+**Windows 10 or 11.** Version 1.1.7, live in the Microsoft Store: [Get Comprsly](https://apps.microsoft.com/detail/9N8W5HPJ4DHV). Free, no account. Mac and Linux betas are free downloads, see the main README.
 
 **Website:** https://comprsly.com
 

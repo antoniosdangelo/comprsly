@@ -8,7 +8,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats and everyday ap
 
 ## Install
 
-**Version 1.1.6** (December 2026). Free, no account.
+**Version 1.1.7** (December 2026). Free, no account.
 
 **Windows 10 and 11:** open the [Microsoft Store listing](https://apps.microsoft.com/detail/9N8W5HPJ4DHV) and click Get. Prefer not to use the Store? Run the [direct installer](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe). It is not signed yet, so Windows may warn you: click More info, then Run anyway.
 
