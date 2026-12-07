@@ -1509,7 +1509,7 @@ class SuggestionPopup:
             ACCENT_VIOLET,
             "Step 2:",
             STEP2_TITLE,
-            "Shorten it with the local AI, then review the result before applying.",
+            "Cut the padding, then review the result before applying.",
         )
         if not enough_text:
             tk.Label(
@@ -1546,7 +1546,7 @@ class SuggestionPopup:
             # header, not the header's own action slot.
             footer = tk.Frame(parent, bg=POPUP_BG)
             footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
-            self._primary_button(footer, "Compress with AI", on_compress).pack(side="right")
+            self._primary_button(footer, "Compress", on_compress).pack(side="right")
 
     def _refit(self):
         """Resize the existing card to its new content height, growing it from
@@ -1646,7 +1646,7 @@ class SuggestionPopup:
                     ACCENT_VIOLET,
                     "Step 2:",
                     STEP2_TITLE,
-                    "Shorten this with the local AI, then review the result before applying.",
+                    "Cut the padding, then review the result before applying.",
                 )
                 # Buttons on their own row, not in the header's action slot.
                 # Two reasons: there must be a visible way to stop here after
@@ -1657,7 +1657,7 @@ class SuggestionPopup:
                 footer.pack(fill="x", padx=S(18), pady=(S(12), S(0)))
                 self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
                 if enough_text:
-                    self._primary_button(footer, "Compress with AI", on_compress).pack(
+                    self._primary_button(footer, "Compress", on_compress).pack(
                         side="right", padx=(S(0), S(8))
                     )
                 else:
@@ -1820,7 +1820,7 @@ class SuggestionPopup:
 
         tk.Label(
             body,
-            text="Now shorten the whole prompt with the local AI, then review it before applying.",
+            text="Now cut the padding from the whole prompt, then review it before applying.",
             font=(UI_FONT, self._fs(9)),
             bg=POPUP_BG,
             fg=POPUP_SUBTEXT,
@@ -1833,7 +1833,7 @@ class SuggestionPopup:
         footer.pack(fill="x", padx=S(16), pady=(S(0), S(13)))
         self._muted_button(footer, "Dismiss", self.dismiss).pack(side="right")
         if enough_text:
-            self._primary_button(footer, "Compress with AI", on_compress).pack(
+            self._primary_button(footer, "Compress", on_compress).pack(
                 side="right", padx=(S(0), S(8))
             )
         else:

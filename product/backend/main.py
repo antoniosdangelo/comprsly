@@ -88,6 +88,7 @@ def _heat_color(count):
 
 import language
 import everyday_apps
+import prompt_trim
 import local_model
 import suggestion_engine
 import review_card
@@ -906,7 +907,10 @@ DEFAULT_SETTINGS = {
     # of output. This is the only AI-related switch: a plain on/off for the
     # AI compression stage (a capability toggle for slow machines), not a
     # quality dial. Default on.
-    "ai_enabled": True,
+    # Off by default since 2026-12: Compress trims padding with rules, and
+    # the model is an opt in for a deeper rewrite.
+    "ai_enabled": False,
+    "trim_is_default": False,  # set once the switch below has run
     # Real direction 2026-07-25 (Antonio, reversing the 2026-07-21
     # "Grammarly-style, use it anywhere" pivot): Comprsly should ONLY ever
     # activate inside a recognized LLM app or LLM website tab -- Claude,
@@ -1273,6 +1277,12 @@ def remove_stale_compresly_startup_entry():
 # watch_loop's polling both run cooperatively (no real concurrent-write
 # race, watch_loop only ever reads these values).
 APP_SETTINGS = load_settings()
+if not APP_SETTINGS["trim_is_default"]:
+    # One time, for installs from before the trim: the model used to be on
+    # by default, so "on" was never a choice. Settings turns it back on.
+    APP_SETTINGS["ai_enabled"] = False
+    APP_SETTINGS["trim_is_default"] = True
+    save_settings(APP_SETTINGS)
 
 
 # Document editors, communication apps, and the general "other" catch-all
@@ -7522,9 +7532,9 @@ class SettingsWindow:
         # combined Apply, no confidence dial. This is the only knob left, a
         # plain on/off for the AI compression stage.
         row = self._row(
-            "Use the AI to compress prompts",
-            "On: Apply cleans up typos and filler with rules, then the AI compresses the whole prompt "
-            "shorter while keeping the meaning. Off: rules-only cleanup, faster and lighter, no compression.",
+            "Use the AI model for Compress",
+            "Off: Compress cuts padding instantly, no download. On: a local AI model rewrites the "
+            "whole prompt shorter, which is slower and needs a one time download of about 1 GB.",
         )
         ai_var = tk.BooleanVar(value=APP_SETTINGS["ai_enabled"])
 
@@ -9513,11 +9523,7 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
             ):
                 badge.root.after(0, popup.dismiss)
             elif popup.window is not None:
-                _live_ai = (
-                    app_label is not None
-                    and APP_SETTINGS.get("ai_enabled")
-                    and local_model.is_model_downloaded()
-                )
+                _live_ai = app_label is not None
                 badge.root.after(0, popup.refresh, analysis, _live_ai, len(text.strip()), text)
 
             # One source of truth for where the card opens relative to the
@@ -9654,9 +9660,10 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 #  - the model is actually downloaded (no dead "go download"
                 #    Step 2). Everywhere else the card is grammar/spelling/
                 #    punctuation only.
-                ai_enabled = (
-                    is_llm and APP_SETTINGS["ai_enabled"] and local_model.is_model_downloaded()
-                )
+                # Compress shows in every AI app. It trims padding with rules
+                # unless the model is switched on and downloaded.
+                ai_enabled = is_llm
+                use_model = APP_SETTINGS["ai_enabled"] and local_model.is_model_downloaded()
 
                 def _record(source_text, final_text, used_ai):
                     saved = estimate_tokens(source_text) - estimate_tokens(final_text)
@@ -9673,6 +9680,28 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # source_text here is always the rules-corrected text, so the
                 # model reads "output," never "putput."
                 def compress_with_ai(source_text):
+                    if not use_model:
+                        trimmed = prompt_trim.trim(source_text)
+                        if trimmed == source_text:
+                            popup.show_error(x, y, "Nothing to cut. This prompt is already tight.")
+                            return
+
+                        def apply_trim():
+                            if apply_new_text(
+                                root,
+                                popup,
+                                trimmed,
+                                target_hwnd=hwnd,
+                                dismiss_after=True,
+                                target_control=field,
+                                expected_old_text=source_text,
+                                expected_tab_name=tab_name,
+                                safe_write_only=safe_write_only,
+                            ):
+                                _record(source_text, trimmed, used_ai=False)
+
+                        popup.show_compress_result(x, y, source_text, trimmed, apply_trim)
+                        return
                     if not local_model.is_model_downloaded():
                         # Real ask 2026-07-22: the model isn't bundled anymore,
                         # it's a one-time in-app download. Point the user to it
