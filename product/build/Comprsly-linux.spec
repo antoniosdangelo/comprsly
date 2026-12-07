@@ -39,7 +39,7 @@ a = Analysis(
     ['../backend/main_linux.py'],
     pathex=['../backend'],
     binaries=[],
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui'), ('../backend/wiki', 'wiki')],
     hiddenimports=[
         'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim', 'phrase_library', 'engine.text_offsets',
         'platform_linux', 'platform_linux.accessibility',
