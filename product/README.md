@@ -1,8 +1,8 @@
 # Comprsly, the product
 
-Comprsly fixes your spelling and grammar as you type in AI chats, then optionally shortens the whole prompt with a small AI model that runs on your own machine. Nothing you type leaves it.
+Comprsly fixes your spelling and grammar as you type in AI chats, then optionally shortens the whole prompt by cutting the padding. It all runs on your own machine with no AI model. Nothing you type leaves it.
 
-**Windows 10 or 11.** Version 1.1.6, live in the Microsoft Store: [Get Comprsly](https://apps.microsoft.com/detail/9N8W5HPJ4DHV). Free, no account. Mac and Linux betas are free downloads, see the main README.
+**Windows 10 or 11.** Version 1.1.7, live in the Microsoft Store: [Get Comprsly](https://apps.microsoft.com/detail/9N8W5HPJ4DHV). Free, no account. Mac and Linux betas are free downloads, see the main README.
 
 **Website:** https://comprsly.com
 
@@ -10,8 +10,8 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 | Folder | What it is |
 |---|---|
-| `backend/` | The engine: detection, grammar, the local model, the tests, and `platform_mac/` and `platform_linux/` |
-| `frontend/` | The settings, onboarding and review screens, and the icons |
+| `backend/` | The engine: detection, grammar, Compress, the tests, and `platform_mac/` and `platform_linux/` |
+| `frontend/` | The settings and review screens, and the icons |
 | `build/` | The PyInstaller specs, Inno Setup, the Store manifest, the requirements files |
 | `tools/` | Dev only scripts, never shipped |
 

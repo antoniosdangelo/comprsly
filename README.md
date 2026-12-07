@@ -1,6 +1,6 @@
 # Comprsly
 
-Comprsly fixes your spelling and grammar as you type in AI chats, then optionally shortens the whole prompt using a small AI model that runs entirely on your own computer. Nothing you type leaves it.
+Comprsly fixes your spelling and grammar as you type in AI chats and everyday apps, then, in AI chats, optionally shortens the whole prompt by cutting the padding. Everything runs on your own computer. Nothing you type leaves it.
 
 [comprsly.com](https://comprsly.com) · [Get it free on the Microsoft Store](https://apps.microsoft.com/detail/9N8W5HPJ4DHV)
 
@@ -8,7 +8,7 @@ Comprsly fixes your spelling and grammar as you type in AI chats, then optionall
 
 ## Install
 
-**Version 1.1.6** (December 2026). Free, no account.
+**Version 1.1.7** (December 2026). Free, no account.
 
 **Windows 10 and 11:** open the [Microsoft Store listing](https://apps.microsoft.com/detail/9N8W5HPJ4DHV) and click Get. Prefer not to use the Store? Run the [direct installer](https://github.com/antoniosdangelo/comprsly/releases/download/windows/ComprslySetup.exe). It is not signed yet, so Windows may warn you: click More info, then Run anyway.
 
@@ -23,7 +23,7 @@ Launch Comprsly once and it runs in the background, appearing when you type in a
 1. **Type in an AI chat as usual.** A small round badge appears in the box once there is text in it.
 2. **Click the badge** to see the spelling and grammar fixes. Each one shows the old text struck through and the correction beside it. Confident ones are ticked, less certain ones are left for you to check.
 3. **Click Apply** to write the ticked fixes into the box. Nothing changes until you do.
-4. **Optionally, click Compress.** The local AI model writes a shorter version of your prompt, shown side by side with the tokens saved. Apply it or leave it. The model downloads once, about 1 GB, the first time you use it.
+4. **Optionally, click Compress.** It cuts the padding from your prompt (greetings, hedges, filler, sign-offs) and shows the result side by side with the tokens saved. Apply it or leave it. It is instant and there is nothing to download.
 
 Filler and wordy phrases are trimmed in English and Spanish prompts.
 
@@ -31,11 +31,15 @@ Filler and wordy phrases are trimmed in English and Spanish prompts.
 
 **In a terminal:** Windows Terminal, PowerShell, Command Prompt, Git Bash, WSL, and the integrated terminal in VS Code, Cursor and Windsurf, but only while an AI CLI is running there: Claude Code, Codex CLI, Copilot CLI or Gemini CLI.
 
-Everywhere else it stays out of the way, by design.
+**In everyday apps (Windows):** Slack, Teams, Discord, and plain text boxes on web pages in Chrome and Edge, like forms, comments and email subject lines. Here it fixes spelling and grammar only, with no Compress. Each app has its own switch in Settings.
+
+**On a Mac and Linux** the badge works in any text box, and Compress shows only in AI apps and AI chat tabs.
+
+It never shows on password boxes, and on Windows never on the browser address bar. Everywhere else it stays out of the way, by design.
 
 ## Privacy
 
-Spelling and grammar run on your computer with a rules engine: no model, no network. The shortening step uses a small open model running locally on your CPU. There is no account, no sign in and no telemetry. Settings, history and logs stay on your machine, in `%LOCALAPPDATA%\Comprsly` on Windows, `~/Library/Application Support/Comprsly` on a Mac and `~/.local/share/Comprsly` on Linux.
+Spelling, grammar and Compress all run on your computer with a rules engine: no AI model, no network, nothing to download. There is no account, no sign in and no telemetry. Settings, history and logs stay on your machine, in `%LOCALAPPDATA%\Comprsly` on Windows, `~/Library/Application Support/Comprsly` on a Mac and `~/.local/share/Comprsly` on Linux.
 
 Full policy: [comprsly.com/privacy](https://comprsly.com/privacy/)
 
@@ -43,7 +47,7 @@ Full policy: [comprsly.com/privacy](https://comprsly.com/privacy/)
 
 **The badge does not appear.** Check that **AI chat apps** is on in Settings, General, and that you are in one of the apps listed above. The badge only shows once there is text in the box, and in a terminal only when an AI CLI is running.
 
-**Compress is unavailable.** The AI model is not on your device yet. On Windows open Settings, AI and download it, about 1 GB. On a Mac or Linux it downloads by itself the first time you click Compress.
+**Compress says there is nothing to cut.** The prompt is already tight, so there is no padding to remove.
 
 **Something else.** The `debug.log` file in the folder above records what Comprsly is doing and is the fastest way to see what went wrong.
 
@@ -66,6 +70,9 @@ Questions: [contact@comprsly.com](mailto:contact@comprsly.com)
 - [x] R13 · The Microsoft Store version catches up with the newest release (S)
 - [x] R14 · Uses less memory when you are not typing (S)
 - [ ] R15 · A signed Windows installer, so Windows no longer shows a warning (M)
+- [ ] R16 · Spelling and grammar in everyday apps like Slack, Teams and web forms (M)
+- [ ] R17 · Spelling and grammar in email bodies, Notion and Word, without losing formatting (L)
+- [ ] R18 · Compress without the AI model: instant, nothing to download (M)
 
 Up next: R12
 

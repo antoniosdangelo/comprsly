@@ -23,54 +23,7 @@ sys.path.insert(0, HERE)
 if sys.platform != "win32":
     raise unittest.SkipTest("the Windows layer; see the windows-latest job")
 
-import local_model
 import main as app
-
-
-class ModelDownloadFilenames(unittest.TestCase):
-    """The file list comes from a remote API, and the name off it was joined
-    straight onto a local path. A compromised or renamed repo could write
-    anywhere the user can write."""
-
-    def test_a_plain_model_filename_is_allowed(self):
-        for name in (
-            "model.onnx",
-            "genai_config.json",
-            "tokenizer.model",
-            "model.onnx.data",
-            "added_tokens.json",
-        ):
-            self.assertTrue(local_model._is_plain_filename(name), name)
-
-    def test_traversal_is_refused(self):
-        for name in (
-            "../evil.exe",
-            "../../../Startup/x.exe",
-            "a/b.onnx",
-            "..",
-            ".",
-            "",
-            "sub" + chr(92) + "evil.exe",
-        ):
-            self.assertFalse(local_model._is_plain_filename(name), repr(name))
-
-    def test_absolute_paths_are_refused(self):
-        for name in (
-            "C:/Windows/System32/x.dll",
-            "C:" + chr(92) + "Windows" + chr(92) + "x.dll",
-            "/etc/passwd",
-        ):
-            self.assertFalse(local_model._is_plain_filename(name), name)
-
-    def test_dotfiles_are_refused(self):
-        self.assertFalse(local_model._is_plain_filename(".gitattributes"))
-
-    def test_the_model_revision_is_pinned_not_a_branch(self):
-        """ "main" means whatever the repo owner is serving today."""
-        rev = local_model._DOWNLOAD_REVISION
-        self.assertEqual(len(rev), 40, "expected a full commit sha")
-        self.assertTrue(all(c in "0123456789abcdef" for c in rev))
-        self.assertNotIn(rev, ("main", "master"))
 
 
 class AtomicJsonWrites(unittest.TestCase):

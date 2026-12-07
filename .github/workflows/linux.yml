@@ -99,7 +99,7 @@ jobs:
             python3-pil python3-pil.imagetk at-spi2-core xvfb dbus-x11 x11-utils \
             imagemagick openbox xdotool file desktop-file-utils
           python3 -m venv --system-site-packages venv
-          venv/bin/pip install pyinstaller pillow onnxruntime-genai==0.9.2
+          venv/bin/pip install pyinstaller pillow
       - name: Build Comprsly
         working-directory: product/build
         run: ../../venv/bin/pyinstaller Comprsly-linux.spec --noconfirm --clean
@@ -129,10 +129,6 @@ jobs:
               export GTK_MODULES=gail:atk-bridge APPIMAGE_EXTRACT_AND_RUN=1
               /usr/bin/python3 product/tools/linux_smoke.py --app Comprsly-x86_64.AppImage --out smoke-appimage
             '
-      - name: The AI engine travelled with it
-        # The model is a 1 GB download on first use, so CI checks the engine
-        # that runs it, as reported by the packaged app itself.
-        run: grep -q "the AI engine loads" smoke-appimage/linux-smoke.txt
       - name: Keep what the packaged run measured
         if: always()
         uses: actions/upload-artifact@v4

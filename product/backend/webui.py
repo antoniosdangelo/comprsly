@@ -8,7 +8,7 @@ through a js_api bridge (window.pywebview.api.*).
 Runs as its OWN process (main.py dispatches `--web-settings` here), which
 sidesteps the fact that pywebview.start() must own the main thread while the
 running app already owns it with Tk + the tray. The settings process reads and
-writes the real settings.json and calls local_model directly; the main app
+writes the real settings.json; the main app
 reloads settings.json when this process exits (see main.open_settings). The
 floating badge and the review card stay native for now (Phase 3/4).
 """
@@ -26,7 +26,7 @@ sys.path.insert(0, _HERE)
 
 import webview  # pywebview  (Edge WebView2 backend on Windows)
 import main as app  # settings schema + helpers (module-level only, no GUI)
-import local_model
+import prompt_trim
 
 
 def _asset_uri(name):
@@ -215,33 +215,8 @@ class Bridge:
         ]
         return {
             "version": app.APP_VERSION,
-            "ai_enabled": bool(s.get("ai_enabled")),
             "categories": cats,
-            "model": self.get_model(),
             "history": self.get_history(),
-        }
-
-    def get_model(self):
-        dl = local_model.is_model_downloaded()
-        # The download always runs in the PERSISTENT main app process now
-        # (2026-07-23 fix — see local_model.request_download), never in this
-        # settings/onboarding subprocess, so this process's own in-memory
-        # is_downloading()/download_state() are never the ones actually moving.
-        # Read the disk progress file the main process writes; fall back to
-        # this process's own state (harmless if it's ever the same process).
-        st = local_model.download_progress_from_disk() or local_model.download_state()
-        downloading = bool(st.get("active")) or local_model.is_downloading()
-        return {
-            "label": local_model.model_label(),
-            "downloaded": dl,
-            "downloading": downloading,
-            # Cross-process read (audit 2026-07-25): the warm worker is the
-            # MAIN process's child; this subprocess's own is_loaded() said
-            # "Not loaded" while Task Manager showed 1.4GB.
-            "loaded": local_model.is_loaded_cross_process(),
-            "size_gb": round(local_model.model_dir_size_bytes() / (1024**3), 1) if dl else 0.0,
-            "pct": (int(st["done"] * 100 / st["total"]) if st.get("total") else 0),
-            "error": st.get("error"),
         }
 
     def get_history(self):
@@ -298,30 +273,6 @@ class Bridge:
             return True
         return False
 
-    def finish_onboarding(self, get_ai):
-        """First-run choice: mark onboarding done; if they want the AI, enable
-        it and REQUEST the one-time download; then close the window.
-
-        Real bug fixed 2026-07-23: this used to start the download in a thread
-        HERE, in the onboarding subprocess, then destroy this same window a few
-        lines down — killing that thread within moments of it starting. The
-        download now runs in the persistent main app process (see
-        local_model.request_download); it survives this window closing."""
-        s = app.load_settings()
-        s["ai_onboarding_shown"] = True
-        if get_ai:
-            s["ai_enabled"] = True
-        app.save_settings(s)
-        if get_ai:
-            local_model.request_download()
-        w = _window[0]
-        if w is not None:
-            try:
-                w.destroy()
-            except Exception:
-                pass
-        return True
-
     # set_launch removed (real ask 2026-07-30, Antonio: the "Launch on
     # login" toggle doesn't work on the Store/MSIX download). Root cause:
     # a packaged build routes through Windows.ApplicationModel.StartupTask
@@ -346,44 +297,6 @@ class Bridge:
     # ---- "you're now updated" one-time notice (real ask 2026-07-30) ----
     def get_version_status(self):
         return app.consume_version_update_flag()
-
-    # ---- model actions ----
-    def download_model(self):
-        # Real bug fixed 2026-07-23: this used to start the download in a
-        # thread INSIDE this settings subprocess. Closing the Settings window
-        # (entirely reasonable — nobody watches a ~1GB download for 10+
-        # minutes) killed that thread instantly, silently, with no error and
-        # no partial-file cleanup: "the download isn't working." The download
-        # now runs in the persistent main app process (see
-        # local_model.request_download); this only asks for it to start.
-        local_model.request_download()
-        return True
-
-    def delete_model(self):
-        # The warm worker holding the model's mmap belongs to the MAIN
-        # process (audit 2026-07-25): deleting from this subprocess while it
-        # lived hit WinError 32 every time. Ask the main process to unload
-        # first, wait for its status file to confirm (it polls requests every
-        # 0.7s and now waits out the worker's death), THEN remove the files.
-        local_model.request_unload()
-        for _ in range(50):  # up to ~5s
-            if not local_model.is_loaded_cross_process():
-                break
-            time.sleep(0.1)
-        ok, err = local_model.delete_model()
-        return {"ok": ok, "error": err}
-
-    def unload_model(self):
-        # Request-file to the main process, same pattern as downloads (audit
-        # 2026-07-25: the old local force_unload() freed a model THIS settings
-        # subprocess never had -- a silent no-op against the 1.4GB it was
-        # built to answer). Brief poll so the button can report honestly.
-        local_model.request_unload()
-        for _ in range(30):  # up to ~3s; main loop consumes within ~0.7s
-            if not local_model.is_loaded_cross_process():
-                return True
-            time.sleep(0.1)
-        return not local_model.is_loaded_cross_process()
 
     # reset_badge_position removed (real ask 2026-07-25): its own control
     # ("Badge position: Reset") in settings.html is gone -- the badge hasn't
@@ -593,7 +506,7 @@ def run():
         webview.start()  # blocks until the window closes; owns this process's main thread
         return 0
     except Exception as e:
-        local_model._log(f"web settings failed: {e}")
+        app.log(f"web settings failed: {e}")
         return 1
 
 
@@ -628,7 +541,7 @@ def _settings_server_loop():
     from stdin and drives the warm Settings window."""
     inp = _settings_inp[0]
     if inp is None:
-        local_model._log("settings server: no stdin, idle")
+        app.log("settings server: no stdin, idle")
         return
     for line in inp:
         line = line.strip()
@@ -667,7 +580,7 @@ def _settings_server_loop():
             elif c == "quit":
                 break
         except Exception as e:
-            local_model._log(f"settings server cmd '{c}' failed: {e}")
+            app.log(f"settings server cmd '{c}' failed: {e}")
     try:
         _window[0].destroy()
     except Exception:
@@ -717,7 +630,7 @@ def run_settings_server():
         webview.start(_settings_server_loop)
         return 0
     except Exception as e:
-        local_model._log(f"settings server failed: {e}")
+        app.log(f"settings server failed: {e}")
         return 1
 
 
@@ -726,7 +639,7 @@ class ReviewBridge:
     text field itself — it EMITS apply-actions on stdout for the main process
     to perform with its captured control + the hard-won apply_new_text logic
     (Build.md §4), so that delicate focus/paste behavior is never rewritten.
-    Compress runs here (reuses the shared model)."""
+    Compress runs here."""
 
     def __init__(self, payload):
         self.p = payload
@@ -774,7 +687,7 @@ class ReviewBridge:
     def compress(self):
         src = self._cleaned or self.p.get("text", "")
         try:
-            out, err = local_model.rewrite_prompt_via_subprocess(src)
+            out, err = prompt_trim.trim(src), None
         except Exception as e:
             out, err = None, str(e)
         if err or not out:
@@ -817,7 +730,7 @@ def run_reviewcard(payload_path):
         with open(payload_path, "r", encoding="utf-8") as f:
             payload = json.load(f)
     except Exception as e:
-        local_model._log(f"review card: bad payload ({e})")
+        app.log(f"review card: bad payload ({e})")
         return 1
     try:
         r = payload.get("rect") or {}
@@ -836,7 +749,7 @@ def run_reviewcard(payload_path):
         webview.start()
         return 0
     except Exception as e:
-        local_model._log(f"review card failed: {e}")
+        app.log(f"review card failed: {e}")
         return 1
 
 
@@ -953,7 +866,7 @@ def _card_hwnd():
             _hwnd[0] = found[0]
             return found[0]
     except Exception as e:
-        local_model._log(f"card hwnd lookup failed: {e}")
+        app.log(f"card hwnd lookup failed: {e}")
     return None
 
 
@@ -969,7 +882,7 @@ def _make_toolwindow():
         ex = _U32.GetWindowLongPtrW(hwnd, _GWL_EXSTYLE)
         _U32.SetWindowLongPtrW(hwnd, _GWL_EXSTYLE, ex | _WS_EX_TOOLWINDOW | _WS_EX_NOACTIVATE)
     except Exception as e:
-        local_model._log(f"card overlay style failed: {e}")
+        app.log(f"card overlay style failed: {e}")
 
 
 def _fit_and_show(h_css):
@@ -988,7 +901,7 @@ def _fit_and_show(h_css):
     try:
         _window[0].show()
     except Exception as e:
-        local_model._log(f"card show failed: {e}")
+        app.log(f"card show failed: {e}")
     if not hwnd:
         return
     scale = _dpi_scale(hwnd)
@@ -1019,7 +932,7 @@ def _server_loop():
     bridge = _bridge[0]
     inp = _inp[0]
     if inp is None:
-        local_model._log("review-card server: no stdin, idle")
+        app.log("review-card server: no stdin, idle")
         return
     for line in inp:
         line = line.strip()
@@ -1053,14 +966,14 @@ def _server_loop():
                     h = int(float(r))
                 except Exception:
                     h = _card_wh[1]
-                    local_model._log(f"card measure failed -> {r}")
+                    app.log(f"card measure failed -> {r}")
                 _fit_and_show(h)
             elif c == "hide":
                 _hide_window()
             elif c == "quit":
                 break
         except Exception as e:
-            local_model._log(f"review-card server cmd '{c}' failed: {e}")
+            app.log(f"review-card server cmd '{c}' failed: {e}")
     try:
         _window[0].destroy()
     except Exception:
@@ -1113,25 +1026,7 @@ def run_reviewcard_server():
         webview.start(_server_loop)
         return 0
     except Exception as e:
-        local_model._log(f"review-card server failed: {e}")
-        return 1
-
-
-def run_onboarding():
-    """Entry point for the `--onboarding` process (first-run welcome)."""
-    try:
-        _window[0] = webview.create_window(
-            "Welcome to Comprsly",
-            html=_load_html("onboarding.html"),
-            js_api=Bridge(),
-            width=470,
-            height=624,
-            resizable=False,
-        )
-        webview.start()
-        return 0
-    except Exception as e:
-        local_model._log(f"web onboarding failed: {e}")
+        app.log(f"review-card server failed: {e}")
         return 1
 
 
