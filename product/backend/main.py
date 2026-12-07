@@ -3073,6 +3073,11 @@ def _handle_typed_key(vk):
         _select_all_pending[0] = False
 
 
+# The card never takes keyboard focus, so Esc reaches it through the hook.
+# The key is not swallowed: the app underneath still gets it.
+_on_escape = [None]
+
+
 def _low_level_keyboard_proc(nCode, wParam, lParam):
     # LLKHF_INJECTED is set on any key event that came from SendInput/
     # SendKeys rather than a real hardware key. Real bug found 2026-07-20:
@@ -3084,6 +3089,8 @@ def _low_level_keyboard_proc(nCode, wParam, lParam):
         kb = ctypes.cast(lParam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
         if not (kb.flags & LLKHF_INJECTED):
             _last_keystroke_time[0] = time.time()
+            if kb.vkCode == 0x1B and _on_escape[0] is not None:
+                _on_escape[0]()
             if _typed_buffer_active[0]:
                 try:
                     _handle_typed_key(kb.vkCode)
@@ -6981,6 +6988,17 @@ ACCENT_AMBER = "#eab308"
 # changed.
 from review_card import SuggestionPopup  # noqa: E402
 
+
+def _round_card(win):
+    """Windows 11 rounds the card's corners and gives it the system shadow.
+    Windows 10 does not know the attribute and leaves the card square."""
+    try:
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(ctypes.c_int(2)), 4)
+    except Exception:
+        pass
+
+
 review_card.configure(
     scale=S,
     popup_width=POPUP_WIDTH,
@@ -6997,7 +7015,7 @@ review_card.configure(
     # buttons stay the tk.Button Antonio approved.
     flat_buttons=False,
     non_activating=make_window_non_activating,
-    on_shown=lambda _win: None,  # nothing to do once a Win32 window shows
+    on_shown=lambda win: _round_card(win),
     fit_monitor=fit_on_one_monitor,
     fit_window_and_monitor=fit_within_window_and_monitor,
     card_corner=_card_corner,
@@ -10250,6 +10268,7 @@ def main():
     )
 
     popup = SuggestionPopup(root)
+    _on_escape[0] = lambda: popup.window is not None and root.after(0, popup.dismiss)
     badge = PersistentBadge(root)
     # So dragging the badge carries the open review card with it instead of
     # leaving it stranded (real ask 2026-07-20).
