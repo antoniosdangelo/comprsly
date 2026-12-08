@@ -63,7 +63,7 @@
 ],
 "_AFFECT_TO_EFFECT_RE": {
 "flags": 2,
-"pattern": "\\b(?:no|an|the|any|this|that|her|a|my|our|its|their|some|his)\\s+(?:\\w+\\s+){0,2}(affect)\\s+on\\b"
+"pattern": "\\b(?:an|this|their|my|its|some|no|the|his|a|our|any|her|that)\\s+(?:\\w+\\s+){0,2}(affect)\\s+on\\b"
 },
 "_ALLUSION_TO_ILLUSION_RE": {
 "flags": 2,
@@ -452,7 +452,7 @@
 ],
 "_CURRANT_TO_CURRENT_RE": {
 "flags": 2,
-"pattern": "\\b(currant)\\s+(?=(?:job|events|situation|position|version|status|state|location|password|role|price|account|rate|affairs)\\b)"
+"pattern": "\\b(currant)\\s+(?=(?:status|account|events|position|password|situation|job|affairs|version|location|role|rate|state|price)\\b)"
 },
 "_CURRENT_FOLLOWERS": [
 "account",
@@ -498,7 +498,7 @@
 ],
 "_DISCREET_TO_DISCRETE_RE": {
 "flags": 2,
-"pattern": "\\b(discreet)\\s+(?=(?:units|parts|objects|pieces|elements|intervals|stages|categories|variables|values|blocks|events|items|steps|chunks|components|phases|entities)\\b)"
+"pattern": "\\b(discreet)\\s+(?=(?:blocks|stages|steps|components|objects|elements|variables|pieces|events|units|parts|chunks|items|phases|entities|values|categories|intervals)\\b)"
 },
 "_DISCRETE_NOUNS": [
 "blocks",
@@ -538,7 +538,7 @@
 },
 "_ELICIT_TO_ILLICIT_RE": {
 "flags": 2,
-"pattern": "\\b(elicit)\\s+(?=(?:materials|activity|material|trade|goods|substances|behavior|activities|affair|substance|drug|behaviour|drugs|affairs)\\b)"
+"pattern": "\\b(elicit)\\s+(?=(?:drug|materials|trade|activity|material|behavior|behaviour|goods|drugs|affair|substances|activities|affairs|substance)\\b)"
 },
 "_EMOTICON_RE": {
 "flags": 0,
@@ -560,7 +560,7 @@
 ],
 "_ENVELOP_TO_ENVELOPE_RE": {
 "flags": 2,
-"pattern": "\\b(?:your|an|the|this|that|her|a|my|our|its|their|his)\\s+(envelop)\\b(?!\\s+\\w)"
+"pattern": "\\b(?:an|this|their|your|my|its|the|his|a|our|her|that)\\s+(envelop)\\b(?!\\s+\\w)"
 },
 "_EXCLAM_OPENERS": [
 "amazing",
@@ -778,7 +778,7 @@
 },
 "_ITS_PREDICATE_RE": {
 "flags": 2,
-"pattern": "\\b(its)\\s+(late|worse|better|generally|clear|hot|terrible|funny|boring|really|honestly|unfair|fine|possible|obviously|technically|clearly|usually|difficult|useful|scary|easy|crazy|perfect|annoying|nice|gonna|simple|frustrating|worth|easier|currently|definitely|complicated|harder|already|not|probably|necessary|weird|interesting|finally|broken|apparently|great|snowing|literally|awful|useless|done|over|cold|good|dangerous|true|awesome|important|cool|amazing|basically|hard|pointless|ready|obvious|certainly|fun|false|actually|exciting|fair|raining|early|surely|impossible|bad)\\b"
+"pattern": "\\b(its)\\s+(broken|nice|unfair|obvious|early|funny|complicated|fine|cold|pointless|bad|true|simple|great|boring|literally|usually|important|weird|fair|finally|snowing|terrible|scary|generally|interesting|really|clearly|frustrating|certainly|crazy|awesome|honestly|probably|harder|impossible|not|surely|useful|done|good|useless|late|actually|raining|fun|over|easier|dangerous|difficult|basically|ready|hot|better|already|obviously|clear|necessary|worse|definitely|technically|amazing|cool|perfect|gonna|annoying|apparently|worth|false|hard|awful|possible|easy|currently|exciting)\\b"
 },
 "_ITS_PREDICATE_WORDS": [
 "actually",
@@ -1077,11 +1077,11 @@
 ],
 "_LED_TO_LEAD_RE": {
 "flags": 2,
-"pattern": "\\b(led)\\s+(bassist|engineer|artist|actress|drummer|researcher|vocalist|counsel|role|consultant|developer|detective|architect|programmer|character|guitarist|designer|performer|attorney|author|actor|investigator|singer|writer|scientist|dancer)\\b"
+"pattern": "\\b(led)\\s+(bassist|scientist|artist|researcher|actor|engineer|drummer|guitarist|programmer|counsel|character|dancer|attorney|consultant|singer|vocalist|detective|architect|performer|designer|writer|author|developer|actress|role|investigator)\\b"
 },
 "_LESS_TO_FEWER_RE": {
 "flags": 2,
-"pattern": "\\b(less)\\s+(?=(?:units|incidents|things|accidents|characters|images|tasks|minutes|requests|cases|likes|crashes|options|episodes|bugs|dollars|pictures|customers|users|items|deaths|injuries|issues|emails|products|files|pages|friends|comments|calories|opportunities|letters|chances|points|books|sales|complaints|words|jobs|people|problems|days|views|employees|clicks|followers|errors|cars|orders|songs|steps|students|messages|photos|choices|videos|replies)\\b)"
+"pattern": "\\b(less)\\s+(?=(?:videos|complaints|calories|messages|problems|words|steps|products|sales|emails|requests|accidents|comments|injuries|replies|tasks|jobs|units|students|opportunities|views|followers|bugs|likes|orders|chances|people|crashes|cases|errors|pages|letters|employees|choices|minutes|customers|points|dollars|things|photos|users|images|episodes|issues|cars|options|books|files|characters|pictures|items|incidents|days|friends|songs|deaths|clicks)\\b)"
 },
 "_LOOKBACK_SKIP_WORDS": [
 "a",
@@ -1149,7 +1149,7 @@
 ],
 "_MANGER_TO_MANAGER_RE": {
 "flags": 2,
-"pattern": "\\b(?:your|the|her|a|my|our|their|his)\\s+(manger)\\s+(?=(?:approved|wants|told|said|needs|asked|decided|meeting|position|role)\\b)"
+"pattern": "\\b(?:their|your|my|the|his|a|our|her)\\s+(manger)\\s+(?=(?:approved|wants|told|said|needs|position|meeting|asked|role|decided)\\b)"
 },
 "_MISSING_SPACE_RE": {
 "flags": 0,
@@ -1189,7 +1189,7 @@
 ],
 "_MORAL_TO_MORALE_RE": {
 "flags": 2,
-"pattern": "\\b(?:soldiers|employees|squad|staff|troops|soldier|office|troop|workers|company|employee|crew|worker|team)\\s+(moral)\\s+(?=(?:boosted|boosting|is|are|dropped|was|were|dropping|low|high)\\b)"
+"pattern": "\\b(?:employees|soldiers|troop|employee|team|troops|crew|office|soldier|workers|staff|company|squad|worker)\\s+(moral)\\s+(?=(?:were|was|high|dropping|low|dropped|are|boosting|is|boosted)\\b)"
 },
 "_NAME_RE": {
 "flags": 0,
@@ -1273,7 +1273,7 @@
 ],
 "_PRINCIPLE_TO_PRINCIPAL_RE": {
 "flags": 2,
-"pattern": "\\b(principle)\\s+of\\s+(?:the\\s+|an?\\s+)?(?=(?:college|school|schools|bank|office|university|company|academies|colleges|universities|agency|firms|district|academy|companies|firm|department)\\b)"
+"pattern": "\\b(principle)\\s+of\\s+(?:the\\s+|an?\\s+)?(?=(?:academy|firms|universities|district|department|university|academies|colleges|company|school|bank|schools|companies|college|office|agency|firm)\\b)"
 },
 "_PRINCIPLE_VALUE_ADJECTIVES": [
 "basic",
@@ -1746,7 +1746,7 @@
 ],
 "_TENANT_TO_TENET_RE": {
 "flags": 2,
-"pattern": "\\b(?:fundamental|central|key|basic|guiding|underlying|core|main|founding)\\s+(tenant)s?\\s+(?=(?:are|was|were|of|is)\\b)"
+"pattern": "\\b(?:key|fundamental|guiding|basic|underlying|core|founding|main|central)\\s+(tenant)s?\\s+(?=(?:were|was|are|of|is)\\b)"
 },
 "_TENET_VALUE_ADJECTIVES": [
 "basic",
@@ -1945,7 +1945,7 @@
 ],
 "_TO_TOO_RE": {
 "flags": 2,
-"pattern": "\\b(to)\\s+(late|quiet|old|soon|close|cheap|cold|fast|much|weak|heavy|difficult|low|expensive|hard|easy|small|light|tired|far|loud|busy|young|strong|high|big|many|short|early|long|slow|hot)\\b"
+"pattern": "\\b(to)\\s+(light|long|strong|late|old|quiet|early|small|fast|far|heavy|much|cold|difficult|young|hot|slow|big|expensive|busy|short|high|tired|close|loud|weak|cheap|soon|low|many|hard|easy)\\b"
 },
 "_UNTIED_TO_UNITED_RE": {
 "flags": 2,
@@ -1969,7 +1969,7 @@
 ],
 "_WAIST_TO_WASTE_RE": {
 "flags": 2,
-"pattern": "\\ba\\s+(waist)\\s+of\\s+(?=(?:money|space|effort|energy|time|resources)\\b)"
+"pattern": "\\ba\\s+(waist)\\s+of\\s+(?=(?:time|energy|effort|resources|space|money)\\b)"
 },
 "_WASTE_OF_NOUNS": [
 "effort",
@@ -2163,6 +2163,6 @@
 ],
 "_YOURE_TO_YOUR_RE": {
 "flags": 2,
-"pattern": "\\b(you're)\\s+(?:package|ticket|glasses|payment|computer|meeting|rent|receipt|pet|flight|sister|resume|card|desk|homework|mother|license|boss|dad|assignment|table|house|bill|email|passport|presentation|job|doctor|subscription|project|neighbor|order|pants|shoes|phone|bike|garage|father|child|coat|lease|wallet|husband|yard|teacher|address|seat|kids|roommate|kitchen|room|cat|number|car|password|kid|dog|shirt|brother|headphones|laptop|membership|ring|account|suitcase|mom|appointment|interview|children|bag|partner|bathroom|book|spouse|hat|family|warranty|name|wife|friend|chair|jacket|charger|watch|garden|apartment|luggage|keys|invoice|code)\\s+(?:is|are|was|were)\\b"
+"pattern": "\\b(you're)\\s+(?:receipt|partner|bike|code|shirt|neighbor|father|address|keys|teacher|children|mother|laptop|license|kitchen|chair|bill|resume|friend|pet|doctor|flight|book|husband|assignment|job|dad|family|interview|house|roommate|coat|number|payment|account|cat|kids|bathroom|card|jacket|project|boss|seat|membership|presentation|appointment|package|room|lease|luggage|desk|headphones|subscription|shoes|sister|bag|passport|homework|glasses|brother|garage|warranty|apartment|watch|ticket|hat|child|invoice|email|table|name|suitcase|meeting|yard|spouse|phone|garden|charger|password|order|wallet|pants|kid|ring|rent|computer|car|mom|dog|wife)\\s+(?:is|are|was|were)\\b"
 }
 }

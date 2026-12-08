@@ -14,7 +14,14 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
+
+# Some patterns are built from sets, whose order changes per run; a fixed seed keeps the export identical.
+if os.environ.get("PYTHONHASHSEED") != "0":
+    sys.exit(
+        subprocess.call([sys.executable, *sys.argv], env={**os.environ, "PYTHONHASHSEED": "0"})
+    )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.normpath(os.path.join(HERE, "..", "..", "backend"))

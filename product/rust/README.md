@@ -28,4 +28,5 @@ Every remaining difference is a rule not ported yet. Practice sentences: 29 of 3
 `tools/export_from_python.py` writes `engine/data/`: every word list and pattern
 the Python rules use, and Python's answers for every sentence in its tests. Rerun
 it after changing the Python engine, then `cargo test`. `SHOW=1 cargo test --
---nocapture` prints each sentence where the two differ.
+--nocapture` prints each sentence where the two differ. Every pull request runs both, and
+fails if this data is older than the Python engine.

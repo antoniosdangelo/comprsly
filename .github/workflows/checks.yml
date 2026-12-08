@@ -57,6 +57,31 @@ jobs:
       - name: Desktop tests
         run: python -m unittest discover -s product/backend -p "test_*.py" -v
 
+  # The Rust engine (not shipped yet) checks itself against the Python one.
+  rust:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: product/build/requirements.txt
+      - name: Install dependencies
+        working-directory: product/build
+        run: pip install -r requirements.txt
+      # Re-export Python's answers here, so the Windows spell checker answers
+      # come from this machine's dictionary, then fail if the committed copy
+      # of the rule-only data is out of date.
+      - name: Rust data matches the Python engine
+        run: |
+          python product/rust/tools/export_from_python.py
+          git diff --exit-code -- product/rust/engine/data/tables.json product/rust/engine/data/spelling_hand.tsv product/rust/engine/data/golden.jsonl
+      - name: Rust tests
+        working-directory: product/rust/engine
+        run: cargo test --release
+
   secrets:
     runs-on: ubuntu-latest
     # a scan
