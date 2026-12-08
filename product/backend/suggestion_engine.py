@@ -1676,6 +1676,10 @@ def _find_misplaced_space_suggestions(text, protected):
         start, end = s1, e2
         if _overlaps_any(start, end, protected) or _overlaps_any(start, end, consumed):
             continue
+        # A word we already know how to correct is not a misplaced space:
+        # "grammer and" was glued and re-split into "gramme rand".
+        if first.lower() in _SPELLING_OVERRIDES:
+            continue
         # Only a MISSPELLED FIRST word signals a misplaced space: the letters
         # that belong to the first word landed on the start of the second
         # ("lik ethis", "tak eto"). If the first word is already correct, the
@@ -3995,6 +3999,8 @@ def _find_wiki_phrase_suggestions(text, protected):
         for m in pattern.finditer(text):
             if _overlaps_any(m.start(), m.end(), protected):
                 continue
+            if m.group() == _apply_case(m.group()[0].isupper(), right):
+                continue  # already written the right way
             s = _make_grammar_suggestion(
                 "grammar",
                 label,

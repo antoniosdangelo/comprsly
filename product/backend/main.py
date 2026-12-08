@@ -2160,6 +2160,17 @@ _title_reject_logged = [None]
 _terminal_no_match_logged = [False]
 
 
+_vscode_terminal_last = [None]
+
+
+def _vscode_terminal_key(control):
+    """Which integrated terminal this is ("terminal 2"), from the focused box's name."""
+    try:
+        return (control.Name or "").split(",")[0].strip().lower()
+    except Exception:
+        return ""
+
+
 def _vscode_focus_is_terminal():
     """True when focus is in VS Code's integrated terminal, not the editor.
 
@@ -3756,6 +3767,8 @@ def apply_new_text(
         # a direct write, fall through to the clipboard path below, which
         # refuses to touch anything until restore_field_focus proves the
         # caret is genuinely back in the user's box.
+        if pattern is not None and _process_name_for_hwnd(target_hwnd) in TERMINAL_HOST_PROCESSES:
+            pattern = None  # a terminal's hidden input box is not the prompt
         if pattern is not None and expected_old_text is not None:
             # The user may have kept typing while the card was open (a compress
             # takes seconds). Writing over that would lose it, so only take the
@@ -3872,6 +3885,8 @@ def apply_new_text(
                     if text is not None and expected_tail and expected_tail in text:
                         return "yes", text
                     time.sleep(0.15)
+                if text is None and _process_name_for_hwnd(target_hwnd) in VSCODE_PROCESSES:
+                    return "yes", text  # VS Code exposes no terminal text to check
                 return ("unreadable" if text is None else "NO"), text
 
             # Real ask 2026-07-27 (Antonio, pre-market audit: "is there any
@@ -4497,7 +4512,16 @@ def _owning_hwnd_for_control(control):
                 break
             node = node.GetParentControl()
         if not hwnd:
-            return 0
+            # VS Code's terminal box is about 28 levels under its window, far
+            # past the walk above, so ask Windows what window is at the box.
+            r = control.BoundingRectangle
+            if r.right <= r.left or r.bottom <= r.top:
+                return 0
+            hwnd = ctypes.windll.user32.WindowFromPoint(
+                wintypes.POINT((r.left + r.right) // 2, (r.top + r.bottom) // 2)
+            )
+            if not hwnd:
+                return 0
         GA_ROOT = 2
         return ctypes.windll.user32.GetAncestor(hwnd, GA_ROOT) or hwnd
     except Exception:
@@ -8370,7 +8394,17 @@ def watch_loop(popup: SuggestionPopup, badge: PersistentBadge, root, warmcard=No
                 # tick now correctly shows nothing, same fail-safe
                 # philosophy as everywhere else in the terminal path,
                 # instead of risking cross-window content leakage.
-                if process_name not in TERMINAL_HOST_PROCESSES:
+                if process_name in VSCODE_PROCESSES:
+                    # VS Code's terminal exposes only its own accessibility
+                    # label, never what you typed, so follow the keys, one
+                    # buffer per terminal ("Terminal 2") so none leaks.
+                    key = _vscode_terminal_key(control)
+                    if key != _vscode_terminal_last[0]:
+                        _vscode_terminal_last[0] = key
+                        reset_typed_buffer()
+                    text = get_typed_buffer() or None
+                    text_source = "buffer"
+                elif process_name not in TERMINAL_HOST_PROCESSES:
                     text = get_typed_buffer() or None
                     text_source = "buffer"
 
@@ -9805,6 +9839,10 @@ def main():
     # never enabled login-launch.
     heal_launch_on_login()
     remove_stale_compresly_startup_entry()
+    # Proof in the log that the packaged build found its wiki lists.
+    log(
+        f"Wiki loaded: {len(suggestion_engine._wiki.misspellings())} misspellings, {len(suggestion_engine._wiki.phrases())} phrases"
+    )
     # The AI model is gone (2026-12): give back the ~1 GB an older version
     # may have downloaded. Off the main thread, a big delete can take a moment.
     threading.Thread(

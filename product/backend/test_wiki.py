@@ -28,7 +28,7 @@ class Lists(unittest.TestCase):
             self.assertNotIn(" ", wrong)
         for tier, typed, right, label in wiki.phrases():
             self.assertIn(tier, (2, 3))
-            self.assertNotEqual(typed, right.lower())
+            self.assertNotEqual(typed, right)
             self.assertTrue(label)
 
     def test_a_wrong_word_is_never_also_a_right_word(self):
@@ -89,3 +89,30 @@ class LeavesAlone(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Practice(unittest.TestCase):
+    def test_practice_sentences_also_pass_with_no_spell_checker(self):
+        # Linux has none, so the wiki alone has to carry every one of them.
+        from unittest import mock
+
+        with mock.patch.object(se, "speller", None):
+            self.test_every_practice_sentence_comes_out_as_written()
+
+    def test_every_practice_sentence_comes_out_as_written(self):
+        rows = [r for r in wiki._rows("practice.tsv") if len(r) == 2]
+        self.assertGreater(len(rows), 25)
+        for typed, expected in rows:
+            ticked = [s for s in se.analyze(typed)["suggestions"] if s.get("tier", 1) <= 2]
+            self.assertEqual(expected, se.apply_suggestions(typed, ticked), typed)
+
+
+class KnownBugsStayFixed(unittest.TestCase):
+    def test_a_known_misspelling_is_not_split_into_two_words(self):
+        # "grammer and" used to come out as "gramme rand".
+        text = "check my grammer and make it better"
+        ticked = [s for s in se.analyze(text)["suggestions"] if s.get("tier", 1) <= 2]
+        self.assertIn("grammar and", se.apply_suggestions(text, ticked))
+
+    def test_a_day_already_capitalised_is_not_offered_again(self):
+        self.assertEqual([], [s for s in se.analyze("See you on Monday.")["suggestions"]])
