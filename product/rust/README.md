@@ -12,11 +12,19 @@ Run the tests: `cd product/rust/engine && cargo test -- --nocapture`
 
 | Part | Status |
 | --- | --- |
-| Wiki misspellings and phrases | done, same results as Python |
-| Hand written spelling table, contractions, capitals, punctuation, grammar rules | not started |
-| Practice sentences | 11 of 31 pass (the test prints the count) |
-| Windows text box reading, badge, review card, Apply | not started |
+| Wiki misspellings and phrases, hand spelling table | done |
+| Apostrophes, capital I, sentence capitals, end punctuation, Apply | done |
+| Confusables (he dont, she have), a/an, fillers, spacing, commas | not started |
+| Windows spell checker | not started |
+| Windows text box reading, badge, review card, Apply into apps | not started |
 | Mac and Linux | not started |
 
-The Python tests are the spec. A part is done when it gives the same answer as
-the Python engine on the practice sentences and the Python test cases.
+Against Python, on 625 sentences from the Python tests: 603 come out the same
+after Apply. Practice sentences: 29 of 31.
+
+## Staying in step with Python
+
+`tools/export_from_python.py` writes `engine/data/`: every word list and pattern
+the Python rules use, and Python's answers for every sentence in its tests. Rerun
+it after changing the Python engine, then `cargo test`. `SHOW=1 cargo test --
+--nocapture` prints each sentence where the two differ.

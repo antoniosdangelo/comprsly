@@ -1,0 +1,117 @@
+use super::*;
+use serde_json::Value;
+
+#[test]
+fn every_python_pattern_compiles() {
+    let mut bad = vec![];
+    for name in tables::every_pattern_name() {
+        if std::panic::catch_unwind(|| {
+            let v = &tables_value(name);
+            if v.is_array() { v.as_array().unwrap().iter().for_each(|p| { tables::compile(p); }) } else { tables::compile(v); }
+        })
+        .is_err()
+        {
+            bad.push(name.clone());
+        }
+    }
+    assert!(bad.is_empty(), "patterns that do not compile: {bad:?}");
+}
+
+fn tables_value(name: &str) -> Value {
+    let all: Value = serde_json::from_str(include_str!("../data/tables.json")).unwrap();
+    all[name].clone()
+}
+
+#[test]
+fn every_wiki_misspelling_is_fixed_with_its_case_kept() {
+    for (wrong, right) in wiki::misspellings() {
+        if rules().spelling[&wrong] != right {
+            continue; // the hand-checked table wins
+        }
+        let got = analyze(&format!("x {wrong} y"));
+        assert!(got.iter().any(|s| s.replacement == right), "{wrong}");
+    }
+}
+
+#[test]
+fn review_only_phrases_wait() {
+    assert!(analyze("their going home").iter().any(|s| s.tier == 3));
+    assert_eq!(apply_default("so their going home now"), "So their going home now.");
+}
+
+#[test]
+fn offsets_are_characters_not_bytes() {
+    let s: Vec<_> = analyze("café adress").into_iter().filter(|s| s.kind == "spelling").collect();
+    assert_eq!((s[0].start, s[0].end), (5, 11));
+}
+
+/// Python's answers for every sentence in the Python tests (data/golden.jsonl).
+/// Rules not ported yet make some sentences differ; this prints how many match
+/// and fails only if a sentence Python leaves alone gets changed by Rust.
+#[test]
+fn golden_against_python() {
+    let ported: HashSet<String> = analyze_labels();
+    let (mut same_applied, mut same_ported, mut total) = (0, 0, 0);
+    let mut broke = vec![];
+    for line in include_str!("../data/golden.jsonl").lines() {
+        let g: Value = serde_json::from_str(line).unwrap();
+        let text = g["text"].as_str().unwrap();
+        total += 1;
+        let want = g["applied"].as_str().unwrap();
+        let got = apply_default(text);
+        if got == want {
+            same_applied += 1;
+        } else if want == text {
+            broke.push(format!("{text:?} -> {got:?}"));
+        }
+        let py: Vec<(u64, u64, String, u64)> = g["suggestions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| ported.contains(s["label"].as_str().unwrap()))
+            .map(|s| (s["start"].as_u64().unwrap(), s["end"].as_u64().unwrap(), s["replacement"].as_str().unwrap().to_string(), s["tier"].as_u64().unwrap()))
+            .collect();
+        let rs: Vec<(u64, u64, String, u64)> = analyze(text).into_iter().map(|s| (s.start as u64, s.end as u64, s.replacement, s.tier as u64)).collect();
+        if py == rs {
+            same_ported += 1;
+        } else if std::env::var("SHOW").is_ok() {
+            println!("DIFF {text:?}\n  py {py:?}\n  rs {rs:?}");
+        }
+    }
+    println!("golden: applied text matches {same_applied} of {total}; ported rules match {same_ported} of {total}");
+    assert!(broke.is_empty(), "changed text Python leaves alone:\n{}", broke.join("\n"));
+}
+
+fn analyze_labels() -> HashSet<String> {
+    let mut l: HashSet<String> = [
+        "Add the missing apostrophe",
+        "Capitalize I",
+        "Capitalize the start of a sentence",
+        "End the question with a question mark",
+        "End with an exclamation point",
+        "End the sentence with a period",
+        "Fix spelling",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    l.extend(wiki::phrases().into_iter().map(|p| p.label.to_string()));
+    l
+}
+
+#[test]
+fn practice_rows_progress() {
+    let (mut pass, mut total) = (0, 0);
+    for r in wiki::rows(wiki::PRACTICE).filter(|r| r.len() == 2) {
+        total += 1;
+        if apply_default(r[0]) == r[1] {
+            pass += 1;
+        } else {
+            assert_ne!(r[0], r[1], "a correct sentence was changed: {}", r[0]);
+            if std::env::var("SHOW").is_ok() {
+                println!("PRACTICE {:?}\n  got  {:?}\n  want {:?}", r[0], apply_default(r[0]), r[1]);
+            }
+        }
+    }
+    println!("practice rows passing: {pass} of {total}");
+}
