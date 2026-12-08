@@ -9805,6 +9805,10 @@ def main():
     # never enabled login-launch.
     heal_launch_on_login()
     remove_stale_compresly_startup_entry()
+    # Proof in the log that the packaged build found its wiki lists.
+    log(
+        f"Wiki loaded: {len(suggestion_engine._wiki.misspellings())} misspellings, {len(suggestion_engine._wiki.phrases())} phrases"
+    )
     # The AI model is gone (2026-12): give back the ~1 GB an older version
     # may have downloaded. Off the main thread, a big delete can take a moment.
     threading.Thread(
