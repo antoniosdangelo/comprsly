@@ -30,7 +30,7 @@ a = Analysis(
     ['../backend/main_mac.py'],
     pathex=['../backend'],
     binaries=[],
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')],
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui'), ('../backend/wiki', 'wiki')],
     hiddenimports=[
         'engine', 'engine.geometry', 'engine.storage', 'engine.llm_titles', 'prompt_trim', 'phrase_library',
         'platform_mac', 'platform_mac.accessibility', 'platform_mac.input',

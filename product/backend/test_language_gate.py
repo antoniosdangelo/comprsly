@@ -306,6 +306,7 @@ class TheOrderInAnalyzeIsNotTouched(unittest.TestCase):
         "_find_comma_after_intro_suggestions",
         "_find_terminal_punctuation_suggestions",
         "_find_confusable_suggestions",
+        "_find_wiki_phrase_suggestions",
         "_find_contraction_suggestions",
         "_find_orphan_letter_join_suggestions",
         "_find_misplaced_space_suggestions",

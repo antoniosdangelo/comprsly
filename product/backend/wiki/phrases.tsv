@@ -1,0 +1,27 @@
+# Grammar wiki: one phrase per line.
+# tier, TAB, what was typed, TAB, what it should be, TAB, label shown on the card.
+# Tier 2 is a fix that is never wrong. Tier 3 depends on meaning, so it is
+# offered for review and never applied by default. Only add a phrase when the
+# typed form is wrong in nearly every sentence it can appear in.
+2	they was	they were	Subject-verb agreement
+2	we was	we were	Subject-verb agreement
+2	we is	we are	Subject-verb agreement
+2	you was	you were	Subject-verb agreement
+3	their going	they're going	Use “they're” (they are)
+3	their not	they're not	Use “they're” (they are)
+3	there going	they're going	Use “they're” (they are)
+3	there not	they're not	Use “they're” (they are)
+3	their is	there is	Use “there”
+3	there own	their own	Use “their” (belonging to them)
+3	your going	you're going	Use “you're” (you are)
+3	your not	you're not	Use “you're” (you are)
+3	your a	you're a	Use “you're” (you are)
+3	its going	it's going	Use “it's” (it is)
+3	dont no	don't know	Use “know”
+3	irregardless	regardless	Use “regardless”
+3	for all intensive purposes	for all intents and purposes	Use “intents and purposes”
+3	one in the same	one and the same	Use “one and the same”
+3	make due	make do	Use “make do”
+3	in regards to	in regard to	Use “in regard to”
+3	inbetween	in between	Two words
+3	everytime	every time	Two words
