@@ -24,7 +24,7 @@ a = Analysis(
     # engine/ is imported by main.py; name it so the frozen build keeps it.
 
     binaries=[(os.path.join(_uia_bin_dir, 'UIAutomationClient_VC140_X64.dll'), 'uiautomation/bin'), (os.path.join(_uia_bin_dir, 'UIAutomationClient_VC140_X86.dll'), 'uiautomation/bin')] + _wv_b + _pn_b + _cl_b,
-    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui')] + _wv_d + _pn_d + _cl_d,
+    datas=[('../frontend/assets', 'assets'), ('../frontend/webui', 'webui'), ('../backend/wiki', 'wiki')] + _wv_d + _pn_d + _cl_d,
     # winspell drives the Windows spell-check COM API through comtypes.
     # Naming these explicitly stops PyInstaller silently omitting parts of
     # comtypes, which is what disabled spelling in the packaged build.

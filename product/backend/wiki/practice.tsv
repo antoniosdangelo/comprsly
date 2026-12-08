@@ -1,0 +1,36 @@
+# Practice sentences: what a person types, then what Comprsly should leave after the
+# fixes that are ticked by default. One per line, separated by a TAB.
+# A sentence that is already right has the same text on both sides: those lines
+# guard against rules that change correct writing.
+# To add one, paste the sentence, write what it should become, and run test_wiki.
+i cant belive how mutch teh wierd thing definately happend	I can't believe how much the weird thing definitely happened.
+Can you pleese fix the speling and gramar in this sentance becuase it dosent work, i dont thnik it helps	Can you please fix the spelling and grammar in this sentence because it doesn't work, I don't think it helps.
+he dont know, they was late, she have a apple, we is ready	He doesn't know, they were late, she has an apple, we are ready.
+please summarize the artical and tell me wat the main point is	Please summarize the article and tell me what the main point is.
+We recieved your mesage and will get back to you tomorow	We received your message and will get back to you tomorrow.
+Can you explane how the database conection works, i dont undrstand it	Can you explain how the database connection works, I don't understand it.
+the meeting is on wensday at 3pm, dont be late	The meeting is on Wednesday at 3pm, don't be late.
+Thier is a problem with the enviroment variables on my machine	There is a problem with the environment variables on my machine.
+I want to acheive better performence, can you sugest something	I want to achieve better performance, can you suggest something?
+She dont like it when people interupt her	She doesn't like it when people interrupt her.
+Let me no if you need anythign else	Let me know if you need anything else.
+They was going to the libary but it was closed	They were going to the library but it was closed.
+Write a function that retuns the lenght of a string	Write a function that returns the length of a string.
+Please check my grammer and make it sound more profesional	Please check my grammar and make it sound more professional.
+whats the diffrence between a list and a tuple	What's the difference between a list and a tuple?
+how do I fix this erorr in my code	How do I fix this error in my code?
+We is going to the store becuase we need milk	We are going to the store because we need milk.
+Could you send me the reciept for the purchace	Could you send me the receipt for the purchase?
+The goverment announced a new polcy yesterday	The government announced a new policy yesterday.
+I beleive the answer is correct, but I am not shure	I believe the answer is correct, but I am not sure.
+This is a clean sentence with nothing wrong in it.	This is a clean sentence with nothing wrong in it.
+Their house is on the hill and there is a garden out back.	Their house is on the hill and there is a garden out back.
+They were late, but you're welcome to join us.	They were late, but you're welcome to join us.
+We were ready, and the team shipped it on time.	We were ready, and the team shipped it on time.
+Please write a Python function that returns the length of a list.	Please write a Python function that returns the length of a list.
+The weather is nice today, so let's go for a walk in the park.	The weather is nice today, so let's go for a walk in the park.
+I would have gone, but a lot of people were already there.	I would have gone, but a lot of people were already there.
+It's important to review the report before the meeting on Wednesday.	It's important to review the report before the meeting on Wednesday.
+Can you explain how the database connection works?	Can you explain how the database connection works?
+Its tail wagged as it ran across the yard.	Its tail wagged as it ran across the yard.
+Set the API_KEY variable to your token and restart the server.	Set the API_KEY variable to your token and restart the server.

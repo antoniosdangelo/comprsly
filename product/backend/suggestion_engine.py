@@ -18,6 +18,7 @@ import re
 import sys
 
 import language as _language
+import wiki as _wiki
 
 # The machine's own spell checker, under one name because the rules below
 # ask it the same three questions whatever it is: is it available, is this
@@ -1255,6 +1256,9 @@ _SPELLING_OVERRIDES = {
 }
 # A few keys above sit in the dict only for clarity/None-guard; drop those.
 _SPELLING_OVERRIDES = {k: v for k, v in _SPELLING_OVERRIDES.items() if v}
+# The wiki adds to the table above and never replaces a hand-checked entry.
+for _k, _v in _wiki.misspellings().items():
+    _SPELLING_OVERRIDES.setdefault(_k, _v)
 
 # Words that are already correct and must NEVER be "fixed," the opposite of
 # _SPELLING_OVERRIDES above (real bug 2026-07-25: the app was auto-correcting
@@ -1671,6 +1675,10 @@ def _find_misplaced_space_suggestions(text, protected):
             continue
         start, end = s1, e2
         if _overlaps_any(start, end, protected) or _overlaps_any(start, end, consumed):
+            continue
+        # A word we already know how to correct is not a misplaced space:
+        # "grammer and" was glued and re-split into "gramme rand".
+        if first.lower() in _SPELLING_OVERRIDES:
             continue
         # Only a MISSPELLED FIRST word signals a misplaced space: the letters
         # that belong to the first word landed on the start of the second
@@ -3973,6 +3981,41 @@ def _find_confusable_suggestions(text, protected):
     return out
 
 
+_WIKI_PHRASES = [
+    (
+        tier,
+        re.compile(r"\b" + r"\s+".join(map(re.escape, typed.split())) + r"\b", re.IGNORECASE),
+        right,
+        label,
+    )
+    for tier, typed, right, label in _wiki.phrases()
+]
+
+
+def _find_wiki_phrase_suggestions(text, protected):
+    """Whole-phrase fixes from wiki/phrases.tsv: "they was", "your welcome"."""
+    out = []
+    for tier, pattern, right, label in _WIKI_PHRASES:
+        for m in pattern.finditer(text):
+            if _overlaps_any(m.start(), m.end(), protected):
+                continue
+            if m.group() == _apply_case(m.group()[0].isupper(), right):
+                continue  # already written the right way
+            s = _make_grammar_suggestion(
+                "grammar",
+                label,
+                m.start(),
+                m.end(),
+                m.group(),
+                _apply_case(m.group()[0].isupper(), right),
+            )
+            s["tier"] = tier
+            if tier == 3:
+                s["reason"] = "Depends on meaning, review before applying"
+            out.append(s)
+    return out
+
+
 def _tag(suggs, tier, reason=""):
     """Stamp a confidence tier (and, for Tier 2/3, a plain-language reason) on
     a finder's suggestions (grammar spec v2). Tier 1 = auto-safe; Tier 2 =
@@ -4042,6 +4085,7 @@ _RULE_LANGUAGES = {
     _find_lowercase_i_suggestions: ENGLISH_ONLY,
     _find_comma_after_intro_suggestions: ENGLISH_ONLY,
     _find_confusable_suggestions: ENGLISH_ONLY,
+    _find_wiki_phrase_suggestions: ENGLISH_ONLY,
     _find_contraction_suggestions: ENGLISH_ONLY,
     _find_orphan_letter_join_suggestions: ENGLISH_ONLY,
     _find_misplaced_space_suggestions: ENGLISH_ONLY,
@@ -4142,6 +4186,9 @@ def analyze(text: str, language=DEFAULT_LANGUAGE):
     )
     suggestions.extend(confusables)
     confusable_spans = [(s["start"], s["end"]) for s in confusables]
+    wiki_phrases = _tag(run(_find_wiki_phrase_suggestions, text, protected + confusable_spans), 3)
+    suggestions.extend(wiki_phrases)
+    confusable_spans += [(s["start"], s["end"]) for s in wiki_phrases]
     protected = protected + confusable_spans
     # Contractions claim their spans BEFORE spell-check, so "youre" is fixed
     # to "you're" (the right apostrophe form) instead of spell-check's blunt

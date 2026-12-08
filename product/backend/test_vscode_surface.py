@@ -352,3 +352,75 @@ class TerminalBadgeInLine(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class _Doc:
+    def __init__(self, text):
+        self.DocumentRange = self
+        self._text = text
+
+    def GetText(self, _n):
+        return self._text
+
+
+class _Box(FakeControl):
+    """VS Code's terminal box: a name, and a text pattern holding only its label."""
+
+    def __init__(self, name, text, hwnd=0):
+        super().__init__(name, rect=(386, 1280, 397, 1306))
+        self.NativeWindowHandle = hwnd
+        self._text = text
+
+    def GetPattern(self, pattern_id):
+        if pattern_id == auto.PatternId.TextPattern:
+            return _Doc(self._text)
+        raise RuntimeError("no such pattern")
+
+
+class TerminalTextIsNotItsLabel(unittest.TestCase):
+    """Live 2026-12-07: VS Code's terminal box held only its accessibility
+    label ("... Use Alt+F1 for terminal accessibility help"). It was read as the
+    user's text, so a typo-filled prompt came back as one fix: "help" -> "help."
+    """
+
+    LABEL = "Terminal 2, Run the command: Toggle Screen Reader. Use Alt+F1 for terminal accessibility help"
+
+    def setUp(self):
+        from unittest import mock
+
+        box = _Box(self.LABEL, self.LABEL)
+        patches = [
+            mock.patch.object(auto, "GetFocusedControl", lambda: box),
+            mock.patch.object(app, "_owning_hwnd_for_control", lambda c: 1234),
+            mock.patch.object(app, "_process_name_for_hwnd", lambda h: "code.exe"),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_label_is_not_returned_as_the_users_text(self):
+        text, _ = app.get_focused_text()
+        self.assertIsNone(text)
+
+    def test_each_terminal_has_its_own_key(self):
+        self.assertEqual("terminal 2", app._vscode_terminal_key(_Box(self.LABEL, "")))
+        self.assertEqual("terminal 1", app._vscode_terminal_key(_Box("Terminal 1, x", "")))
+        self.assertEqual("", app._vscode_terminal_key(None))
+
+
+class DeepControlsFindTheirWindow(unittest.TestCase):
+    def test_a_box_far_below_its_window_is_matched_by_position(self):
+        from unittest import mock
+
+        user32 = app.ctypes.windll.user32
+        deep = _Box("Terminal 2, x", "", hwnd=0)
+        with (
+            mock.patch.object(user32, "WindowFromPoint", lambda pt: 77),
+            mock.patch.object(user32, "GetAncestor", lambda h, flag: 99 if h == 77 else 0),
+        ):
+            self.assertEqual(99, app._owning_hwnd_for_control(deep))
+
+    def test_a_box_with_no_size_gives_nothing(self):
+        flat = _Box("x", "", hwnd=0)
+        flat._rect = (5, 5, 5, 5)
+        self.assertEqual(0, app._owning_hwnd_for_control(flat))
