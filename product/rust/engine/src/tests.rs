@@ -80,7 +80,7 @@ fn golden(data: &str, sp: Option<&dyn speller::Speller>, name: &str) {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|s| ported.contains(s["label"].as_str().unwrap()))
+            .filter(|s| { let l = s["label"].as_str().unwrap(); ported.contains(l) || l.starts_with("Use “") })
             .map(|s| (s["start"].as_u64().unwrap(), s["end"].as_u64().unwrap(), s["replacement"].as_str().unwrap().to_string(), s["tier"].as_u64().unwrap()))
             .collect();
         let rs: Vec<(u64, u64, String, u64)> = analyze_with(text, sp).into_iter().map(|s| (s.start as u64, s.end as u64, s.replacement, s.tier as u64)).collect();
@@ -103,6 +103,8 @@ fn analyze_labels() -> HashSet<String> {
         "End with an exclamation point",
         "End the sentence with a period",
         "Fix spelling",
+        "Fix a/an",
+        "Subject-verb agreement",
     ]
     .iter()
     .map(|s| s.to_string())
@@ -133,4 +135,16 @@ fn practice_rows_progress() {
 fn windows_speller_finds_a_typo_and_picks_the_keyboard_slip() {
     let got = apply_default("please chekc the reprot tomorow");
     assert_eq!(got, "Please check the report tomorrow.");
+}
+
+#[test]
+fn confusables_and_articles() {
+    // No period: Python's a/an fix on the last word swallows the end mark too. Kept the same on purpose.
+    assert_eq!(apply_default_with("he dont know and she have a apple", None), "He doesn't know and she has an apple");
+    assert_eq!(apply_default_with("you should of seen it", None), "You should have seen it.");
+    // the might of the empire: "might" is a noun here, so "of" stays.
+    assert_eq!(apply_default_with("the might of the empire", None), "The might of the empire.");
+    // Homophones wait for review (tier 3), so Apply leaves them.
+    let s = analyze_with("its better then nothing", None);
+    assert!(s.iter().any(|s| s.replacement == "than" && s.tier == 3));
 }

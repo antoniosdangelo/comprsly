@@ -3,6 +3,7 @@
 //! product/backend/suggestion_engine.py, and the golden test checks the two agree.
 //! Offsets are character positions, the same unit the Python engine uses.
 
+mod confusables;
 pub mod speller;
 mod tables;
 mod wiki;
@@ -455,9 +456,14 @@ pub fn analyze_with(text: &str, speller: Option<&dyn Speller>) -> Vec<Suggestion
     let t = Txt::new(text);
     let mut protected = protected_spans(&t);
     let mut out = vec![];
+    out.extend(tag(confusables::find_a_an(&t, &protected), 2));
     out.extend(tag(find_lowercase_i(&t, &protected), 1));
     out.extend(tag(find_capitalization(&t, &protected), 1));
     out.extend(tag(find_terminal_punctuation(&t), 1));
+    // Confusables claim their spans first, so "he dont" is not also given a plain apostrophe.
+    let confusables = tag(confusables::find_confusables(&t, &protected), 3);
+    protected.extend(spans_of(&confusables));
+    out.extend(confusables);
     let wiki = tag(find_wiki_phrases(&t, &protected), 3);
     protected.extend(spans_of(&wiki));
     out.extend(wiki);

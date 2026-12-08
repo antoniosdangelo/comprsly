@@ -14,14 +14,15 @@ Run the tests: `cd product/rust/engine && cargo test -- --nocapture`
 | --- | --- |
 | Wiki misspellings and phrases, hand spelling table | done |
 | Apostrophes, capital I, sentence capitals, end punctuation, Apply | done |
-| Confusables (he dont, she have), a/an, fillers, spacing, commas | not started |
+| Confusables (he dont, she have, then/than and 30 more), a/an | done |
+| Fillers, spacing, commas | not started |
 | Windows spell checker, keyboard slip ranking, non-English guard | done |
 | Windows text box reading, badge, review card, Apply into apps | not started |
 | Mac and Linux | not started |
 
-Against Python, on 625 sentences from the Python tests: 603 come out the same
-after Apply with no spell checker, 587 with Windows' spell checker on both sides.
-Every remaining difference is a rule not ported yet. Practice sentences: 29 of 31.
+Against Python, on 625 sentences from the Python tests: 606 come out the same
+after Apply with no spell checker, 590 with Windows' spell checker on both sides.
+Every remaining difference is a rule not ported yet. Practice sentences: 31 of 31.
 
 ## Staying in step with Python
 
