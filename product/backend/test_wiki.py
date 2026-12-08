@@ -92,6 +92,13 @@ if __name__ == "__main__":
 
 
 class Practice(unittest.TestCase):
+    def test_practice_sentences_also_pass_with_no_spell_checker(self):
+        # Linux has none, so the wiki alone has to carry every one of them.
+        from unittest import mock
+
+        with mock.patch.object(se, "speller", None):
+            self.test_every_practice_sentence_comes_out_as_written()
+
     def test_every_practice_sentence_comes_out_as_written(self):
         rows = [r for r in wiki._rows("practice.tsv") if len(r) == 2]
         self.assertGreater(len(rows), 25)
