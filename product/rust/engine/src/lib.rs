@@ -3,8 +3,11 @@
 //! product/backend/suggestion_engine.py, and the golden test checks the two agree.
 //! Offsets are character positions, the same unit the Python engine uses.
 
+pub mod speller;
 mod tables;
 mod wiki;
+
+use speller::Speller;
 
 use fancy_regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -90,6 +93,12 @@ struct Rules {
     word: Regex,
     letters: Regex,
     spelling: HashMap<String, String>,
+    known_correct: HashSet<String>,
+    common: HashSet<String>,
+    foreign: HashSet<String>,
+    i_merge: HashSet<String>,
+    qwerty: HashMap<String, String>,
+    unicode_words: Regex,
     phrases: Vec<(u8, Regex, &'static str, &'static str)>,
     wh: HashSet<String>,
     aux: HashSet<String>,
@@ -123,6 +132,12 @@ fn rules() -> &'static Rules {
             word: tables::pattern("_WORD_TOKEN_RE"),
             letters: Regex::new(r"[A-Za-z']+").unwrap(),
             spelling,
+            known_correct: tables::words("_KNOWN_CORRECT_WORDS"),
+            common: tables::words("_COMMON_WORDS"),
+            foreign: tables::words("_FOREIGN_FUNCTION_WORDS"),
+            i_merge: tables::words("_I_MERGE_PRECEDERS"),
+            qwerty: tables::map("_QWERTY_NEIGHBORS"),
+            unicode_words: Regex::new(r"[^\W\d_]{1,20}").unwrap(),
             phrases: wiki::phrases()
                 .into_iter()
                 .map(|p| {
@@ -325,9 +340,72 @@ fn find_wiki_phrases(t: &Txt, protected: &Spans) -> Vec<Suggestion> {
     out
 }
 
-fn find_spelling(t: &Txt, protected: &Spans) -> Vec<Suggestion> {
+fn typo_distance(typed: &str, cand: &str) -> usize {
+    let q = &rules().qwerty;
+    let a: Vec<char> = typed.to_lowercase().chars().collect();
+    let b: Vec<char> = cand.to_lowercase().chars().collect();
+    let adjacent = |x: char, y: char| q.get(&x.to_string()).is_some_and(|n| n.contains(y));
+    let mut prev2: Option<Vec<usize>> = None;
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut cur = vec![0; b.len() + 1];
+        cur[0] = i;
+        for j in 1..=b.len() {
+            let cost = if a[i - 1] == b[j - 1] { 0 } else if adjacent(a[i - 1], b[j - 1]) { 1 } else { 2 };
+            cur[j] = (prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost);
+            if let Some(p2) = &prev2 {
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    cur[j] = cur[j].min(p2[j - 2] + 1);
+                }
+            }
+        }
+        prev2 = Some(std::mem::replace(&mut prev, cur));
+    }
+    prev[b.len()]
+}
+
+fn best_typo_candidate(typed: &str, cands: &[String]) -> Option<String> {
     let r = rules();
+    let usable: Vec<&String> = cands.iter().filter(|c| c.as_str() != typed).collect();
+    let usable = if usable.is_empty() { cands.iter().collect() } else { usable };
+    let t = typed.to_lowercase();
+    usable
+        .into_iter()
+        .enumerate()
+        .min_by_key(|(i, c)| {
+            let c = c.to_lowercase();
+            let first_changed = if !t.is_empty() && !c.is_empty() && t.chars().next() == c.chars().next() { 0 } else { 2 };
+            (typo_distance(&t, &c) + first_changed, usize::from(!r.common.contains(&c)), *i)
+        })
+        .map(|(_, c)| c.clone())
+}
+
+fn dropped_space_before_i(word: &str) -> Option<String> {
+    let chars: Vec<char> = word.chars().collect();
+    if chars.len() < 3 || chars.last()?.to_lowercase().next() != Some('i') {
+        return None;
+    }
+    let prefix: String = chars[..chars.len() - 1].iter().collect();
+    if !rules().i_merge.contains(&prefix.to_lowercase()) {
+        return None;
+    }
+    Some(apply_case(starts_upper(word), &prefix) + " I")
+}
+
+fn find_spelling(t: &Txt, protected: &Spans, speller: Option<&dyn Speller>) -> Vec<Suggestion> {
+    let r = rules();
+    let flagged = speller.map(|sp| sp.check(t.s)).unwrap_or_default();
+    // Not English: nearly every word is flagged, so offer nothing.
+    let words: Vec<String> = r.unicode_words.find_iter(t.s).filter_map(Result::ok).map(|m| m.as_str().to_lowercase()).collect();
+    if words.len() >= 4 && flagged.len() >= 3 {
+        let ratio = flagged.len() as f64 / words.len() as f64;
+        let foreign: HashSet<&String> = words.iter().filter(|w| r.foreign.contains(*w)).collect();
+        if ratio >= 0.75 || (ratio >= 0.40 && foreign.len() >= 2) {
+            return vec![];
+        }
+    }
     let mut out = vec![];
+    let mut claimed: Spans = vec![];
     for (s, e) in t.spans(&r.word) {
         let word = t.sub(s, e);
         let Some(right) = r.spelling.get(&word.to_lowercase()) else { continue };
@@ -335,6 +413,17 @@ fn find_spelling(t: &Txt, protected: &Spans) -> Vec<Suggestion> {
             continue;
         }
         out.push(grammar("spelling", "Fix spelling", s, e, word.clone(), apply_case(starts_upper(&word), right)));
+        claimed.push((s, e));
+    }
+    for (s, e, word, sugg) in flagged {
+        if overlaps(s, e, protected) || overlaps(s, e, &claimed) || r.known_correct.contains(&word.to_lowercase()) {
+            continue;
+        }
+        let Some(best) = dropped_space_before_i(&word).or_else(|| best_typo_candidate(&word, &sugg)) else { continue };
+        if best.is_empty() {
+            continue;
+        }
+        out.push(grammar("spelling", "Fix spelling", s, e, word, best));
     }
     out
 }
@@ -353,8 +442,13 @@ fn spans_of(v: &[Suggestion]) -> Spans {
     v.iter().map(|s| (s.start, s.end)).collect()
 }
 
-/// Every suggestion for `text`, in the same order and with the same tiers as Python.
+/// Every suggestion for `text`, using the OS spell checker when there is one.
 pub fn analyze(text: &str) -> Vec<Suggestion> {
+    analyze_with(text, speller::os())
+}
+
+/// Every suggestion for `text`, in the same order and with the same tiers as Python.
+pub fn analyze_with(text: &str, speller: Option<&dyn Speller>) -> Vec<Suggestion> {
     if text.is_empty() {
         return vec![];
     }
@@ -371,7 +465,7 @@ pub fn analyze(text: &str) -> Vec<Suggestion> {
     let mut spelling_protected = protected.clone();
     spelling_protected.extend(spans_of(&contractions));
     out.extend(contractions);
-    out.extend(tag(find_spelling(&t, &spelling_protected), 1));
+    out.extend(tag(find_spelling(&t, &spelling_protected, speller), 1));
 
     // A spelling fix on the last word swallows the end mark: fold the mark into it.
     let end_pos = text.trim_end().chars().count();
@@ -506,7 +600,11 @@ pub fn apply_suggestions(text: &str, suggestions: &[Suggestion]) -> String {
 
 /// The text with every Tier 1 and Tier 2 fix applied, the way the app's Apply does.
 pub fn apply_default(text: &str) -> String {
-    let chosen: Vec<Suggestion> = analyze(text).into_iter().filter(|s| s.tier <= 2).collect();
+    apply_default_with(text, speller::os())
+}
+
+pub fn apply_default_with(text: &str, speller: Option<&dyn Speller>) -> String {
+    let chosen: Vec<Suggestion> = analyze_with(text, speller).into_iter().filter(|s| s.tier <= 2).collect();
     apply_suggestions(text, &chosen)
 }
 
