@@ -43,6 +43,16 @@ pub fn words(name: &str) -> HashSet<String> {
     get(name).as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect()
 }
 
+/// A Python list of strings, in its order.
+pub fn list(name: &str) -> Vec<String> {
+    get(name).as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect()
+}
+
+/// A Python list of (pattern, replacement) pairs.
+pub fn replacements(name: &str) -> Vec<(Regex, String)> {
+    get(name).as_array().unwrap().iter().map(|v| (compile(v), v["replacement"].as_str().unwrap().to_string())).collect()
+}
+
 pub fn map(name: &str) -> HashMap<String, String> {
     get(name)
         .as_object()

@@ -45,12 +45,13 @@ fn offsets_are_characters_not_bytes() {
     assert_eq!((s[0].start, s[0].end), (5, 11));
 }
 
-/// Python's answers for every sentence in the Python tests (data/golden.jsonl).
-/// Rules not ported yet make some sentences differ; this prints how many match
-/// and fails only if a sentence Python leaves alone gets changed by Rust.
+/// Python's answers for every sentence in the Python tests (data/golden.jsonl),
+/// and for scrambled copies of them (data/golden_fuzz.jsonl). Every suggestion
+/// and every applied text must be exactly what Python gives.
 #[test]
 fn golden_against_python() {
     golden(include_str!("../data/golden.jsonl"), None, "no spell checker");
+    golden(include_str!("../data/golden_fuzz.jsonl"), None, "scrambled, no spell checker");
 }
 
 /// Same, with Windows' spell checker on both sides (Python's answers recorded on Windows).
@@ -59,58 +60,36 @@ fn golden_against_python() {
 fn golden_against_python_with_windows_speller() {
     let sp = speller::os().expect("Windows spell checker");
     golden(include_str!("../data/golden_winspell.jsonl"), Some(sp), "Windows spell checker");
+    golden(include_str!("../data/golden_fuzz_winspell.jsonl"), Some(sp), "scrambled, Windows spell checker");
 }
 
 fn golden(data: &str, sp: Option<&dyn speller::Speller>, name: &str) {
-    let ported: HashSet<String> = analyze_labels();
-    let (mut same_applied, mut same_ported, mut total) = (0, 0, 0);
-    let mut broke = vec![];
+    let (mut total, mut diffs) = (0, vec![]);
     for line in data.lines() {
         let g: Value = serde_json::from_str(line).unwrap();
         let text = g["text"].as_str().unwrap();
         total += 1;
         let want = g["applied"].as_str().unwrap();
         let got = apply_default_with(text, sp);
-        if got == want {
-            same_applied += 1;
-        } else if want == text {
-            broke.push(format!("{text:?} -> {got:?}"));
-        }
-        let py: Vec<(u64, u64, String, u64)> = g["suggestions"]
+        let py: Vec<(u64, u64, String, u64, String)> = g["suggestions"]
             .as_array()
             .unwrap()
             .iter()
-            .filter(|s| { let l = s["label"].as_str().unwrap(); ported.contains(l) || l.starts_with("Use “") })
-            .map(|s| (s["start"].as_u64().unwrap(), s["end"].as_u64().unwrap(), s["replacement"].as_str().unwrap().to_string(), s["tier"].as_u64().unwrap()))
+            .map(|s| {
+                let n = |k: &str| s[k].as_u64().unwrap();
+                (n("start"), n("end"), s["replacement"].as_str().unwrap().to_string(), n("tier"), s["label"].as_str().unwrap().to_string())
+            })
             .collect();
-        let rs: Vec<(u64, u64, String, u64)> = analyze_with(text, sp).into_iter().map(|s| (s.start as u64, s.end as u64, s.replacement, s.tier as u64)).collect();
-        if py == rs {
-            same_ported += 1;
-        } else if std::env::var("SHOW").is_ok() {
-            println!("DIFF [{name}] {text:?}\n  py {py:?}\n  rs {rs:?}");
+        let rs: Vec<(u64, u64, String, u64, String)> = analyze_with(text, sp)
+            .into_iter()
+            .map(|s| (s.start as u64, s.end as u64, s.replacement, s.tier as u64, s.label))
+            .collect();
+        if got != want || py != rs {
+            diffs.push(format!("{text:?}\n  applied py {want:?}\n  applied rs {got:?}\n  py {py:?}\n  rs {rs:?}"));
         }
     }
-    println!("golden ({name}): applied text matches {same_applied} of {total}; ported rules match {same_ported} of {total}");
-    assert!(broke.is_empty(), "changed text Python leaves alone:\n{}", broke.join("\n"));
-}
-
-fn analyze_labels() -> HashSet<String> {
-    let mut l: HashSet<String> = [
-        "Add the missing apostrophe",
-        "Capitalize I",
-        "Capitalize the start of a sentence",
-        "End the question with a question mark",
-        "End with an exclamation point",
-        "End the sentence with a period",
-        "Fix spelling",
-        "Fix a/an",
-        "Subject-verb agreement",
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect();
-    l.extend(wiki::phrases().into_iter().map(|p| p.label.to_string()));
-    l
+    println!("golden ({name}): {} of {total} identical", total - diffs.len());
+    assert!(diffs.is_empty(), "{} differ from Python:\n{}", diffs.len(), diffs.iter().take(10).cloned().collect::<Vec<_>>().join("\n"));
 }
 
 #[test]

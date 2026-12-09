@@ -13,6 +13,7 @@ import ast
 import glob
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -52,12 +53,26 @@ def _plain(v):
         return v
     if isinstance(v, (list, tuple)) and v and all(isinstance(x, re.Pattern) for x in v):
         return [_plain(x) for x in v]
+    if isinstance(v, (list, tuple)) and v and all(isinstance(x, str) for x in v):
+        return list(v)
+    if (
+        isinstance(v, list)
+        and v
+        and all(isinstance(x, tuple) and len(x) == 2 and isinstance(x[0], re.Pattern) for x in v)
+    ):
+        return [{**_plain(p), "replacement": r} for p, r in v]
     if isinstance(v, int) and not isinstance(v, bool):
         return v
     return None
 
 
-tables = {k: p for k, v in vars(se).items() if k.startswith("_") and (p := _plain(v)) is not None}
+# The English trims are public names; everything else the rules use starts with "_".
+_PUBLIC = {"FILLER_PHRASES", "VERBOSE_REPLACEMENTS"}
+tables = {
+    k: p
+    for k, v in vars(se).items()
+    if (k.startswith("_") or k in _PUBLIC) and (p := _plain(v)) is not None
+}
 with open(os.path.join(DATA, "tables.json"), "w", encoding="utf-8", newline=chr(10)) as f:
     json.dump(tables, f, ensure_ascii=False, indent=0, sort_keys=True)
 
@@ -71,10 +86,65 @@ for path in glob.glob(os.path.join(BACKEND, "test_*.py")):
 for row in wiki._rows("practice.tsv"):
     corpus.update(r for r in row if r)
 
+# Scrambled copies of every sentence, so the two engines are compared on text
+# nobody wrote a test for: typos, missing or doubled spaces and commas,
+# fillers, wrong articles, dropped apostrophes, odd capitals and accents.
+_rng = random.Random(0)
+_INSERTS = [
+    "um",
+    "uh,",
+    "you know",
+    "please note that",
+    "in order to",
+    "thanks in advance",
+    "however",
+    "the the",
+    ",,",
+    " ,",
+    "a",
+    "an",
+    "café",
+    "İzmir",
+    "e.g.",
+    "👍",
+]
 
-def write_golden(name):
+
+def _scramble(text):
+    words = text.split(" ")
+    for _ in range(_rng.randint(1, 3)):
+        op = _rng.randrange(9)
+        i = _rng.randrange(len(words))
+        w = words[i]
+        if op == 0 and len(w) > 3:
+            j = _rng.randrange(len(w) - 1)
+            words[i] = w[:j] + w[j + 1] + w[j] + w[j + 2 :]
+        elif op == 1 and i + 1 < len(words):
+            words[i : i + 2] = [w + words[i + 1]]
+        elif op == 2 and len(w) > 3:
+            j = _rng.randrange(1, len(w))
+            words[i] = w[:j] + " " + w[j:]
+        elif op == 3:
+            words.insert(i, _rng.choice(_INSERTS))
+        elif op == 4:
+            words[i] = w.replace("'", "")
+        elif op == 5:
+            words[i] = w.lower() if _rng.random() < 0.5 else w.upper()
+        elif op == 6:
+            words[i] = w + _rng.choice([",", ".", "?", "!", " .", ",,", ";"])
+        elif op == 7 and wiki_words:
+            words[i] = _rng.choice(sorted(wiki_words))
+        else:
+            words[i] = w.rstrip(".!?")
+    return " ".join(words)
+
+
+fuzz = sorted({_scramble(t) for t in sorted(corpus) for _ in range(5)} - corpus)
+
+
+def write_golden(name, texts):
     with open(os.path.join(DATA, name), "w", encoding="utf-8", newline="\n") as f:
-        for text in sorted(corpus):
+        for text in texts:
             sugg = se.analyze(text)["suggestions"]
             keep = ("start", "end", "original", "replacement", "tier", "label", "kind")
             f.write(
@@ -92,12 +162,16 @@ def write_golden(name):
             )
 
 
-write_golden("golden.jsonl")
+write_golden("golden.jsonl", sorted(corpus))
+write_golden("golden_fuzz.jsonl", fuzz)
 # Windows: the same answers with Windows' own spell checker, for the Rust port's
 # Windows checker to match.
 if sys.platform == "win32" and _os_speller is not None and _os_speller.is_available():
     se.speller = _os_speller
-    write_golden("golden_winspell.jsonl")
+    write_golden("golden_winspell.jsonl", sorted(corpus))
+    write_golden("golden_fuzz_winspell.jsonl", fuzz)
     se.speller = None
 
-print(f"{len(hand)} hand spellings, {len(tables)} tables, {len(corpus)} golden sentences")
+print(
+    f"{len(hand)} hand spellings, {len(tables)} tables, {len(corpus)} golden sentences, {len(fuzz)} scrambled"
+)

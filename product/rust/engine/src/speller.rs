@@ -7,6 +7,8 @@ pub type Flag = (usize, usize, String, Vec<String>);
 
 pub trait Speller {
     fn check(&self, text: &str) -> Vec<Flag>;
+    /// True when the checker finds nothing at all to say about this one word.
+    fn is_correct(&self, word: &str) -> bool;
 }
 
 /// The OS checker, or None when this system has none or it fails to start.
@@ -24,14 +26,20 @@ pub fn os() -> Option<&'static dyn Speller> {
 #[cfg(windows)]
 mod win {
     use super::{Flag, Speller};
-    use std::cell::OnceCell;
+    use std::cell::{OnceCell, RefCell};
+    use std::collections::HashMap;
+    use std::mem::ManuallyDrop;
     use windows::core::{PCWSTR, PWSTR};
     use windows::Win32::Globalization::*;
     use windows::Win32::System::Com::*;
 
     thread_local! {
-        static CHECKER: OnceCell<Option<ISpellChecker>> = const { OnceCell::new() };
+        // Never released: releasing it in the thread-exit destructor deadlocks the process at exit.
+        static CHECKER: OnceCell<Option<ManuallyDrop<ISpellChecker>>> = const { OnceCell::new() };
+        // Each miss is a COM round trip and the rules ask about the same words on every keystroke.
+        static CORRECT: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     }
+    const CORRECT_MAX: usize = 4000;
 
     fn create() -> Option<ISpellChecker> {
         unsafe {
@@ -42,7 +50,7 @@ mod win {
     }
 
     pub fn with_checker<R>(f: impl FnOnce(&ISpellChecker) -> R) -> Option<R> {
-        CHECKER.with(|c| c.get_or_init(create).as_ref().map(f))
+        CHECKER.with(|c| c.get_or_init(|| create().map(ManuallyDrop::new)).as_deref().map(f))
     }
 
     fn wide(s: &str) -> Vec<u16> {
@@ -58,6 +66,36 @@ mod win {
     pub struct Windows;
 
     impl Speller for Windows {
+        fn is_correct(&self, word: &str) -> bool {
+            if word.is_empty() {
+                return false;
+            }
+            if let Some(hit) = CORRECT.with(|m| m.borrow().get(word).copied()) {
+                return hit;
+            }
+            let w = wide(word);
+            // A COM failure is not a verdict on the word, so only real answers are cached.
+            let answer = with_checker(|c| unsafe {
+                let errors = c.Check(PCWSTR(w.as_ptr())).ok()?;
+                let mut e = None;
+                if errors.Next(&mut e).is_err() {
+                    return None;
+                }
+                Some(e.is_none())
+            })
+            .flatten();
+            if let Some(ok) = answer {
+                CORRECT.with(|m| {
+                    let mut m = m.borrow_mut();
+                    if m.len() >= CORRECT_MAX {
+                        m.clear();
+                    }
+                    m.insert(word.to_string(), ok);
+                });
+            }
+            answer.unwrap_or(false)
+        }
+
         fn check(&self, text: &str) -> Vec<Flag> {
             // UTF-16 index -> character index.
             let mut u16_to_char = vec![];

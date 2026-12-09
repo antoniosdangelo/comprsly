@@ -12,17 +12,18 @@ Run the tests: `cd product/rust/engine && cargo test -- --nocapture`
 
 | Part | Status |
 | --- | --- |
-| Wiki misspellings and phrases, hand spelling table | done |
-| Apostrophes, capital I, sentence capitals, end punctuation, Apply | done |
-| Confusables (he dont, she have, then/than and 30 more), a/an | done |
-| Fillers, spacing, commas | not started |
+| Every English rule: spelling, grammar, punctuation, spacing, fillers, wordy phrases | done |
 | Windows spell checker, keyboard slip ranking, non-English guard | done |
+| Other languages (Spanish trims, the language gate) | not started |
 | Windows text box reading, badge, review card, Apply into apps | not started |
 | Mac and Linux | not started |
 
-Against Python, on 625 sentences from the Python tests: 606 come out the same
-after Apply with no spell checker, 590 with Windows' spell checker on both sides.
-Every remaining difference is a rule not ported yet. Practice sentences: 31 of 31.
+Against Python: 625 sentences from the Python tests plus 2,480 scrambled copies
+of them (typos, missing spaces and commas, fillers, odd capitals). Every one gives
+exactly the same suggestions and the same text after Apply, with no spell checker
+and with Windows' spell checker on both sides. Practice sentences: 31 of 31.
+Speed is the same as Python: about 0.4 ms a sentence for the rules, about 15 ms
+with Windows' spell checker, which is nearly all Windows itself.
 
 ## Staying in step with Python
 

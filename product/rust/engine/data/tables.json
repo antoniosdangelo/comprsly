@@ -1,4 +1,87 @@
 {
+"FILLER_PHRASES": [
+"please note that",
+"i would like you to",
+"i was wondering if you could",
+"if you don't mind",
+"if it's not too much trouble",
+"could you please",
+"can you please",
+"i just wanted to",
+"just to let you know",
+"thank you so much in advance",
+"thanks in advance",
+"i really appreciate it",
+"as you may know",
+"needless to say"
+],
+"VERBOSE_REPLACEMENTS": [
+{
+"flags": 2,
+"pattern": "\\bin order to\\b",
+"replacement": "to"
+},
+{
+"flags": 2,
+"pattern": "\\bdue to the fact that\\b",
+"replacement": "because"
+},
+{
+"flags": 2,
+"pattern": "\\bat this point in time\\b",
+"replacement": "now"
+},
+{
+"flags": 2,
+"pattern": "\\bin the event that\\b",
+"replacement": "if"
+},
+{
+"flags": 2,
+"pattern": "\\bfor the purpose of\\b",
+"replacement": "to"
+},
+{
+"flags": 2,
+"pattern": "\\bwith regard to\\b",
+"replacement": "about"
+},
+{
+"flags": 2,
+"pattern": "\\bin regards to\\b",
+"replacement": "about"
+},
+{
+"flags": 2,
+"pattern": "\\bin the near future\\b",
+"replacement": "soon"
+},
+{
+"flags": 2,
+"pattern": "\\ba large number of\\b",
+"replacement": "many"
+},
+{
+"flags": 2,
+"pattern": "\\bon a regular basis\\b",
+"replacement": "regularly"
+},
+{
+"flags": 2,
+"pattern": "\\bin a timely manner\\b",
+"replacement": "promptly"
+},
+{
+"flags": 2,
+"pattern": "\\bit is important to note that\\b",
+"replacement": ""
+},
+{
+"flags": 2,
+"pattern": "\\bit should be noted that\\b",
+"replacement": ""
+}
+],
 "_ABBREVIATIONS": [
 "a.m",
 "approx",
@@ -768,6 +851,51 @@
 "flags": 0,
 "pattern": "`[^`\\n]+`"
 },
+"_INTRO_TRANSITIONS": [
+"on the other hand",
+"in conclusion",
+"unfortunately",
+"interestingly",
+"for instance",
+"nevertheless",
+"consequently",
+"additionally",
+"surprisingly",
+"as a result",
+"for example",
+"in addition",
+"in contrast",
+"furthermore",
+"nonetheless",
+"fortunately",
+"essentially",
+"importantly",
+"in summary",
+"in general",
+"by the way",
+"ultimately",
+"admittedly",
+"of course",
+"that said",
+"therefore",
+"meanwhile",
+"otherwise",
+"similarly",
+"basically",
+"in short",
+"moreover",
+"likewise",
+"honestly",
+"in fact",
+"even so",
+"however",
+"alright",
+"hence",
+"also",
+"thus",
+"okay",
+"ok"
+],
 "_ITS_BEEN_RE": {
 "flags": 2,
 "pattern": "\\b(its)\\s+been\\b"

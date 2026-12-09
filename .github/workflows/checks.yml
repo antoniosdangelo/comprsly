@@ -77,7 +77,7 @@ jobs:
       - name: Rust data matches the Python engine
         run: |
           python product/rust/tools/export_from_python.py
-          git diff --exit-code -- product/rust/engine/data/tables.json product/rust/engine/data/spelling_hand.tsv product/rust/engine/data/golden.jsonl
+          git diff --exit-code -- product/rust/engine/data/tables.json product/rust/engine/data/spelling_hand.tsv product/rust/engine/data/golden.jsonl product/rust/engine/data/golden_fuzz.jsonl
       - name: Rust tests
         working-directory: product/rust/engine
         run: cargo test --release

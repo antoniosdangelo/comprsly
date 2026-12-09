@@ -4,8 +4,10 @@
 //! Offsets are character positions, the same unit the Python engine uses.
 
 mod confusables;
+mod punctuation;
 pub mod speller;
 mod tables;
+mod trims;
 mod wiki;
 
 use speller::Speller;
@@ -456,9 +458,18 @@ pub fn analyze_with(text: &str, speller: Option<&dyn Speller>) -> Vec<Suggestion
     let t = Txt::new(text);
     let mut protected = protected_spans(&t);
     let mut out = vec![];
+    out.extend(tag(trims::find_fillers(&t, &protected), 3));
+    out.extend(tag(trims::find_spoken_fillers(&t, &protected), 3));
+    out.extend(tag(trims::find_verbose(&t, &protected), 3));
+    out.extend(tag(trims::find_redundant_sentences(&t, &protected), 3));
+    out.extend(tag(punctuation::find_repeated_words(&t, &protected), 1));
+    out.extend(tag(punctuation::find_missing_spaces(&t, &protected), 1));
+    out.extend(tag(punctuation::find_space_before_punct(&t, &protected), 1));
+    out.extend(tag(punctuation::find_doubled_commas(&t, &protected), 1));
     out.extend(tag(confusables::find_a_an(&t, &protected), 2));
     out.extend(tag(find_lowercase_i(&t, &protected), 1));
     out.extend(tag(find_capitalization(&t, &protected), 1));
+    out.extend(tag(punctuation::find_comma_after_intro(&t, &protected), 1));
     out.extend(tag(find_terminal_punctuation(&t), 1));
     // Confusables claim their spans first, so "he dont" is not also given a plain apostrophe.
     let confusables = tag(confusables::find_confusables(&t, &protected), 3);
@@ -468,9 +479,17 @@ pub fn analyze_with(text: &str, speller: Option<&dyn Speller>) -> Vec<Suggestion
     protected.extend(spans_of(&wiki));
     out.extend(wiki);
     let contractions = tag(find_contractions(&t, &protected), 2);
-    let mut spelling_protected = protected.clone();
-    spelling_protected.extend(spans_of(&contractions));
+    // Space fixes claim their spans before per-word spelling, so "tak eto" is not "take ego".
+    let mut claimed = protected.clone();
+    claimed.extend(spans_of(&contractions));
     out.extend(contractions);
+    let orphan = tag(punctuation::find_orphan_joins(&t, &claimed, speller), 1);
+    claimed.extend(spans_of(&orphan));
+    out.extend(orphan);
+    let spacing = tag(punctuation::find_misplaced_spaces(&t, &claimed, speller), 1);
+    claimed.extend(spans_of(&spacing));
+    out.extend(spacing);
+    let spelling_protected = claimed;
     out.extend(tag(find_spelling(&t, &spelling_protected, speller), 1));
 
     // A spelling fix on the last word swallows the end mark: fold the mark into it.
